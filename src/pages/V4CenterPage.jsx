@@ -13,6 +13,7 @@ import PlayerLegacyDesk from '../components/PlayerLegacyDesk';
 import NMLBAwardsShow from '../components/NMLBAwardsShow';
 import NMLBThemeLab from '../components/NMLBThemeLab';
 import PlayerHardwareVault from '../components/PlayerHardwareVault';
+import NMLBCardCollectionDesk from '../components/NMLBCardCollectionDesk';
 import { buildNMLBCulture } from '../utils/nmlbCultureUtils';
 import { buildNMLBPowerIndex, buildNMLBSeasonNarrative } from '../utils/nmlbUniverseUtils';
 import { buildSeasonCalendar } from '../utils/seasonCalendarUtils';
@@ -26,7 +27,7 @@ import {
   personalityForMetric
 } from '../utils/v4Utils';
 
-const TABS=[['intelligence','League Intelligence'],['records','Records & Milestones'],['storylines','Storylines'],['players','Players & Awards'],['snapshots','Snapshots'],['theme','Theme Lab'],['museum','Museum & Hall of Glory']];
+const TABS=[['intelligence','League Intelligence'],['records','Records & Milestones'],['storylines','Storylines'],['players','Players & Awards'],['snapshots','Snapshots'],['theme','Theme Lab'],['museum','Museum & Hall of Glory'],['cards','Card Studio']];
 const pct=n=>Number.isFinite(n)?n.toFixed(3).replace(/^0/,''):'.000';
 const rd=n=>`${Number(n||0)>0?'+':''}${Number(n||0)}`;
 function Pill({children,tone=''}){return <span className={`v4-pill ${tone}`}>{children}</span>}
@@ -317,6 +318,8 @@ export default function V4CenterPage({ctx}){
       <section className="card"><SectionTitle kicker="SPECIAL ACHIEVEMENTS" title="Cycle · Multi-HR · Four-Hit Game · Career Milestones" action={controlsUnlocked?<button onClick={addAchievement}>Add Player Milestone</button>:null}/><p className="muted">Live alerts appear automatically when tracked data supports them. Manual milestones — like Toothsome Cain's 50th career homer — are preserved here permanently.</p><div className="v4-alert-grid">{achievementAlerts.map((a,i)=><div key={`live-${i}`}><span>{a.icon}</span><strong>{a.player.name}</strong><small>{a.label}</small></div>)}{preservedAchievements.map(a=><div key={a.id}><span>{a.icon||'🏅'}</span><strong>{a.playerName||a.teamAbbr||'League Milestone'}</strong><small>{a.title}{a.teamAbbr?` · ${a.teamAbbr}`:''}</small><p>{a.note}</p></div>)}{!achievementAlerts.length&&!preservedAchievements.length&&<Empty>No special achievements preserved yet.</Empty>}</div></section><section className="card"><SectionTitle kicker="AWARD RACES" title="Current Leaders — Not Winners Yet" detail="Update these from SMB4's League Leaders screens. Regular season and postseason races stay separate until you actually award them." action={controlsUnlocked?<button onClick={addAwardRaceLeader}>Update Award Race</button>:null}/><div className="v424-award-race-grid">{(extras.awardRace||[]).map(a=><article key={`${a.id}-${a.scope||'REGULAR'}`}><span>{a.icon||'🏆'}</span><small>{a.scope||'REGULAR'} · {a.category}</small><strong>{a.award}</strong><b>{a.leader}</b><em>{a.teamAbbr||''}{a.stat?` · ${a.stat}`:''}</em></article>)}{!(extras.awardRace||[]).length&&<Empty>No active award races entered yet. Use SMB4's Top 10 / League Leaders when you want to populate them.</Empty>}</div></section><section className="card"><SectionTitle kicker="SEASON AWARDS" title="League Honors" detail="Only awards you actually enter become part of league history. Unawarded categories stay invisible everywhere." action={controlsUnlocked?<button onClick={addSeasonAward}>Add Season Award</button>:null}/><div className="v4-award-shelf">{(extras.awards||[]).filter(a=>a&&a.winner).map(a=><article key={a.id}><span>{a.icon||'🏆'}</span><small>{a.season||activeSeason}</small><strong>{a.award}</strong><b>{a.winner}</b><em>{a.teamAbbr||''}{a.note?` · ${a.note}`:''}</em></article>)}{!(extras.awards||[]).some(a=>a&&a.winner)&&<Empty>No season awards have been awarded yet.</Empty>}</div></section>
       <section className="card"><SectionTitle kicker="FRANCHISE MILESTONE TIMELINES" title="From First October To First Trophy"/><div className="v4-timeline">{firstMilestones.slice().reverse().map((x,i)=><div key={i}><i/><small>{x.season}</small><strong>{x.team?.abbr||'TBD'} · {x.type}</strong></div>)}</div></section>
     </div>}
+
+    {tab==='cards'&&<div className="v4-stack"><NMLBCardCollectionDesk data={data} teams={teams} /></div>}
     {awardsShowOpen&&<NMLBAwardsShow data={data} onClose={()=>setAwardsShowOpen(false)} />}
   </div>;
 }

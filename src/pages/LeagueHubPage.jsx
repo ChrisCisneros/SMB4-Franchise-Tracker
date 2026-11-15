@@ -31,6 +31,7 @@ const OPERATION_SECTIONS = [
   {key:'prospects',title:'Draft & Prospects',button:'Add Prospect',prompts:[['season','Season / draft year:'],['teamAbbr','Team abbreviation:'],['name','Prospect name:'],['note','Draft slot / scouting note:']]},
   {key:'rebrands',title:'Rebrands / Relocations',button:'Add Rebrand',prompts:[['date','Date / season:'],['teamAbbr','Current abbreviation:'],['title','Old → new identity:'],['note','Details:']]},
   {key:'retiredNumbers',title:'Retired Numbers',button:'Retire Number',prompts:[['date','Date / season:'],['teamAbbr','Team abbreviation:'],['name','Player / honoree:'],['title','Number:'],['note','Reason:']]},
+  {key:'playerRings',title:'Player Championship Rings',button:'Add Player Ring',prompts:[['season','Season:'],['teamAbbr','Championship team:'],['playerName','Player name:'],['title','Ring / title:'],['note','Role, series result or inscription:']]},
 ];
 
 function Pill({ children }) { return <span className="universe-pill">{children}</span>; }
@@ -269,7 +270,7 @@ export default function LeagueHubPage({ ctx }) {
     {tab==='hall' && <div className="card"><div className="universe-section-title"><div><h3>Hall of Fame & Legends</h3><p className="muted">A permanent home for retired stars, iconic managers, or franchise legends.</p></div>{controlsUnlocked && <button onClick={addHall}>Induct Legend</button>}</div><div className="hall-grid">{(extras.hallOfFame||[]).length ? extras.hallOfFame.map(h=><div className="hall-card" key={h.id}><div className="hall-plaque">★</div><h4>{h.name}</h4><strong>{h.teamAbbr}</strong><p>{h.note}</p>{controlsUnlocked&&<button className="tiny-danger" onClick={()=>removeExtra('hallOfFame',h.id)}>×</button>}</div>) : <Empty>No inductees yet.</Empty>}</div></div>}
 
     {tab==='operations' && <div className="universe-section">
-      <div className="card universe-section-title"><div><h3>League Operations Archive</h3><p className="muted">Transactions, injuries, managers, prospects, rebrands and retired numbers — all preserved as league history.</p></div><Pill>Manual historical log</Pill></div>
+      <div className="card universe-section-title"><div><h3>League Operations Archive</h3><p className="muted">Transactions, injuries, managers, prospects, rebrands, retired numbers and player championship rings — all preserved as league history.</p></div><Pill>Manual historical log</Pill></div>
       <div className="operations-grid">
         {OPERATION_SECTIONS.map(({key,title,button,prompts})=><div className="card operations-card" key={key}><div className="operations-card-head"><h3>{title}</h3>{controlsUnlocked&&<button onClick={()=>addSimple(key,prompts)}>{button}</button>}</div><div className="universe-scroll-list">{(extras[key]||[]).length ? extras[key].map(x=><div className="ops-entry" key={x.id}><div><small>{x.date||x.season||''} {x.teamAbbr?`· ${x.teamAbbr}`:''}</small><strong>{x.title||x.name}</strong><p>{x.note}</p></div>{controlsUnlocked&&<button className="tiny-danger" onClick={()=>removeExtra(key,x.id)}>×</button>}</div>) : <Empty>No entries yet.</Empty>}</div></div>)}
       </div>

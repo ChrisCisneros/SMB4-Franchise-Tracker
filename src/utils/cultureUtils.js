@@ -1,6 +1,7 @@
 import { getSeasonPulse, buildFanUniverse } from './fandomUtils';
 import { getCurrentGameNight } from './gameNightUtils';
 import { calendarNumbers, currentSeasonDay, normalizeSeasonCalendar } from './seasonCalendarUtils';
+import { isNmlbPostseason, buildPostseasonChatter } from './nmlbPostseasonLifeUtils';
 
 const safe=n=>Number(n||0);
 const hash=(s='')=>[...String(s)].reduce((n,c)=>((n*33)^c.charCodeAt(0))>>>0,5381);
@@ -90,17 +91,25 @@ export function buildWorldState(data={},teams=[],playoffPicture=[],now=Date.now(
   const top=[...universe.teamStates].sort((a,b)=>(b.hype+b.marketHeat)-(a.hype+a.marketHeat))[0];
   const rival=universe.rivalries?.[0];
   const bucket=Math.floor(now/60000);
-  const moments=(data.leagueExtras?.worldMoments||[]).slice(0,2).map(x=>({type:x.type||'WORLD MOMENT',icon:x.icon||'✨',title:x.title||'League moment',detail:x.detail||''}));
+  const postseason=isNmlbPostseason(data);
+  const postseasonRows=postseason?buildPostseasonChatter(data,teams,playoffPicture,now):[];
+  const moments=postseason
+    ? postseasonRows.slice(0,4).map(x=>({type:'POSTSEASON',icon:x.icon||'📣',title:x.headline,detail:x.detail}))
+    : (data.leagueExtras?.worldMoments||[]).slice(0,2).map(x=>({type:x.type||'WORLD MOMENT',icon:x.icon||'✨',title:x.title||'League moment',detail:x.detail||''}));
   if(promo)moments.push({type:'PROMOTION',icon:promo.icon||'🎟️',title:promo.name,detail:promo.giveaway||'Special game-day event'});
   if(top)moments.push({type:'FAN HEAT',icon:'🔥',title:`${top.team.abbr} is driving the conversation`,detail:`${top.mood} fanbase · ${Math.round(top.hype)} hype`});
   if(rival?.teamA&&rival?.teamB)moments.push({type:'RIVALRY',icon:'⚔️',title:`${rival.teamA.abbr} / ${rival.teamB.abbr}`,detail:`Rivalry heat ${Math.round(rival.heat||0)}`});
-  const extras=[
+  const extras=postseason?[
+    {type:'POSTSEASON CULTURE',icon:'🏟️',title:'Every city has a series opinion',detail:'Road crowds, watch parties and bracket receipts are taking over the league.'},
+    {type:'POSTSEASON MEDIA',icon:'📺',title:'The NMLB desk is in October mode',detail:'The next final is already becoming tomorrow morning’s lead story.'},
+    {type:'COLLECTOR WATCH',icon:'🃏',title:'Postseason cards are disappearing from shelves',detail:'Fans are hunting for the players who just changed the bracket.'},
+  ]:[
     {type:'AROUND THE PARK',icon:'🌭',title:'Concourse chatter is picking up',detail:'Food, merch and seat-section debates are alive.'},
     {type:'SOCIAL',icon:'#',title:`#Week${pulse.week}Baseball`,detail:`Week ${pulse.week} · Day ${pulse.dayInWeek} of 5`},
     {type:'CULTURE',icon:'📻',title:'Call-in lines are open',detail:'Reasonable baseball opinions remain optional.'}
   ];
   moments.push(extras[bucket%extras.length]);
-  return {pulse,leagueMood:universe.leagueMood,promo,top,rival,moments,trending:[`#Week${pulse.week}Baseball`,top?`#${top.team.abbr}Baseball`:null,rival?`#${rival.teamA?.abbr}vs${rival.teamB?.abbr}`:null].filter(Boolean)};
+  return {pulse,leagueMood:postseason?'POSTSEASON FEVER':universe.leagueMood,promo,top,rival,moments,trending:(postseason?['#NMLBPostseason','#SeriesPressure','#RoadToTheClassic']:[`#Week${pulse.week}Baseball`,top?`#${top.team.abbr}Baseball`:null,rival?`#${rival.teamA?.abbr}vs${rival.teamB?.abbr}`:null]).filter(Boolean)};
 }
 
 export function buildCultureAwards(data={},teams=[],playoffPicture=[]){
