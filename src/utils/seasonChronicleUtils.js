@@ -10,7 +10,7 @@ export function getChronicleWeek(data={},teams=[]){
   const day=currentSeasonDay(data,teams);
   const finals=anchorRegularFinals(data,teams).length;
   const currentWeek=day?.week || (finals>=40?8:Math.max(1,Math.ceil((finals+1)/5)));
-  const completedWeek=day ? Math.max(0,day.week-1) : (finals>=40?8:Math.max(0,currentWeek-1));
+  const completedWeek=finals===0?0:day ? Math.max(0,day.week-1) : (finals>=40?8:Math.max(0,currentWeek-1));
   return {currentWeek,completedWeek,finals};
 }
 

@@ -109,7 +109,11 @@ export default function usePersistence({ data, setData }) {
   }
 
   function syncSeasonResetToFirebase(payload) {
-    return update(ref(db),payload).then(()=>true).catch(error=>{console.error("[Firebase Debug] Season reset failed",error);return false;});
+    const next={...payload};
+    const extras=next.leagueExtras;
+    const updatedAt=Date.now();
+    if(extras)next[PROTECTED_SNAPSHOT_PATH]={version:5,updatedAt,json:JSON.stringify(extras)};
+    return update(ref(db),next).then(()=>{if(extras)writeLeagueExtrasBackup(extras,updatedAt);return true;}).catch(error=>{console.error("[Firebase Debug] Season reset failed",error);return false;});
   }
 
   function syncSeasonHistoryToFirebase(nextHistory) {
@@ -257,8 +261,7 @@ export default function usePersistence({ data, setData }) {
     const lastFinalGameRef = ref(db, "lastFinalGame");
     return onValue(lastFinalGameRef, (snapshot) => {
       const value = snapshot.val();
-      if (!value) return;
-      setData((prev) => ({ ...prev, lastFinalGame: value }));
+      setData((prev) => ({ ...prev, lastFinalGame: value || null }));
     });
   }, [setData]);
 

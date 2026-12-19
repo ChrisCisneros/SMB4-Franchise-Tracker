@@ -54,7 +54,7 @@ export default function useAwardsBroadcast({data,controlsUnlocked,setData,syncLe
       if(!(await syncLeagueExtrasToFirebase?.(next))){setError('Could not prepare regular-season settings. The offseason is still active.');return false;}
       setData(prev=>({...prev,leagueExtras:{...prev.leagueExtras,...patch}}));
     }
-    return mutate(current=>current.session?.status==='active'?undefined:{...current,phase});
+    return mutate(current=>current.session?.status==='active'?undefined:{...current,phase,...(phase==='regular'&&current.phase==='offseason'?{opening:{season:data.activeSeasonName||'New season',at:Date.now()}}:{})});
   };
-  return {session,active,ready,busy,error,canControl,offseason:shared?.phase==='offseason',launch,advance:()=>command('advance'),finish:()=>command('finish'),cancel:()=>{if(window.confirm('Cancel the live show without entering the offseason?'))command('cancel');},takeover,changePhase};
+  return {opening:shared?.opening,session,active,ready,busy,error,canControl,offseason:shared?.phase==='offseason',launch,advance:()=>command('advance'),finish:()=>command('finish'),cancel:()=>{if(window.confirm('Cancel the live show without entering the offseason?'))command('cancel');},takeover,changePhase};
 }

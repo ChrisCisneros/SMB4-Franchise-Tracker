@@ -30,7 +30,8 @@ export function isCalendarAnchorGame(game={},data={},teams=[]){
   return game?.homeTeamId===anchor.id||game?.awayTeamId===anchor.id;
 }
 export function anchorRegularFinals(data={},teams=[]){
-  return (data.games||[]).filter(g=>g?.status==='Final'&&(g.gameType||'regular')!=='playoff'&&(g.seasonName||data.activeSeasonName)===(data.activeSeasonName||g.seasonName)&&isCalendarAnchorGame(g,data,teams));
+  const strict=Boolean(data.leagueExtras?.preparedSeason)&&data.leagueExtras.preparedSeason===data.activeSeasonName;
+  return (data.games||[]).filter(g=>(!strict||g.seasonName===data.activeSeasonName)&&g?.status==='Final'&&(g.gameType||'regular')!=='playoff'&&(g.seasonName||data.activeSeasonName)===(data.activeSeasonName||g.seasonName)&&isCalendarAnchorGame(g,data,teams));
 }
 
 export function emptySeasonCalendar(){return Array.from({length:SEASON_SLOTS},()=>null)};

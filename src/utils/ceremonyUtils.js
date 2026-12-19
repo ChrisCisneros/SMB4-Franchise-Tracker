@@ -57,7 +57,7 @@ export function seedOpeningCeremonies(data={},teams=[]){
 export function buildCeremonyTimeline(data={},teams=[]){
   const list=safeArr(data.leagueExtras?.ceremonies); return [...list].sort((a,b)=>(Number(a.gameNumber||999)-Number(b.gameNumber||999))||String(a.createdAt||'').localeCompare(String(b.createdAt||''))).map(c=>({...c,team:teams.find(t=>t.id===c.teamId)||teams.find(t=>t.abbr===c.teamAbbr)||null}));
 }
-export function ceremonyForGame(data={},teams=[],gameNumber){return buildCeremonyTimeline(data,teams).filter(c=>Number(c.gameNumber||0)===Number(gameNumber||0))}
+export function ceremonyForGame(data={},teams=[],gameNumber){return buildCeremonyTimeline(data,teams).filter(c=>Number(c.gameNumber||0)===Number(gameNumber||0)&&(!c.seasonName||!data.activeSeasonName||c.seasonName===data.activeSeasonName))}
 export function ceremonyTheme(ceremony){
   const team=ceremony?.team;const colors=getTeamColorsByAbbr(team?.abbr||ceremony?.teamAbbr);return {main:colors.main,alt:colors.alt,border:colors.border,text:colors.text};
 }
