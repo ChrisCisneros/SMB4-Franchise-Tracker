@@ -387,6 +387,7 @@ export default function LivePage({ ctx }) {
               <LiveField
               game={currentGame}
               battingColors={battingBaseColors}
+              fieldingColors={currentGame.half==='Top'?homeColors:awayColors}
               park={activePark}
               interactive
               onRunnerMove={moveFieldRunner}

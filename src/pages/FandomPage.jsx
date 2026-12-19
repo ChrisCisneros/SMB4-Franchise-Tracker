@@ -1,3 +1,5 @@
+import {livingCampaignAds} from "../utils/livingBallpark";
+import {CampaignAd} from "../components/LivingCampaign";
 import React,{useEffect,useMemo,useState} from 'react';
 import { getTeamColorsByAbbr } from '../config/teamColors';
 import { buildAnalystDesk,buildFanPoll,buildFanUniverse,buildMerch,buildProgramming,buildSocialChatter,getSeasonPulse } from '../utils/fandomUtils';
@@ -27,7 +29,7 @@ const TABS=[['v6','NMLB League Life'],['calendar','Calendar'],['overview','Overv
 
 export default function FandomPage({ctx}){
   const {data,teams,playoffPicture,favoriteTeam,controlsUnlocked,setPage}=ctx;
-  const isPostseason=isNmlbPostseason(data);
+  const isPostseason=!ctx.offseason&&isNmlbPostseason(data);
   const [now,setNow]=useState(Date.now());
   const [teamId,setTeamId]=useState('');
   const [tab,setTab]=useState('overview');
@@ -41,8 +43,6 @@ export default function FandomPage({ctx}){
   useEffect(()=>{setMerchSize("");setShopMessage("");},[merchFocus?.id]);
   const addToBag=(p)=>{const sized=["TEE","JERSEY","HOODIE","JACKET"].some(x=>String(p.type||"").toUpperCase().includes(x));if(sized&&!merchSize){setShopMessage("Choose a size first.");return;}const key=`${p.id}:${sized?merchSize:"ONE SIZE"}`;setBag(prev=>{const existing=prev.find(x=>x.key===key);return existing?prev.map(x=>x.key===key?{...x,quantity:x.quantity+1}:x):[...prev,{key,name:p.name,size:sized?merchSize:"ONE SIZE",price:p.price,quantity:1}];});setShopMessage("Added to your imaginary bag.");};
   useEffect(()=>{if(!merchFocus)return;const close=e=>{if(e.key==='Escape')setMerchFocus(null);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[merchFocus]);
-  const [feedFilter,setFeedFilter]=useState('all');
-  const [feedPaused,setFeedPaused]=useState(false);
   const [cultureView,setCultureView]=useState('clubs');
   const [promoGame,setPromoGame]=useState(1);
 
@@ -54,11 +54,9 @@ export default function FandomPage({ctx}){
   const fandomStyle={'--fandom-main':selectedColors.main,'--fandom-alt':selectedColors.alt,'--fandom-border':selectedColors.border,'--fandom-text':selectedColors.text};
 
   const poll=useMemo(()=>buildFanPoll(data,teams,playoffPicture,now),[data,teams,playoffPicture,now]);
-  const chatter=useMemo(()=>isPostseason ? buildPostseasonChatter(data,teams,playoffPicture||[],now).map(x=>({handle:`@NMLB_${String(x.team?.abbr||'FANS').toLowerCase()}`,team:x.team?.abbr||'NMLB',text:`${x.icon||'📣'} ${x.headline} — ${x.detail}`,tone:x.kind})) : buildSocialChatter(data,teams,playoffPicture,now),[data,teams,playoffPicture,now,isPostseason]);
   const analysts=useMemo(()=>buildAnalystDesk(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const products=useMemo(()=>buildMerch(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const programming=useMemo(()=>buildProgramming(pulse,new Date(now)),[pulse,now]);
-  const liveFeed=useMemo(()=>buildLivingFeed(data,teams,playoffPicture,now,selectedId),[data,teams,playoffPicture,now,selectedId]);
   const fanClubs=useMemo(()=>buildFanClubs(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const mediaUniverse=useMemo(()=>buildMediaUniverse(),[]);
   const traditions=useMemo(()=>buildFanTraditions(data,teams,playoffPicture),[data,teams,playoffPicture]);
@@ -78,7 +76,7 @@ export default function FandomPage({ctx}){
   const teamVibes=useMemo(()=>buildTeamVibes(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const grudges=useMemo(()=>buildFanbaseGrudges(data,teams),[data,teams]);
   const podcasts=useMemo(()=>buildFakePodcasts(data,teams,playoffPicture),[data,teams,playoffPicture]);
-  const dynamicAds=useMemo(()=>buildDynamicAds(data,teams,playoffPicture),[data,teams,playoffPicture,now]);
+  const dynamicAds=useMemo(()=>livingCampaignAds(data,teams,buildDynamicAds(data,teams,playoffPicture)),[data,teams,playoffPicture]);
   const talkingAbout=useMemo(()=>buildFansTalkingAbout(data,teams,playoffPicture),[data,teams,playoffPicture,now]);
   const ticketForecast=useMemo(()=>buildTicketForecast(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const fanRelationships=useMemo(()=>buildFanRelationships(data,teams,playoffPicture),[data,teams,playoffPicture]);
@@ -103,7 +101,6 @@ export default function FandomPage({ctx}){
   const v65Pulse=useMemo(()=>buildLeaguePulse65(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const v65Rituals=useMemo(()=>buildWeeklyRituals65(data,teams,playoffPicture),[data,teams,playoffPicture]);
 
-  const filteredFeed=liveFeed.filter(p=>feedFilter==='all'||p.kind===feedFilter);
   const selectedClubs=fanClubs.filter(c=>c.team.id===selectedId);
   const selectedTradition=traditions.find(t=>t.team.id===selectedId);
   const selectedGameNight=getScheduledGameNight(data,promoGame);
@@ -149,14 +146,14 @@ export default function FandomPage({ctx}){
     return unique.map(id=>teams.find(t=>t.id===id)).filter(Boolean).slice(0,12);
   },[playoffPicture,data.playoffBracket,teams]);
 
-  useEffect(()=>{if(feedPaused)return undefined;const t=setInterval(()=>setNow(Date.now()),8000);return()=>clearInterval(t)},[feedPaused]);
+  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),8000);return()=>clearInterval(t)},[]);
   useEffect(()=>setMerchOffset(0),[selectedId,merchScope]);
   useEffect(()=>{const t=setInterval(()=>setMerchOffset(x=>x+1),75000);return()=>clearInterval(t)},[selectedProducts.length]);
 
   const TeamChooser=()=> <section className="card fanbase-index-card"><div className="fan-section-head"><div><div className="fan-kicker">FANBASE INDEX</div><h2>Choose Your Crowd</h2><p className="fan-section-subtitle">Every district now has its own grudges, relationships, culture and local media personality.</p></div><select value={selectedId||''} onChange={e=>setTeamId(e.target.value)}>{teams.map(t=><option key={t.id} value={t.id}>{t.abbr} — {t.city} {t.name}</option>)}</select></div><div className="fan-team-switcher">{teams.map(t=><TeamBadge key={t.id} team={t} active={t.id===selectedId} onClick={()=>setTeamId(t.id)}/>)}</div>{selected&&<div className="fan-selected-team"><div className="fan-team-title"><TeamBadge team={selected.team}/><div><h2>{selected.team.city} {selected.team.name}</h2><p>{selected.personality.icon} {selected.personality.title} · {selected.personality.detail}</p></div><strong className={`fan-mood mood-${selected.mood.toLowerCase()}`}>{selected.mood}</strong></div><div className="fan-metric-grid">{[['Approval',selected.approval],['Hype',selected.hype],['Bandwagon',selected.bandwagon],['Market Heat',selected.marketHeat]].map(([l,v])=><div key={l}><span>{l}</span><strong>{Math.round(v)}</strong><Meter value={v}/></div>)}</div><div className="fan-team-context"><span>Expected: {fmtPct(selected.expected)}</span><span>Actual: {fmtPct(selected.actual)}</span><span>Atmosphere: {selected.atmosphere}</span><span>Titles: {selected.history.titles}</span>{selectedTradition&&<span>Tradition: {selectedTradition.tradition}</span>}</div></div>}</section>;
 
   return <div className="fandom-page" style={fandomStyle}>
-    <section className="card fandom-hero"><div><div className="fan-kicker">NMLB 7.0.0 · NICKY'S MAJOR LEAGUE BASEBALL</div><h1>{ctx.offseason?'The Clubhouses Never Close.':isPostseason?'The League Has Entered October.':'The League Never Logs Off.'}</h1><p>{ctx.offseason?'The season is in the books. Explore the championship collections, fan memories and offseason culture.':isPostseason?'Every fan district now has a postseason stake: series pressure, road crowds, receipts, rituals and championship dreams.':'Every club now gets its own fan district, relationships, ballpark life, local culture, social ecosystem and memories that create future consequences.'}</p>{selected&&<div className="fan-portal-now"><TeamBadge team={selected.team}/><span>NOW VISITING</span><strong>{selected.team.city} {selected.team.name} Fan District</strong><small>{selected.mood} · {selected.personality.title} · {selected.atmosphere}</small></div>}</div><div className="fan-week-badge"><small>{isPostseason?'POSTSEASON RHYTHM':'SEASON RHYTHM'}</small><strong>{ctx.offseason?'OFFSEASON':isPostseason?'OCTOBER':`WEEK ${pulse.week}`}</strong><span>{ctx.offseason?'THE NEXT CHAPTER':isPostseason?'CURRENT SERIES CULTURE':pulse.phase}</span></div></section>
+    <section className="card fandom-hero"><div><div className="fan-kicker">NMLB 7.1.0 · NICKY'S MAJOR LEAGUE BASEBALL</div><h1>{ctx.offseason?'The Clubhouses Never Close.':isPostseason?'The League Has Entered October.':'The League Never Logs Off.'}</h1><p>{ctx.offseason?'The season is in the books. Explore the championship collections, fan memories and offseason culture.':isPostseason?'Every fan district now has a postseason stake: series pressure, road crowds, receipts, rituals and championship dreams.':'Every club now gets its own fan district, relationships, ballpark life, local culture, social ecosystem and memories that create future consequences.'}</p>{selected&&<div className="fan-portal-now"><TeamBadge team={selected.team}/><span>NOW VISITING</span><strong>{selected.team.city} {selected.team.name} Fan District</strong><small>{selected.mood} · {selected.personality.title} · {selected.atmosphere}</small></div>}</div><div className="fan-week-badge"><small>{isPostseason?'POSTSEASON RHYTHM':'SEASON RHYTHM'}</small><strong>{ctx.offseason?'OFFSEASON':isPostseason?'OCTOBER':`WEEK ${pulse.week}`}</strong><span>{ctx.offseason?'THE NEXT CHAPTER':isPostseason?'CURRENT SERIES CULTURE':pulse.phase}</span></div></section>
 
     <nav className="fandom-subtabs" aria-label="Fandom sections">{TABS.map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</nav>
 
@@ -195,8 +192,7 @@ export default function FandomPage({ctx}){
 
     {tab==='social'&&<>
       {gameDaySocial.phase!=='idle'&&<div className="fandom-gameday-wrap"><GameDaySocial social={gameDaySocial}/></div>}
-      <section className="card fan-live-wall"><div className="fan-live-wall-head"><div><div className="fan-kicker">LIVE FAN WIRE</div><h2>The Baseball Internet Is Awake</h2></div><div className="fan-wire-controls"><span className="fan-live-dot">● LIVE</span><button onClick={()=>setFeedPaused(x=>!x)}>{feedPaused?'Resume':'Pause'}</button></div></div><div className="fan-feed-tabs">{[['all','Everything'],['fan','Fan Pages'],['rivalry','Rivalry'],['media','Media'],['league','League Chat']].map(([id,label])=><button key={id} className={feedFilter===id?'active':''} onClick={()=>setFeedFilter(id)}>{label}</button>)}</div><div className="fan-live-feed">{filteredFeed.map(post=><article className={`fan-wire-post ${post.tone}`} key={post.id}><div className="fan-wire-avatar">{post.team?<TeamBadge team={post.team}/>:<span className="league-avatar">FC</span>}</div><div className="fan-wire-body"><div className="fan-wire-meta"><strong>{post.name}</strong><span>{post.handle}</span><em>{post.badge}</em><small>{post.time}</small></div><p>{post.text}</p><div className="fan-wire-actions"><span>♡ {12+((post.id.length*37)%480)}</span><span>↻ {3+((post.id.length*11)%95)}</span><span>💬 {2+((post.id.length*7)%64)}</span></div></div></article>)}</div></section>
-      <div className="fan-grid-2"><section className="card"><div className="fan-kicker">LIVE FAN POLL</div><h2>{poll.question}</h2>{poll.options.map(o=><div className="fan-poll" key={o.team.id}><TeamBadge team={o.team}/><div><i style={{width:`${o.pct}%`}}/></div><strong>{o.pct}%</strong></div>)}</section><section className="card"><div className="fan-kicker">NMLB SOCIAL QUICK HITS</div><h2>The Timeline Is Normal About Baseball</h2><div className="fan-social-list">{chatter.map((x,i)=><div className={`fan-post ${x.tone}`} key={`${x.handle}-${i}`}><strong>{x.handle}</strong><span>{x.team}</span><p>{x.text}</p></div>)}</div></section></div>
+      <section className="card"><div className="fan-kicker">COMMUNITY POLL</div><h2>{poll.question}</h2>{poll.options.map(o=><div className="fan-poll" key={o.team.id}><TeamBadge team={o.team}/><div><i style={{width:`${o.pct}%`}}/></div><strong>{o.pct}%</strong></div>)}</section>
     </>}
 
     {tab==='calendar'&&<>
@@ -229,7 +225,7 @@ export default function FandomPage({ctx}){
       <section className="card v61-callin"><div><div className="fan-kicker">OPEN PHONE LINES</div><h2>Extra Innings Call-In</h2><p>The callers are calm. This statement has never been true.</p></div><div className="v61-callers"><span>CALLER 1 · “The bullpen is fine. I am not.”</span><span>CALLER 2 · “Can somebody explain the magic number again?”</span><span>CALLER 3 · “I have receipts from Week 2.”</span></div></section>
       <section className="fandom-media-personality-grid"><article className="card"><div className="fan-kicker">MEDIA BIAS BOARD</div><h2>Everybody covers the same league differently</h2>{mediaOutlets.slice(0,6).map(o=><div className="life-media-row" key={o.id}><div><strong>{o.name}</strong><small>{o.bias}</small></div><span>{o.stance}</span></div>)}</article><article className="card"><div className="fan-kicker">TOPIC FATIGUE</div><h2>What the internet is done hearing about</h2>{topicLifecycles.slice(0,6).map(t=><div className="life-topic-row" key={t.topic}><b>{t.stage}</b><strong>{t.topic}</strong><span>{t.fatigue}</span></div>)}</article></section>
       <section className="card"><div className="fan-kicker">NMLB NETWORK DESK</div><h2>Recurring Analysts</h2><div className="fan-analyst-grid">{analysts.length?analysts.map(a=><div className="fan-analyst" key={a.id}><div>{a.initials}</div><strong>{a.name}</strong><small>{a.role}</small><p>PICK: <b>{a.pick?.abbr}</b></p><span>{a.reason}</span></div>):<div className="fan-empty">Set a Live matchup and the analyst desk will make its picks.</div>}</div></section>
-      <section className="card"><div className="fan-kicker">COMMERCIAL BREAK</div><h2>Local + League Ads</h2><div className="fandom-ad-grid">{dynamicAds.map(ad=><div className="fandom-ad" key={ad.id}><small>{ad.kicker}</small><strong>{ad.title}</strong><span>{ad.copy}</span></div>)}</div></section>
+      <section className="card"><div className="fan-kicker">COMMERCIAL BREAK</div><h2>Local + League Ads</h2><div className="fandom-ad-grid">{dynamicAds.map(ad=><CampaignAd key={ad.id} ad={ad} onNavigate={setPage}/>)}</div></section>
     </>}
 
     {tab==='merch'&&<>

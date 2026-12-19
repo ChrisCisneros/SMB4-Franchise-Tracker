@@ -916,7 +916,7 @@ function startAnimatedFieldPlay(category, type) {
   };
 
   if (kind === "pickoff") {
-    const pickoffTarget = type === "pickoff1" ? { x: 73, y: 63 } : type === "pickoff2" ? { x: 50, y: 40 } : { x: 27, y: 63 };
+    const pickoffTarget = type === "pickoff1" ? { x: 67, y: 70 } : type === "pickoff2" ? { x: 50, y: 52 } : { x: 33, y: 70 };
     target.x = pickoffTarget.x;
     target.y = pickoffTarget.y;
   }
@@ -940,6 +940,7 @@ function startAnimatedFieldPlay(category, type) {
     beneficiarySide: ["flyout","groundout","lineout","popup","strikeout","calledstrikeout","doubleplay","caughtstealing","pickoff1","pickoff2","pickoff3"].includes(type) ? (currentGame.half === "Top" ? "home" : "away") : (currentGame.half === "Top" ? "away" : "home"),
     inning: currentGame.inning,
     half: currentGame.half,
+    basesBefore: { ...currentGame.bases },
     outsBefore: currentGame.outs,
     awayScoreBefore: currentGame.awayScore,
     homeScoreBefore: currentGame.homeScore,
@@ -1506,6 +1507,7 @@ function isWorldSeriesGame(game) {
       next.playLog = [text, ...(next.playLog || [])];
       next.lastAnnouncement = next.lastAnnouncement || "No scoring update yet.";
       if (next.fieldState?.socialEvent?.id === socialEventId) {
+        if (options.fieldEvent && next.fieldState.playEvent) next.fieldState.playEvent = { ...next.fieldState.playEvent, basesAfter: { ...next.bases } };
         next.fieldState.socialEvent = { ...next.fieldState.socialEvent, outsAfter: next.outs, awayScoreAfter: next.awayScore, homeScoreAfter: next.homeScore };
       }
       next.fieldState = { ...defaultFieldState(), ...(next.fieldState || {}), ball: { ...defaultFieldState().ball, ...(next.fieldState?.ball || {}) }, manualRunnerOverride: false };
@@ -1763,7 +1765,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.0.0</span>
+    <span className="version-pill version-pill-v3">v7.1.0</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?" · OFFSEASON":data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1837,7 +1839,7 @@ const dashboardStories = [
       {page === "bracketAdmin" && controlsUnlocked && <BracketAdminPage ctx={pageContext} />}
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.0.0</span><span>Every game writes history.</span></footer>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.1.0</span><span>Every game writes history.</span></footer>
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>
   );

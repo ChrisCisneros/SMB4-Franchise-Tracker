@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import {fieldTimeline, runnerDuration, freshFieldEvent, fielderPositions, nearestFielder} from '../utils/fieldMotion';
+
+function PlayerGlyph({runner=false}){return <svg className="lb-player-glyph" viewBox="0 0 32 36" aria-hidden="true"><ellipse cx="16" cy="32" rx="10" ry="3" fill="#0c1725" opacity=".6"/><path d="M11 23L10 31M21 23L22 31" stroke="#f1eee6" strokeWidth="5" strokeLinecap="round"/><path d="M10 14L5 21M22 14L27 19" stroke="var(--uniform)" strokeWidth="5" strokeLinecap="round"/><path d="M10 12L22 12L24 24L8 24Z" fill="var(--uniform)" stroke="var(--uniform-border)" strokeWidth="1.3"/><path d="M16 13V24" stroke="var(--uniform-border)" strokeWidth="1" opacity=".8"/><circle cx="16" cy="8" r="5.4" fill="#d7aa83"/><path d="M10 7Q10 1 16 1Q22 1 22 7Z" fill="var(--uniform)" stroke="var(--uniform-border)" strokeWidth=".8"/><path d="M13 7H25" stroke="var(--uniform-border)" strokeWidth="1.5" strokeLinecap="round"/>{!runner&&<ellipse cx="27" cy="20" rx="3" ry="4" fill="#a66f40" stroke="#5b3b20"/>}</svg>}
+
 
 const POSITIONS = {
   // V5.4: tighter basepath footprint so the distinctive outfield geometry has room to breathe.
@@ -149,6 +153,7 @@ function runnerPhaseDelay(type) {
 export default function LiveField({
   game,
   battingColors,
+  fieldingColors,
   park = null,
   interactive = false,
   onRunnerMove = undefined,
@@ -169,7 +174,21 @@ export default function LiveField({
   const ball = fieldState.ball || { x: 50, y: 86, visible: false, result: "HIT", eventId: 0 };
   const bases = game?.bases || { first: false, second: false, third: false };
   const runnerEvent = fieldState.runnerEvent || null;
-  const playEvent = fieldState.playEvent || null;
+  const incomingPlay = fieldState.playEvent || null;
+  const matchupKey=`${game?.awayTeamId||''}:${game?.homeTeamId||''}:${game?.date||''}:${game?.seasonGameNumber||''}`;
+  const [playEvent,setPlayEvent]=useState(()=>freshFieldEvent(incomingPlay)?incomingPlay:null);
+  const queue=useRef([]),lastIncoming=useRef(null),currentMatch=useRef(matchupKey);
+  const playSnapshot=useRef(playEvent);
+  // A spectator sees complete recent plays in order. Operator input remains immediate.
+  useEffect(()=>{
+    if(currentMatch.current!==matchupKey){currentMatch.current=matchupKey;queue.current=[];lastIncoming.current=null;playSnapshot.current=null;setPlayEvent(null);}
+    if(!incomingPlay?.id){queue.current=[];lastIncoming.current=null;playSnapshot.current=null;setPlayEvent(null);return;}
+    if(lastIncoming.current===incomingPlay.id)return;
+    lastIncoming.current=incomingPlay.id;
+    if(!freshFieldEvent(incomingPlay))return;
+    if(interactive||!playSnapshot.current){queue.current=[];playSnapshot.current=incomingPlay;setPlayEvent(incomingPlay);}
+    else queue.current=[...queue.current,incomingPlay].slice(-4);
+  },[incomingPlay?.id,matchupKey,interactive]);
   const cueEvent = fieldState.cueEvent || null;
   const [cueVisibleId, setCueVisibleId] = useState(null);
   const parkGeometry = park?.geometry || null;
@@ -177,9 +196,9 @@ export default function LiveField({
   const hasParkGeometry = Boolean(parkPoints);
 
   useEffect(() => {
-    if (!runnerEvent?.id) return undefined;
+    if (!freshFieldEvent(runnerEvent)) {setRunnerAnimationId(null);return undefined;}
     setRunnerAnimationId(runnerEvent.id);
-    const timeout = window.setTimeout(() => setRunnerAnimationId(null), 1180);
+    const timeout = window.setTimeout(() => setRunnerAnimationId(null), runnerDuration(runnerEvent)+80);
     return () => window.clearTimeout(timeout);
   }, [runnerEvent?.id]);
 
@@ -189,32 +208,20 @@ export default function LiveField({
       return undefined;
     }
 
-    const kind = playEvent.kind || "batted";
-    setPlayPhase(kind === "runner" ? "runners" : kind === "log-only" ? "settle" : "pitch");
-    const timers = [];
-
-    if (kind === "batted") {
-      const runnersAt = runnerPhaseDelay(playEvent.type);
-      timers.push(window.setTimeout(() => setPlayPhase("contact"), 360));
-      timers.push(window.setTimeout(() => setPlayPhase("flight"), 560));
-      timers.push(window.setTimeout(() => setPlayPhase("runners"), runnersAt));
-      timers.push(window.setTimeout(() => setPlayPhase("settle"), runnersAt + 1450));
-    } else if (kind === "pitch") {
-      timers.push(window.setTimeout(() => setPlayPhase("contact"), 420));
-      timers.push(window.setTimeout(() => setPlayPhase("runners"), 650));
-      timers.push(window.setTimeout(() => setPlayPhase("settle"), 1850));
-    } else if (kind === "pickoff") {
-      timers.push(window.setTimeout(() => setPlayPhase("flight"), 360));
-      timers.push(window.setTimeout(() => setPlayPhase("settle"), 1150));
-    } else if (kind === "runner") {
-      timers.push(window.setTimeout(() => setPlayPhase("settle"), 1450));
-    }
-
+    const kind=playEvent.kind||'batted',timing=fieldTimeline(playEvent),timers=[];
+    const at=(ms,phase)=>timers.push(window.setTimeout(()=>setPlayPhase(phase),ms));
+    setPlayPhase(kind==='runner'?'runners':kind==='log-only'?'settle':'pitch');
+    if(kind==='batted'){at(360,'contact');at(560,'flight');at(timing.runnersAt,'runners');}
+    else if(kind==='pitch'){at(420,'contact');at(650,'runners');}
+    else if(kind==='pickoff'){at(360,'flight');at(timing.runnersAt,'runners');}
+    timers.push(window.setTimeout(()=>{setPlayPhase('settle');playSnapshot.current=null;const next=queue.current.shift();if(next){playSnapshot.current=next;setPlayEvent(next);}},timing.end));
+    // Remove stale cues after the animation, without clearing the authoritative ball.
+    timers.push(window.setTimeout(()=>setPlayPhase('idle'),timing.end+1100));
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [playEvent?.id]);
 
   useEffect(() => {
-    if (!cueEvent?.id) return undefined;
+    if (!freshFieldEvent(cueEvent)) {setCueVisibleId(null);return undefined;}
     setCueVisibleId(cueEvent.id);
     const timeout = window.setTimeout(() => setCueVisibleId(null), 2200);
     return () => window.clearTimeout(timeout);
@@ -224,7 +231,9 @@ export default function LiveField({
     "--runner-main": battingColors?.main || "#f8fafc",
     "--runner-border": battingColors?.border || battingColors?.alt || "#ffffff",
     "--runner-text": battingColors?.text || "#ffffff",
-  }), [battingColors]);
+    "--fielder-main":fieldingColors?.main||'#f5f5ed',
+    "--fielder-border":fieldingColors?.border||fieldingColors?.alt||'#73849b',
+  }), [battingColors,fieldingColors]);
 
   const startRunnerDrag = (origin, event) => {
     if (!interactive) return;
@@ -289,6 +298,10 @@ export default function LiveField({
 
   const playMoves = Array.isArray(playEvent?.runnerMoves) ? playEvent.runnerMoves : [];
   const playingRunners = playPhase === "runners";
+  const preparingRunners=Boolean(playEvent&&['pitch','contact','flight'].includes(playPhase));
+  const activeMoves=playingRunners||preparingRunners;
+  const visualBases=activeMoves?{...(preparingRunners?playEvent?.basesBefore||bases:playEvent?.basesAfter||bases)}:bases;
+  if(preparingRunners&&!playEvent?.basesBefore){for(const move of playMoves){if(move.to&&move.to!=='home')visualBases[move.to]=false;}for(const move of playMoves){if(move.from&&move.from!=='home')visualBases[move.from]=true;}}
   const hiddenPlayBases = new Set(playingRunners
     ? playMoves.flatMap((move) => [move.from, !move.out && move.to !== "home" ? move.to : null]).filter((base) => ["first", "second", "third"].includes(base))
     : []);
@@ -303,14 +316,14 @@ export default function LiveField({
   const playMotion = ballMotion(playEvent?.type);
   const targetX = Number(playEvent?.targetX ?? ball.x ?? 50);
   const targetY = Number(playEvent?.targetY ?? ball.y ?? 30);
-  const startPoint = { x: 50, y: 86 };
+  const startPoint = playEvent?.kind==='pickoff'?POSITIONS.pitcher:POSITIONS.home;
   const midX = (50 + targetX) / 2;
-  const naturalMidY = (86 + targetY) / 2;
-  const arcLift = playMotion === "homer" ? 42 : playMotion === "popup" ? 46 : playMotion === "fly" ? 35 : playMotion === "triple" ? 27 : playMotion === "double" ? 22 : playMotion === "single" ? 12 : playMotion === "liner" ? 6 : playMotion === "ground" ? -1 : 8;
+  const naturalMidY = (startPoint.y + targetY) / 2;
+  const arcLift = playEvent?.kind==='pickoff'?0:playMotion === "homer" ? 42 : playMotion === "popup" ? 46 : playMotion === "fly" ? 35 : playMotion === "triple" ? 27 : playMotion === "double" ? 22 : playMotion === "single" ? 12 : playMotion === "liner" ? 6 : playMotion === "ground" ? -1 : 8;
   const controlPoint = { x: midX, y: Math.max(5, naturalMidY - arcLift) };
   const curveSamples = Array.from({ length: 9 }, (_, i) => curvePoint(startPoint, controlPoint, { x: targetX, y: targetY }, (i + 1) / 10));
   const ballAnimationVars = {
-    "--ball-target-x": `${targetX}%`, "--ball-target-y": `${targetY}%`,
+    "--ball-start-y":`${startPoint.y}%`,"--ball-target-x": `${targetX}%`, "--ball-target-y": `${targetY}%`,
     ...curveSamples.reduce((vars, point, index) => ({
       ...vars,
       [`--ball-q${index + 1}-x`]: `${point.x}%`,
@@ -318,8 +331,8 @@ export default function LiveField({
     }), {}),
   };
   const trailPath = playMotion === "ground"
-    ? `M 50 86 Q ${controlPoint.x.toFixed(2)} ${controlPoint.y.toFixed(2)} ${targetX.toFixed(2)} ${targetY.toFixed(2)}`
-    : `M 50 86 Q ${controlPoint.x.toFixed(2)} ${controlPoint.y.toFixed(2)} ${targetX.toFixed(2)} ${targetY.toFixed(2)}`;
+    ? `M 50 ${startPoint.y} Q ${controlPoint.x.toFixed(2)} ${controlPoint.y.toFixed(2)} ${targetX.toFixed(2)} ${targetY.toFixed(2)}`
+    : `M 50 ${startPoint.y} Q ${controlPoint.x.toFixed(2)} ${controlPoint.y.toFixed(2)} ${targetX.toFixed(2)} ${targetY.toFixed(2)}`;
 
   const [cueGlyph, cueLabel] = playCue(playEvent?.type);
   const scoringMoves = playMoves.filter((move) => move.scored).length;
@@ -327,15 +340,17 @@ export default function LiveField({
   const markerBase = markerMove?.to && POSITIONS[markerMove.to] ? POSITIONS[markerMove.to] : null;
   const markerPoint = playEvent?.kind === "runner" && markerBase ? markerBase : playEvent?.kind === "pickoff" ? { x: targetX, y: targetY } : { x: targetX, y: targetY };
   const showPlayOverlay = Boolean(playEvent?.id && playPhase !== "idle");
-  const showTrail = Boolean(playEvent?.id && ["batted", "pickoff"].includes(playEvent?.kind));
+  const showTrail = Boolean(playEvent?.id && ['flight','runners'].includes(playPhase) && ["batted", "pickoff"].includes(playEvent?.kind));
+  const chase=playEvent?.kind==='batted'&&playEvent.type!=='homerun'&&['flight','runners'].includes(playPhase)?nearestFielder(targetX,targetY):null;
+  const flightMs=fieldTimeline(playEvent||{}).flight;
   const cueKind = cueEvent?.kind || "pitch";
 
   return (
     <div className={`live-field-shell ${compact ? "is-compact" : ""} ${interactive ? "is-interactive" : "is-broadcast"} ${hasParkGeometry ? "has-park-geometry" : ""} ${playEvent?.type?`play-${playEvent.type}`:''}`} style={fieldVars}>
       <div className="live-field-header">
         <div>
-          <span className="live-field-kicker">LIVE FIELD</span>
-          <strong>{interactive ? "GameCast operator field" : "GameCast view"}</strong>
+          <span className="live-field-kicker">NMLB GAMECAST · LIVE FIELD</span>
+          <strong>{interactive ? "GameCast operator field" : "Animated broadcast view"}</strong>
           {park?.name && <small className="live-field-venue">{park.name}</small>}
         </div>
         <div className="live-field-status">
@@ -406,9 +421,8 @@ export default function LiveField({
         <div className="field-foul-line field-foul-right" />
         <div className="field-mound">P</div>
 
-        {FIELD_POSITION_LABELS.map((spot) => (
-          <span key={spot.label} className="field-position-label" style={{ left: `${spot.x}%`, top: `${spot.y}%` }}>{spot.label}</span>
-        ))}
+        <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>
+        {fielderPositions().map(spot=>{const moving=chase===spot.id;return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''}`} style={{left:`${moving?targetX:spot.x}%`,top:`${moving?targetY:spot.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
 
         {showTrail && (
           <svg className="field-play-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -421,7 +435,7 @@ export default function LiveField({
           <button
             type="button"
             key={key}
-            className={`field-base field-base-${key} ${key !== "home" && bases[key] ? "occupied" : ""}`}
+            className={`field-base field-base-${key} ${key !== "home" && visualBases[key] ? "occupied" : ""}`}
             style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
             onClick={() => interactive && key !== "home" && onToggleBase?.(key)}
             title={interactive && key !== "home" ? `Click to toggle ${pos.label}` : pos.label}
@@ -430,18 +444,18 @@ export default function LiveField({
           </button>
         ))}
 
-        {interactive && !playingRunners && (
+        {!playingRunners && (
           <div
             className={`field-runner field-batter ${drag?.kind === "runner" && drag.origin === "batter" ? "dragging" : ""}`}
             style={runnerStyle("batter")}
             onPointerDown={(event) => startRunnerDrag("batter", event)}
             title="Drag batter to a base"
           >
-            B
+            <PlayerGlyph runner/><span className="lb-runner-label">B</span>
           </div>
         )}
 
-        {["first", "second", "third"].map((base) => bases[base] && !hiddenPlayBases.has(base) && !(activeRunnerAnimation && runnerEvent?.to === base) && (
+        {["first", "second", "third"].map((base) => visualBases[base] && !hiddenPlayBases.has(base) && !(activeRunnerAnimation && runnerEvent?.to === base) && (
           <div
             key={base}
             className={`field-runner ${drag?.kind === "runner" && drag.origin === base ? "dragging" : ""}`}
@@ -449,7 +463,7 @@ export default function LiveField({
             onPointerDown={(event) => startRunnerDrag(base, event)}
             title={interactive ? `Drag runner from ${POSITIONS[base].label}` : `Runner on ${POSITIONS[base].label}`}
           >
-            R
+            <PlayerGlyph runner/><span className="lb-runner-label">R</span>
           </div>
         ))}
 
@@ -457,9 +471,9 @@ export default function LiveField({
           <div
             key={runnerEvent.id}
             className={`field-runner-ghost ${manualRoute.className} ${runnerEvent.scored ? "scored" : ""}`}
-            style={manualRoute.style}
+            style={{...manualRoute.style,"--runner-duration":`${runnerDuration(runnerEvent)}ms`}}
           >
-            R
+            <PlayerGlyph runner/><span className="lb-runner-label">R</span>
           </div>
         )}
 
@@ -470,9 +484,9 @@ export default function LiveField({
             <div
               key={`${playEvent.id}-${index}`}
               className={`field-runner-ghost field-play-runner ${routed.className} ${move.scored ? "scored" : ""} ${move.out ? "runner-out" : ""}`}
-              style={{ ...routed.style, "--runner-delay": `${index * 70}ms` }}
+              style={{ ...routed.style, "--runner-delay": `${index * 65}ms`,"--runner-duration":`${runnerDuration(move)}ms` }}
             >
-              {move.batter ? "B" : "R"}
+              <PlayerGlyph runner/><span className="lb-runner-label">{move.batter ? "B" : "R"}</span>
             </div>
           );
         })}
@@ -480,10 +494,10 @@ export default function LiveField({
         {playBallPosition && (
           <div
             key={`play-ball-${playEvent?.id}`}
-            className={`field-play-ball phase-${playPhase} motion-${playMotion}`}
+            className={`field-play-ball phase-${playPhase} motion-${playEvent?.kind==='pickoff'?'pickoff':playMotion}`}
             style={{ left: `${playBallPosition.x}%`, top: `${playBallPosition.y}%`, ...ballAnimationVars }}
           >
-            ⚾
+            <i className="lb-baseball"/>
           </div>
         )}
 
@@ -522,7 +536,7 @@ export default function LiveField({
           onPointerDown={startBallDrag}
           title={interactive ? "Drag the ball to the play destination" : ball?.result || "Ball"}
         >
-          ⚾
+          <i className="lb-baseball"/>
           {ball?.visible && <span>{ball.result || "HIT"}</span>}
         </div>
       </div>
@@ -531,7 +545,7 @@ export default function LiveField({
         {interactive ? (
           <><span>Drag the ball to the destination, then use Start Play below.</span><span>The ball resets automatically after 7 seconds.</span></>
         ) : (
-          <><span>{game?.latestPlay || "Waiting for the next play."}</span><span>{playPhase !== "idle" && playPhase !== "settle" ? "Play in motion" : ball?.visible ? `${ball.result || "HIT"} location` : "Ready"}</span></>
+          <><span>{game?.latestPlay || "Waiting for the next recorded play."}</span><span>{playPhase !== "idle" && playPhase !== "settle" ? "Illustrated play in motion" : ball?.visible ? `${ball.result || "HIT"} location` : "Ready"}</span></>
         )}
       </div>
     </div>

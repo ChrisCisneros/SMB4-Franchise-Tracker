@@ -1,3 +1,5 @@
+import {livingCampaignAds,buildLivingBallpark} from "../utils/livingBallpark";
+import {CampaignAd} from "../components/LivingCampaign";
 import React, { useEffect, useMemo, useState } from "react";
 import { buildNewsFeed } from "../utils/newsUtils";
 import { buildFanPoll, buildSocialChatter, getSeasonPulse } from "../utils/fandomUtils";
@@ -91,7 +93,7 @@ export default function NewsPage({ ctx }) {
     return [...postseason, ...records, ...living].slice(0, Math.max(36, postseason.length + records.length));
   }, [baseStories, isPostseason]);
   const fanPoll = useMemo(() => buildFanPoll(data, teams, ctx.playoffPicture || [], Date.now()), [data, teams, ctx.playoffPicture, featureOffset]);
-  const social = useMemo(() => isPostseason ? buildPostseasonChatter(data, teams, ctx.playoffPicture || [], Date.now()).slice(0,8).map(x=>({handle:`@NMLB_${String(x.team?.abbr||'FANS').toLowerCase()}`,text:`${x.icon||'📣'} ${x.headline} — ${x.detail}`})) : buildSocialChatter(data, teams, ctx.playoffPicture || [], Date.now()).slice(0,4), [data, teams, ctx.playoffPicture, tickerOffset, isPostseason]);
+  const social = useMemo(()=>buildLivingBallpark(data,teams,ctx.playoffPicture||[],Date.now()).posts.slice(0,8),[data,teams,ctx.playoffPicture,tickerOffset]);
   const postseasonDesk = useMemo(() => buildPostseasonChatter(data, teams, ctx.playoffPicture || [], Date.now()), [data, teams, ctx.playoffPicture, tickerOffset]);
   const pulse = useMemo(() => getSeasonPulse(data, teams), [data, teams]);
   const worldState = useMemo(() => buildWorldState(data, teams, ctx.playoffPicture || [], Date.now()), [data, teams, ctx.playoffPicture, tickerOffset]);
@@ -101,7 +103,7 @@ export default function NewsPage({ ctx }) {
   const honorInterviews=useMemo(()=>buildHonorInterviews(data),[data]);
   const onThisDate=useMemo(()=>buildOnThisDateMoments(data,teams),[data,teams]);
   const hotCold=useMemo(()=>buildHotColdBoard(teams),[teams]);
-  const ads=useMemo(()=>buildDynamicAds(data,teams,ctx.playoffPicture||[]),[data,teams,ctx.playoffPicture,tickerOffset]);
+  const ads=useMemo(()=>livingCampaignAds(data,teams,buildDynamicAds(data,teams,ctx.playoffPicture||[])),[data,teams,ctx.playoffPicture]);
   const weekly=useMemo(()=>buildWeeklyMediaRoundup(data,teams,ctx.playoffPicture||[]),[data,teams,ctx.playoffPicture]);
   const historicAlerts=useMemo(()=>buildHistoricGameAlerts(data,teams),[data,teams,tickerOffset]);
   const ballparkLife=useMemo(()=>buildBallparkLife(data,teams,ctx.playoffPicture||[],Date.now()),[data,teams,ctx.playoffPicture,tickerOffset]);
@@ -174,7 +176,7 @@ export default function NewsPage({ ctx }) {
   return (
     <div className="news-page">
       <section className="news-masthead card">
-        <div className="news-brand-block"><div className="news-network-mark">NMLB</div><div><div className="news-kicker">NICKY’S MAJOR LEAGUE BASEBALL · NMLB NETWORK</div><h2>League News</h2><p>Version 7.0.0 newsroom: league results, series pressure, elimination nights, record chases, city mood, receipts, culture, history and the stories that keep moving after the final out.</p></div></div>
+        <div className="news-brand-block"><div className="news-network-mark">NMLB</div><div><div className="news-kicker">NICKY’S MAJOR LEAGUE BASEBALL · NMLB NETWORK</div><h2>League News</h2><p>Version 7.1.0 newsroom: league results, series pressure, elimination nights, record chases, city mood, receipts, culture, history and the stories that keep moving after the final out.</p></div></div>
         <div className="news-masthead-stats"><div><strong>{stories.length}</strong><span>Story Pool</span></div><div><strong>{factCount}</strong><span>Facts</span></div><div><strong>{historyCount}</strong><span>History</span></div></div>
       </section>
       <nav className="news-section-switcher" aria-label="News sections"><button className={filter==='All'?'active':''} onClick={()=>setFilter('All')}>Postseason Desk</button><button className={filter==='Postseason'?'active':''} onClick={()=>setFilter('Postseason')}>Series & Clinches</button><button className={filter==='Current'?'active':''} onClick={()=>setFilter('Current')}>Live League</button><button className={filter==='Facts'?'active':''} onClick={()=>setFilter('Facts')}>Facts & History</button><button className={filter==='Record Book'?'active':''} onClick={()=>setFilter('Record Book')}>Record Book</button><button className={filter==='Archive'?'active':''} onClick={()=>setFilter('Archive')}>Archive</button></nav>
@@ -264,7 +266,7 @@ export default function NewsPage({ ctx }) {
 
       {(honorInterviews.length>0||onThisDate.length>0)&&<section className="news-memory-grid">{honorInterviews.length>0&&<article className="card"><div className="news-kicker">LEGENDS DESK</div><h3>Honor Interview</h3><strong>{honorInterviews[0].name} · {honorInterviews[0].team||'LEAGUE'}</strong><blockquote>“{honorInterviews[0].quote}”</blockquote><small>{honorInterviews[0].occasion}</small></article>}{onThisDate.length>0&&<article className="card"><div className="news-kicker">ON THIS DATE</div><h3>{onThisDate[0].title}</h3><p>{onThisDate[0].detail}</p></article>}</section>}
 
-      <section className="news-ad-grid">{ads.slice(0,3).map(ad=><article key={ad.id}><div className={`sponsor-ad-art sponsor-${ad.id}`}><span>{ad.icon||({tickets:'🎟️',promo:'🎪',network:'📡',local:'🍟',rail:'📶',food:'🍔','grandstand-pass':'🎫',gear:'🧢',travel:'✈️'})[ad.id]||'✨'}</span><b>{ad.kicker}</b></div><small>{ad.kicker}</small><strong>{ad.title}</strong><span>{ad.copy}</span><b>{ad.cta} →</b></article>)}</section>
+      <section className="news-ad-grid">{ads.slice(0,3).map(ad=><CampaignAd key={ad.id} ad={ad} onNavigate={ctx.setPage}/>)}</section>
 
       <section className="news-fandom-strip card"><div><div className="news-kicker">{isPostseason?'FAN & MEDIA PULSE · POSTSEASON':'FAN & MEDIA PULSE · WEEK '+pulse.week}</div><h3>{isPostseason?'The whole league is watching October':fanPoll.question}</h3><div className="news-fan-mini-poll">{fanPoll.options.slice(0,4).map(o=><span key={o.team.id}><b>{o.team.abbr}</b> {o.pct}%</span>)}</div></div><div className="news-social-wire">{social.slice(0,3).map((x,i)=><p key={i}><b>{x.handle}</b> {x.text}</p>)}</div></section>
 
