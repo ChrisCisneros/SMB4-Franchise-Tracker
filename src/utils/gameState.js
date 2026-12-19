@@ -71,6 +71,7 @@ playoffSeriesId: "",
   awayInnings: Array(15).fill(0),
   homeInnings: Array(15).fill(0),
   playLog: [],
+  strikeoutWall: [],
   latestPlay: "No play recorded yet.",
   lastAnnouncement: "No scoring update yet.",
 bigMomentText: "",
@@ -147,6 +148,7 @@ export function safeCloneSnapshot(game) {
     homePitcherHistory: [...game.homePitcherHistory],
     awayInnings: [...game.awayInnings],
     homeInnings: [...game.homeInnings],
+    strikeoutWall: [...(game.strikeoutWall||[])],
     playLog: [...game.playLog].slice(0, MAX_PLAY_LOG),
     history: [],
   };
@@ -182,6 +184,7 @@ export function makeSafeGame(game) {
     homePitcherHistory: game?.homePitcherHistory || [],
     awayInnings: game?.awayInnings || Array(15).fill(0),
     homeInnings: game?.homeInnings || Array(15).fill(0),
+    strikeoutWall: Array.isArray(game?.strikeoutWall)?game.strikeoutWall:[],
     playLog: game?.playLog || [],
     history: game?.history || [],
   };

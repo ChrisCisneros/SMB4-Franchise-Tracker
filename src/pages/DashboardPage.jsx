@@ -61,6 +61,8 @@ export default function DashboardPage({ ctx }) {
   const [tickerSlide,setTickerSlide]=useState(0);
   const [activeCeremony,setActiveCeremony]=useState(null);
   const [dashboardTab,setDashboardTab]=useState('home');
+  const [ballparkView,setBallparkView]=useState(()=>{try{return localStorage.getItem('nmlb76-view')||'balanced'}catch{return 'balanced'}});
+  useEffect(()=>{try{localStorage.setItem('nmlb76-view',ballparkView)}catch{}},[ballparkView]);
   useEffect(()=>{const t=setInterval(()=>setDashboardClock(Date.now()),7000);return()=>clearInterval(t)},[]);
   useEffect(()=>{const t=setInterval(()=>setMerchSlide(x=>x+1),22000);return()=>clearInterval(t)},[]);
   useEffect(()=>{const t=setInterval(()=>setTickerSlide(x=>x+1),9000);return()=>clearInterval(t)},[]);
@@ -132,14 +134,9 @@ export default function DashboardPage({ ctx }) {
     let ceremonies=extras.ceremonies||[];
     let ceremonyCompletions=extras.ceremonyCompletions||[];
     let worldMoments=extras.worldMoments||[];
-    if(restart){
-      ceremonies=ceremonies.map(c=>c.id===ceremony.id?{...c,status:'pending',completedAt:null,restartedAt:new Date().toISOString()}:c);
-      ceremonyCompletions=ceremonyCompletions.filter(x=>x.ceremonyId!==ceremony.id);
-      worldMoments=worldMoments.filter(x=>x.id!==`glory-${ceremony.id}`);
-    }
-    const ceremonySession={id:`live-${ceremony.id}`,ceremonyId:ceremony.id,status:'active',step:0,startedAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const ceremonySession={id:`live-${ceremony.id}`,ceremonyId:ceremony.id,status:'active',replay:Boolean(restart),step:0,startedAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
     const next={...extras,ceremonies,ceremonyCompletions,worldMoments,ceremonySession};
-    saveCeremonyExtras(next);setActiveCeremony({...ceremony,status:'pending'});
+    saveCeremonyExtras(next);setActiveCeremony(ceremony);
   };
   const setSharedCeremonyStep=(step)=>{
     if(!controlsUnlocked||!sharedCeremonySession?.ceremonyId)return;
@@ -150,10 +147,11 @@ export default function DashboardPage({ ctx }) {
   const completeCeremony=(ceremony,revealed=[])=>{
     if(!ceremony)return;
     const extras=data.leagueExtras||{};
+    if(extras.ceremonySession?.replay){saveCeremonyExtras({...extras,ceremonySession:{...extras.ceremonySession,status:'completed',updatedAt:new Date().toISOString()}});setActiveCeremony(null);return;}
     const ceremonies=(extras.ceremonies||[]).map(c=>c.id===ceremony.id?{...c,status:'completed',completedAt:new Date().toISOString()}:c);
     const ceremonyTeam=teams.find(t=>t.id===ceremony.teamId||t.abbr===ceremony.teamAbbr)||null;
     const ceremonyScript=ceremonyTeam?buildCeremonyScript(ceremony,ceremonyTeam):null;
-    const completion={id:`complete-${ceremony.id}`,ceremonyId:ceremony.id,teamId:ceremony.teamId||'',teamAbbr:ceremony.teamAbbr||'',originSeasonName:ceremony.originSeasonName||ceremony.seasonName||'',revealed,script:ceremonyScript?{commissioner:ceremonyScript.commissioner,commissionerExtra:ceremonyScript.commissionerExtra,manager:ceremonyScript.manager,managerSecond:ceremonyScript.managerSecond,fans:ceremonyScript.fans}:null,ceremonyVersion:'6.5',completedAt:new Date().toISOString()};
+    const completion={id:`complete-${ceremony.id}`,ceremonyId:ceremony.id,teamId:ceremony.teamId||'',teamAbbr:ceremony.teamAbbr||'',originSeasonName:ceremony.originSeasonName||ceremony.seasonName||'',revealed,script:ceremonyScript?{commissioner:ceremonyScript.commissioner,commissionerExtra:ceremonyScript.commissionerExtra,manager:ceremonyScript.manager,managerSecond:ceremonyScript.managerSecond,fans:ceremonyScript.fans}:null,ceremonyVersion:'7.6.1',completedAt:new Date().toISOString()};
     const ceremonyCompletions=[completion,...(extras.ceremonyCompletions||[]).filter(x=>x.ceremonyId!==ceremony.id)];
     const memory={id:`glory-${ceremony.id}`,type:'LEGACY',icon:'🏆',title:`${ceremony.teamAbbr||'League'} ceremony enters the Museum & Hall of Glory`,detail:`${ceremony.title} was completed and its championship hardware is now permanently unveiled.`,createdAt:new Date().toISOString()};
     const worldMoments=[memory,...(extras.worldMoments||[]).filter(x=>x.id!==memory.id)];
@@ -264,7 +262,7 @@ export default function DashboardPage({ ctx }) {
     {!ctx.offseason&&v65Command.events.length>0&&<section className="v65-changed-tonight card"><div><small>WHAT CHANGED TONIGHT?</small><h3>{v65Command.events[0].headline}</h3><p>{v65Command.events[0].detail}</p></div><div>{v65Command.events.slice(0,4).map(e=><span key={e.id}><b>{e.teamAbbr}</b>{e.label}</span>)}</div></section>}
     {!ctx.offseason&&postseasonPush.alerts.length>0&&<section className="v66-dashboard-records card"><div><small>V6.6 · HISTORY TONIGHT</small><h2>{postseasonPush.topAlert?.headline||'The record book is moving'}</h2><p>{postseasonPush.topAlert?.detail||'Curated team and player record chases are entering the postseason conversation.'}</p></div><div className="v66-dashboard-record-grid">{postseasonPush.alerts.slice(0,4).map(x=><article key={x.id}><span>{x.badge}</span><strong>{x.headline}</strong><em>{x.category}</em></article>)}</div></section>}
     {!ctx.offseason&&<section className="v65-dashboard-life"><article className="card"><small>LEAGUE PULSE</small><h3>{v65Pulse.leagueMood}</h3><p>{v65Pulse.hottestStory}</p><div className="v65-pulse-tags"><span>Loudest · {v65Pulse.loudest?.team?.abbr||'—'}</span><span>Pressure · {v65Pulse.pressure?.team?.abbr||'—'}</span><span>Underdog · {v65Pulse.underdog?.team?.abbr||'—'}</span></div></article><article className="card"><small>POSTSEASON READINESS</small>{v65Ready.map(x=><div className="v65-ready-row" key={x.team.id}><b>{x.team.abbr}</b><i><u style={{width:`${x.readiness}%`}}/></i><strong>{x.readiness}</strong><span>{x.label}</span></div>)}</article><article className="card"><small>WEEKLY RITUALS</small>{v65Rituals.slice(0,3).map(x=><p key={x.label}><b>{x.label}</b><strong>{x.value}</strong><span>{x.detail}</span></p>)}</article></section>}
-    {!ctx.offseason&&activeCeremony&&<ChampionshipCeremony ceremony={activeCeremony} team={teams.find(t=>t.id===activeCeremony.teamId)||teams.find(t=>t.abbr===activeCeremony.teamAbbr)} sharedStep={sharedCeremonySession?.status==='active'&&sharedCeremonySession?.ceremonyId===activeCeremony.id?Number(sharedCeremonySession.step||0):null} onSharedStepChange={setSharedCeremonyStep} operator={Boolean(controlsUnlocked)} onClose={()=>setActiveCeremony(null)} onComplete={(revealed)=>completeCeremony(activeCeremony,revealed)}/>}
+    {!ctx.offseason&&activeCeremony&&<ChampionshipCeremony ceremony={activeCeremony} history={data.seasonHistory||[]} team={teams.find(t=>t.id===activeCeremony.teamId)||teams.find(t=>t.abbr===activeCeremony.teamAbbr)} sharedStep={sharedCeremonySession?.status==='active'&&sharedCeremonySession?.ceremonyId===activeCeremony.id?Number(sharedCeremonySession.step||0):null} onSharedStepChange={setSharedCeremonyStep} operator={Boolean(controlsUnlocked)} onClose={()=>setActiveCeremony(null)} onComplete={(revealed)=>completeCeremony(activeCeremony,revealed)}/>}
     <div className="dashboard-theme-canvas" data-icon={broadcastTheme.icon||"⚾"} data-label={broadcastTheme.label||"BASEBALL NIGHT"} aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
     {!ctx.offseason && v4ShowBunting && <div className={`dashboard-v4-bunting dashboard-v4-bunting-top ${v4BuntingTheme}`} aria-hidden="true">{Array.from({length:11},(_,i)=><i key={i}/>)}</div>}
 
@@ -292,7 +290,7 @@ export default function DashboardPage({ ctx }) {
     <section className="v3-dashboard-main-grid">
       <div className="v3-dashboard-primary">
         {!ctx.offseason&&readyCeremony&&<section className="ceremony-ready-card"><span>{readyCeremony.type==='championship-opening'?'💍🏆🎏':'🎏'}</span><div><small>CEREMONY READY · {readyCeremony.timing||'PREGAME'}</small><strong>{readyCeremony.title}</strong><p>{readyCeremony.detail}</p></div>{controlsUnlocked?<button type="button" onClick={()=>startSharedCeremony(readyCeremony)}>Begin Ceremony for Everyone</button>:<span className="ceremony-waiting-pill">WAITING FOR OPERATOR</span>}</section>}
-        {!ctx.offseason&&!readyCeremony&&completedCeremony&&controlsUnlocked&&<section className="ceremony-ready-card ceremony-restart-card"><span>🎆</span><div><small>GRAND CEREMONY · RESTART AVAILABLE</small><strong>{completedCeremony.title}</strong><p>Restart this ceremony with the V6.5 presentation. This resets the completion and reruns the shared live ceremony for everyone.</p></div><button type="button" onClick={()=>startSharedCeremony(completedCeremony,{restart:true})}>Restart Grand Ceremony</button></section>}
+        {!ctx.offseason&&!readyCeremony&&completedCeremony&&controlsUnlocked&&<section className="ceremony-ready-card ceremony-restart-card"><span>🎆</span><div><small>GRAND CEREMONY · RESTART AVAILABLE</small><strong>{completedCeremony.title}</strong><p>Restart this ceremony with the V7.6.1 presentation. Replay the shared live ceremony for everyone without removing existing honors.</p></div><button type="button" onClick={()=>startSharedCeremony(completedCeremony,{restart:true})}>Restart Grand Ceremony</button></section>}
         <section className="card dashboard-v4-intel" aria-label="Game intelligence">
           <div><span>Broadcast Theme</span><strong>{broadcastTheme.icon} {broadcastTheme.label}</strong></div>
           <div><span>Win Probability</span><strong>{v4Prob.away}% / {v4Prob.home}%</strong></div>
@@ -328,8 +326,9 @@ export default function DashboardPage({ ctx }) {
             </div> : <div className="v3-opening-stage"><div className="v3-opening-ball">⚾</div><div><div className="v3-eyebrow">{ctx.offseason?"SEASON BREAK":"OPENING DAY MODE"}</div><h3>{ctx.offseason?"The next chapter awaits.":`${activeSeason} is ready.`}</h3><p>{ctx.offseason?"There is no active broadcast. Visit the Hall of Records to relive the season.":"Set the first matchup in Live Controls and the dashboard will become a live broadcast center."}</p></div>{defendingChampion&&<div className="v3-defending"><span>Defending Champion</span><strong>🏆 {defendingChampion.abbr}</strong></div>}</div>}
 
           {hasLiveMatchup && (<>
+            <div className="bp76-view-picker" aria-label="Broadcast layout">{[['balanced','Balanced'],['field','Field focus'],['crowd','Crowd focus']].map(([value,label])=><button key={value} type="button" aria-pressed={ballparkView===value} onClick={()=>setBallparkView(value)}>{label}</button>)}</div>
+            <div className={`dashboard-live-stage bp76-stage bp76-view-${ballparkView} ${gameDaySocial.phase!=='idle'?'has-social':''}`}>
             <div className="bp751-dashboard-stands"><BallparkLive data={data} teams={teams} game={currentGame}/></div>
-            <div className={`dashboard-live-stage ${gameDaySocial.phase!=='idle'?'has-social':''}`}>
               <div className="dashboard-field-column">
                 <div className="dashboard-game-conditions">
                   <div><small>VENUE</small><strong>{attendanceForecast?.park?.name||`${homeTeam?.city||homeTeam?.abbr||'Home'} Ballpark`}</strong><span>{homeTeam?.city||homeTeam?.name||'Home field'} · {attendanceForecast?.park?.famousSection||'Grandstand'}</span></div>

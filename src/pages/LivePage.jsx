@@ -1,4 +1,3 @@
-import BallparkLive from '../components/BallparkLive';
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
 import { renderInningCell } from "../utils/gameDisplay";
@@ -383,6 +382,7 @@ export default function LivePage({ ctx }) {
             </div>
           </div>
     
+          <div className={showFieldMode?"bp76-operator-layout":""}>
           {showFieldMode && (
             <div className="field-command-layout">
               <LiveField
@@ -401,7 +401,7 @@ export default function LivePage({ ctx }) {
               onAdvanceAll={advanceAllFieldRunners}
               />
 
-              <div className="bp73-operator"><BallparkLive data={ctx.data} teams={ctx.teams} game={currentGame}/></div>
+              
               <div className="field-play-console">
               <div className="field-play-console-head">
                 <div>
@@ -486,6 +486,7 @@ export default function LivePage({ ctx }) {
             <button onClick={undoLastPlay}>↶ Undo</button>
           </div>
 
+          </div>
           <div className="ipad-control-grid">
             <div className="ipad-control-card">
               <h3>Balls</h3>

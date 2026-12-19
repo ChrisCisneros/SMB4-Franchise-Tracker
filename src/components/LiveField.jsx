@@ -1,5 +1,6 @@
+import {pregameProgram} from '../utils/ballparkCulture';
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {fieldTimeline, runnerDuration, freshFieldEvent, fielderPositions, nearestFielder} from '../utils/fieldMotion';
+import {fieldTimeline, runnerDuration, freshFieldEvent, fielderPositions, nearestFielder, legalFielderPoint} from '../utils/fieldMotion';
 
 function PlayerGlyph({runner=false}){return <svg className="lb-player-glyph" viewBox="0 0 32 36" aria-hidden="true"><ellipse cx="16" cy="32" rx="10" ry="3" fill="#0c1725" opacity=".6"/><path d="M11 23L10 31M21 23L22 31" stroke="#f1eee6" strokeWidth="5" strokeLinecap="round"/><path d="M10 14L5 21M22 14L27 19" stroke="var(--uniform)" strokeWidth="5" strokeLinecap="round"/><path d="M10 12L22 12L24 24L8 24Z" fill="var(--uniform)" stroke="var(--uniform-border)" strokeWidth="1.3"/><path d="M16 13V24" stroke="var(--uniform-border)" strokeWidth="1" opacity=".8"/><circle cx="16" cy="8" r="5.4" fill="#d7aa83"/><path d="M10 7Q10 1 16 1Q22 1 22 7Z" fill="var(--uniform)" stroke="var(--uniform-border)" strokeWidth=".8"/><path d="M13 7H25" stroke="var(--uniform-border)" strokeWidth="1.5" strokeLinecap="round"/>{!runner&&<ellipse cx="27" cy="20" rx="3" ry="4" fill="#a66f40" stroke="#5b3b20"/>}</svg>}
 
@@ -196,6 +197,7 @@ export default function LiveField({
   const parkGeometry = park?.geometry || null;
   const parkPoints = parkGeometry?.points || '';
   const hasParkGeometry = Boolean(parkPoints);
+  const pregameScene=!interactive&&["Warmup","Not Started"].includes(game?.status)?pregameProgram(game):null;
 
   useEffect(() => {
     if (!freshFieldEvent(runnerEvent)) {setRunnerAnimationId(null);return undefined;}
@@ -286,7 +288,7 @@ export default function LiveField({
       return { left: `${drag.x}%`, top: `${drag.y}%` };
     }
     const key = origin === "batter" ? "home" : origin;
-    return { left: `${POSITIONS[key].x}%`, top: `${POSITIONS[key].y}%` };
+    return { left: `${POSITIONS[key].x+(key==='third'?-3:3)}%`, top: `${POSITIONS[key].y+3}%` };
   };
 
   const ballStyle = drag?.kind === "ball"
@@ -424,8 +426,9 @@ export default function LiveField({
         <div className="field-mound">P</div>
 
         <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>{crowdFull>0&&<div className="net72-crowd" aria-label={`Simulated crowd: ${crowdFull}% full`}><span>◉ {crowdHeat>=75?"ELECTRIC":"CROWD"}</span><i style={{width:`${Math.min(100,Math.max(0,crowdFull))}%`}}/></div>}
-        {fielderPositions().map(spot=>{const moving=chase===spot.id;return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''}`} style={{left:`${moving?targetX:spot.x}%`,top:`${moving?targetY:spot.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
+        {!pregameScene&&fielderPositions().map(spot=>{const moving=chase===spot.id;const p=spot.id==='C'?{x:spot.x,y:spot.y}:legalFielderPoint(moving?targetX:spot.x,moving?targetY:spot.y,parkPoints);return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''}`} style={{left:`${p.x}%`,top:`${p.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
 
+        {pregameScene&&<div className="bp76-pregame-scene" aria-label={pregameScene}><b>{pregameScene}</b>{(pregameScene==='AUTOGRAPH SESSION'?[[32,79],[38,84],[65,79],[70,82]]:pregameScene==='FIELD PREPARATION'?[[39,69],[61,69],[50,53]]:pregameScene==='GATES OPEN'?[]:[[50,70],[53,84],[35,44],[65,44],[50,32]]).map(([x,y],i)=><div key={i} className="bp76-pregame-person" style={{left:`${x}%`,top:`${y}%`,'--delay':`${i*.35}s`,'--uniform':pregameScene==='FIELD PREPARATION'?'#d0a54c':fieldingColors?.main,'--uniform-border':fieldingColors?.border||'#172130'}}><PlayerGlyph runner/>{pregameScene==='AUTOGRAPH SESSION'&&<span>✎</span>}{pregameScene==='FIELD PREPARATION'&&<span>▰</span>}</div>)}</div>}
         {showTrail && (
           <svg className="field-play-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path d={trailPath} />
@@ -545,7 +548,7 @@ export default function LiveField({
 
       <div className="live-field-footer">
         {interactive ? (
-          <><span>Drag the ball to the destination, then use Start Play below.</span><span>The ball resets automatically after 7 seconds.</span></>
+          <><span>Drag the ball to the destination, then use Start Play beside the field.</span><span>The ball resets automatically after 7 seconds.</span></>
         ) : (
           <><span>{game?.latestPlay || "Waiting for the next recorded play."}</span><span>{playPhase !== "idle" && playPhase !== "settle" ? "Illustrated play in motion" : ball?.visible ? `${ball.result || "HIT"} location` : "Ready"}</span></>
         )}

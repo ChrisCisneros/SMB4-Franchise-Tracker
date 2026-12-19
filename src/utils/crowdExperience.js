@@ -17,7 +17,7 @@ export const tripPath=s=>[[s.x,s.y],[s.x,s.y-10],[aisleX(s),s.y-10],[aisleX(s),3
 export function pathLength(path){return path.slice(1).reduce((v,p,i)=>v+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0)}
 export function pointOnPath(path,t){let distance=clamp01(t)*pathLength(path);for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(distance<=l||i===path.length-1){const f=l?clamp01(distance/l):0;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,dx:b[0]-a[0],dy:b[1]-a[1]};}distance-=l;}return {x:path[0][0],y:path[0][1],dx:0,dy:0};}
 export function tripPose(trip,now){const t=Math.max(0,now-trip.started),duration=trip.duration,hold=trip.hold;if(t<duration)return {...pointOnPath(trip.path,ease(t/duration)),walking:true,visible:true,carrying:false};if(trip.oneWay)return {visible:false,done:true};if(t<duration+hold)return {visible:false,done:false};if(t<duration*2+hold)return {...pointOnPath([...trip.path].reverse(),ease((t-duration-hold)/duration)),walking:true,visible:true,carrying:trip.kind==='food'||trip.kind==='store'};return {visible:false,done:true};}
-export const entertainment=['FAN CAM','BEST SIGN','BALLPARK TRIVIA','MASCOT MOMENT','SMILE CAM','DANCE CAM','SPONSORED FAN CHALLENGE'];
+export const entertainment=['FAN CAM','BEST SIGN','BALLPARK TRIVIA','MASCOT MOMENT','SMILE CAM','DANCE CAM','SPONSORED FAN CHALLENGE','FAN MESSAGE','LUCKY SEAT','FOOD OF THE DAY','ITEM OF THE DAY'];
 export function breakProgram(plan,g,elapsed){if(stretchActive(g))return 'SEVENTH-INNING STRETCH';if(!crowdBreak(g))return '';const i=crowdHash(`${plan.key}:${g.inningStatus}`)+Math.floor(elapsed/11000);return entertainment[i%entertainment.length];}
 export function souvenirEvent(plan,g,ops){const social=g?.fieldState?.socialEvent,cue=g?.fieldState?.cueEvent;const e=cue?.kind==='foul'&&Number(cue.id)>Number(social?.id||0)?{...cue,type:'foul'}:social;if(!e?.id||!['homerun','foul','foulball'].includes(e.type)||(!e.previewSouvenir&&chance(plan.key+e.id+'souvenir')>.55))return null;const candidates=crowdSeats(plan).filter(s=>seatedTarget(s,plan,ops));if(!candidates.length)return null;const s=candidates[crowdHash(plan.key+e.id+'seat')%candidates.length];return {id:e.id,seatId:s.i,side:s.side,fanIndex:s.fanIndex,kind:['clean catch','glove catch','retrieved souvenir'][crowdHash(e.id+'catch')%3]};}
 export function winningSide(g){const h=Number(g.homeScore)||0,a=Number(g.awayScore)||0;return h===a?null:h>a?'home':'away';}
@@ -48,7 +48,7 @@ export function fanSignText(seat,plan,game,home,away,atmosphere){
  if(atmosphere.close)return [`BELIEVE, ${team}!`,'MAKE IT COUNT!','ONE MORE RUN!'][seat.look%3];
  if(plan.promoType==='giveaway'&&seat.look%3===0)return 'HERE FOR THE GIFT!';
  if(atmosphere.division||atmosphere.rivalry)return [`GO ${team}!`,'THIS ONE MATTERS',`REP ${team}!`][seat.look%3];
- if(seat.side==='home'&&plan.homeTitles>=3&&home.abbr==='SF')return 'COMEBACK KINGS';
- return [`LET'S GO ${team}!`,`ALL IN FOR ${team}`,`GO ${team}!`][seat.look%3];
+ if(seat.side==='home'&&plan.homeTitles>=3&&home.abbr==='SF')return ['COMEBACK KINGS','HIT IT HERE!','SIGN MY BALL?','GO SF!','WE BELIEVE'][seat.look%5];
+ return [`LET'S GO ${team}!`,`ALL IN FOR ${team}`,`GO ${team}!`,'HIT IT HERE!','SIGN MY BALL?','WE BELIEVE'][seat.look%6];
 }
 export function giveawayProp(plan={}){if(plan.promoType!=='giveaway')return null;const text=`${plan.promoId||''} ${plan.promoName||''}`.toLowerCase();return /trophy/.test(text)?'trophy':/bobble/.test(text)?'bobble':/towel/.test(text)?'towel':/card/.test(text)?'card':/cap|hat/.test(text)?'cap':/poster/.test(text)?'poster':/shirt|jersey/.test(text)?'shirt':'gift';}

@@ -4,13 +4,17 @@ import { ChampionshipBanner,ChampionshipRing,ChampionshipTrophy } from './Champi
 import { buildCeremonyScript } from '../utils/ceremonyUtils';
 import { getTeamColorsByAbbr,TEAM_COLOR_BASE_MAP } from '../config/teamColors';
 
-export default function ChampionshipCeremony({ceremony,team,onComplete,onClose,replay=false,sharedStep=null,onSharedStepChange=null,operator=false}){
+export default function ChampionshipCeremony({ceremony,team,onComplete,onClose,replay=false,sharedStep=null,onSharedStepChange=null,operator=false,history=[]}){
   const reveals=useMemo(()=>ceremonyRevealTypes(ceremony),[ceremony]);
   const [localStep,setLocalStep]=useState(0);
   const [bannerReady,setBannerReady]=useState(true);
+  const [paused,setPaused]=useState(true);
+  const archive=history.find(s=>String(s.name||s.seasonName)===String(ceremony?.originSeasonName));
+  const finalSeries=archive?.playoffBracket?.finals;
+  const opponent=archive?.teams?.find(t=>t.id===(finalSeries?.homeTeamId===team?.id?finalSeries?.awayTeamId:finalSeries?.homeTeamId));
   const controlled=sharedStep!==null&&sharedStep!==undefined&&Number.isFinite(Number(sharedStep));
   const step=controlled?Math.max(0,Number(sharedStep||0)):localStep;
-  const script=useMemo(()=>buildCeremonyScript(ceremony,team),[ceremony,team]);
+  const script=useMemo(()=>buildCeremonyScript(ceremony||{},team||{}),[ceremony,team]);
   const colors=useMemo(()=>getTeamColorsByAbbr(team?.abbr||ceremony?.teamAbbr),[team?.abbr,ceremony?.teamAbbr]);
   const baseColors=TEAM_COLOR_BASE_MAP[team?.abbr||ceremony?.teamAbbr]||{};
   useEffect(()=>{if(!controlled)setLocalStep(0)},[ceremony?.id,controlled]);
@@ -32,7 +36,7 @@ export default function ChampionshipCeremony({ceremony,team,onComplete,onClose,r
   const finaleLabel=isChamp?'WORLD SERIES CHAMPIONS':'LEAGUE CHAMPIONS';
   const teamPrimary=baseColors.primary||colors?.main||'#1f0554';
   const teamSecondary=baseColors.accent||colors?.alt||colors?.border||'#ffffff';
-  const confettiColors=[teamPrimary,teamSecondary,teamPrimary,teamSecondary,teamPrimary,'#ffffff',teamSecondary,'#e8c66a'];
+  const confettiColors=[teamPrimary,teamSecondary,teamPrimary,teamSecondary,teamPrimary,'#ffffff',teamSecondary,isChamp?'#e8c66a':'#dce5ef'];
   const fanFirst=script.fans.slice(0,isChamp?4:3);
   const fanSecond=script.fans.slice(isChamp?4:3);
   const bannerStage=stage==='banner';
@@ -40,7 +44,8 @@ export default function ChampionshipCeremony({ceremony,team,onComplete,onClose,r
   useEffect(()=>{
     if(!bannerStage){setBannerReady(true);return undefined;}
     setBannerReady(false);
-    const timer=setTimeout(()=>setBannerReady(true),9800);
+    const reduced=typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const timer=setTimeout(()=>setBannerReady(true),reduced?100:8200);
     return()=>clearTimeout(timer);
   },[bannerStage,ceremony?.id]);
 
@@ -49,13 +54,16 @@ export default function ChampionshipCeremony({ceremony,team,onComplete,onClose,r
   const ambientConfettiCount=celebrationStarted?220:72;
   const showBannerBurst=bannerStage&&bannerReady;
   const showFireworks=stage==='finale'||(isChamp&&stage==='trophy');
+  useEffect(()=>{if(!canControl||paused||stage==='finale'||(bannerStage&&!bannerReady))return;const timer=setTimeout(()=>setStep(safeStep+1),stage==='banner'?4200:stage==='intro'?6000:12000);return()=>clearTimeout(timer)},[canControl,paused,stage,safeStep,bannerReady,controlled]);
+  const honor=isChamp?'#f4cc78':'#dce5ef';
 
   if(!ceremony||!team)return null;
 
   const FanGrid=({lines,title,small})=><div className="ceremony-fan-voices"><small>{small}</small><h2>{title}</h2><div className="ceremony-fan-grid">{lines.map((line,i)=><article key={`${line}-${i}`}><span>{['HOME END','SEASON TICKET ROW','RIGHT FIELD','UPPER DECK','CENTER FIELD','CONCOURSE'][i%6]}</span><p>“{line}”</p></article>)}</div><strong>{isChamp?(team.city||team.abbr||'THE CITY').toUpperCase()+' REMEMBERS.':(team.abbr||'THE CLUB')+' FANS RISE FOR THEIR LEAGUE CHAMPIONS.'}</strong></div>;
 
   return <div className="championship-ceremony-overlay" role="dialog" aria-modal="true" aria-label={ceremony.title}>
-    <div className={`championship-ceremony-stage stage-${stage} ${isChamp?'world-series-ceremony':'league-title-ceremony'}`} style={{'--cer-main':teamPrimary,'--cer-accent':teamSecondary,'--cer-border':colors?.border||teamSecondary,'--cer-text':colors?.text||'#ffffff','--cer-confetti-a':teamPrimary,'--cer-confetti-b':teamSecondary}}>
+    <div className={`championship-ceremony-stage stage-${stage} ${isChamp?'world-series-ceremony':'league-title-ceremony'}`} style={{'--cer-honor':honor,'--cer-main':teamPrimary,'--cer-accent':teamSecondary,'--cer-border':colors?.border||teamSecondary,'--cer-text':colors?.text||'#ffffff','--cer-confetti-a':teamPrimary,'--cer-confetti-b':teamSecondary}}>
+      <div className="cer761-arena" aria-hidden="true"><div className="cer761-skyline"/><div className="cer761-board"><small>NMLB · {team.abbr} · {ceremony.originSeasonName}</small><b>{stage==='banner'?'RAISE THE BANNER':stage==='rings'?'RING PRESENTATION':stage==='trophy'?'THE TROPHY COMES HOME':stage==='finale'?'CHAMPIONS FOREVER':finaleLabel}</b></div><div className="cer761-stands">{Array.from({length:144},(_,i)=><i key={i} style={{'--fan':i%4===0?teamSecondary:teamPrimary,'--delay':`${(i%12)*.09}s`}}/>)}</div><div className="cer761-field">{Array.from({length:9},(_,i)=><i key={i} style={{'--delay':`${i*.12}s`}}/>)}</div></div>
       <div className="ceremony-rafters"><i/><i/><i/><i/><i/></div>
       <div className="ceremony-spotlights"><i/><i/><i/><i/><i/><i/></div>
       <div className={`ceremony-confetti ceremony-confetti-ambient ${celebrationStarted?'ceremony-confetti-heavy ceremony-confetti-celebration':''}`}>{Array.from({length:ambientConfettiCount},(_,i)=><i key={`ambient-${i}`} style={{'--confetti-color':confettiColors[i%confettiColors.length],'--confetti-left':`${(i*37)%101}%`,'--confetti-delay':`${((i*17)%120)/20}s`,'--confetti-drift':`${((i%9)-4)*18}px`}}/>)}</div>
@@ -70,7 +78,7 @@ export default function ChampionshipCeremony({ceremony,team,onComplete,onClose,r
 
       {stage==='commissioner2'&&<div className="ceremony-speech ceremony-speech-grand"><small>THE COMMISSIONER CONTINUES</small><div className="ceremony-podium"><span>NMLB</span></div><h2>The Highest Honor in the NMLB</h2><blockquote>“{script.commissionerExtra}”</blockquote><p className="ceremony-speaker-tag">Commissioner · Nicky’s Major League Baseball</p></div>}
 
-      {stage==='road'&&<div className="ceremony-intro ceremony-road"><small>{isChamp?'ROAD TO THE CHAMPIONSHIP':'ROAD TO THE PENNANT'}</small><h1>{team.abbr}</h1><strong>{isChamp?'LEAGUE TITLE · WORLD SERIES TITLE':'LEAGUE CHAMPIONSHIP'}</strong><p>{script.road}</p><div className="ceremony-road-steps"><span>OPENING DAY</span><i>→</i><span>PENNANT RACE</span><i>→</i><span>{isChamp?'WORLD SERIES':'LEAGUE TITLE'}</span><i>→</i><span>TONIGHT</span></div></div>}
+      {stage==='road'&&<div className="ceremony-intro ceremony-road"><small>{isChamp?'ROAD TO THE CHAMPIONSHIP':'ROAD TO THE PENNANT'}</small><h1>{team.abbr}</h1><strong>{isChamp?'LEAGUE TITLE · WORLD SERIES TITLE':'LEAGUE CHAMPIONSHIP'}</strong><p>{script.road}</p>{isChamp&&opponent&&<div className="cer761-history">WORLD SERIES · {team.abbr} vs {opponent.abbr}</div>}<div className="ceremony-road-steps"><span>OPENING DAY</span><i>→</i><span>PENNANT RACE</span><i>→</i><span>{isChamp?'WORLD SERIES':'LEAGUE TITLE'}</span><i>→</i><span>TONIGHT</span></div></div>}
 
       {stage==='road2'&&<div className="ceremony-intro ceremony-road ceremony-road-second"><small>ONE SEASON · ONE LASTING STORY</small><h1>{ceremony.originSeasonName||team.abbr}</h1><p>{script.roadSecond}</p><div className="ceremony-crowd-ribbon">THE MOMENTS RETURN · THE FINAL OUT ECHOES · THE BUILDING REMEMBERS</div></div>}
 
@@ -98,7 +106,10 @@ export default function ChampionshipCeremony({ceremony,team,onComplete,onClose,r
 
       {stage==='finale'&&<div className="ceremony-intro finale"><small>FOREVER PART OF NMLB HISTORY</small><h1>{team.abbr}</h1><strong>{isChamp?'BANNER · TROPHY · RINGS · WORLD CHAMPIONS':'PENNANT · BANNER · LEAGUE CHAMPIONS'}</strong><p>{script.finale}</p><div className="ceremony-finale-call">{isChamp?'THE CHAMPIONSHIP IS HOME.':'THE PENNANT LIVES HERE.'}</div><div className="ceremony-finale-firework-call">LET THE SKY KNOW WHO WON.</div></div>}
 
+      <div className="cer761-progress" aria-label={`Stage ${safeStep+1} of ${stages.length}`}><span>{safeStep+1} / {stages.length} · {stage.replace(/([A-Z])/g,' $1').toUpperCase()}</span><div><i style={{width:`${(safeStep+1)/stages.length*100}%`}}/></div></div>
       <div className="ceremony-controls">
+        {canControl&&stage!=='finale'&&<button type="button" className="ghost" onClick={()=>setPaused(p=>!p)}>{paused?'Auto advance':'Pause auto'}</button>}
+        {canControl&&stage!=='finale'&&<button type="button" className="ghost" onClick={()=>{setPaused(true);setStep(stages.length-1)}}>Skip to finale</button>}
         {canControl&&step>0&&stage!=='finale'&&<button type="button" className="ghost" onClick={()=>setStep(step-1)}>Back</button>}
         {canControl&&stage!=='finale'&&<button type="button" disabled={bannerStage&&!bannerReady} onClick={()=>setStep(step+1)}>{stage==='intro'?'Begin Ceremony':bannerStage&&!bannerReady?'Banner Rising…':'Continue Ceremony'}</button>}
         {canControl&&stage==='finale'&&<button type="button" onClick={finish}>{replay?'Finish Replay':'Complete Ceremony'}</button>}

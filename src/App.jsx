@@ -1,3 +1,4 @@
+import {addStrikeout} from './utils/ballparkCulture';
 import OperationsCenter, {LeagueNotices} from './pages/OperationsCenter';
 import {trackOperations,rivalryProfile} from './utils/leagueOperations';
 import {resolveBroadcastTheme,broadcastThemeStyle} from './utils/broadcastThemeUtils';
@@ -601,7 +602,7 @@ useEffect(() => {
     if (field === "status" && value !== "Delay") nextGame.delayReason = "";
 
     if (['awayTeamId','homeTeamId'].includes(field) && prev.currentGame?.[field]!==value) {
-      nextGame.ballparkSessionId=crypto.randomUUID(); nextGame.ballparkGatesAt=Date.now(); nextGame.ballparkPlan=null; nextGame.ballparkStartedAt=0; nextGame.ballparkFinalAt=0; nextGame.ballparkDeparture=null; nextGame.ballparkPeak=0;
+      nextGame.strikeoutWall=[]; nextGame.ballparkSessionId=crypto.randomUUID(); nextGame.ballparkGatesAt=Date.now(); nextGame.ballparkPlan=null; nextGame.ballparkStartedAt=0; nextGame.ballparkFinalAt=0; nextGame.ballparkDeparture=null; nextGame.ballparkPeak=0;
     }
     if (nextGame.homeTeamId && nextGame.awayTeamId && nextGame.status!=='Not Started') nextGame=trackOperations(prev,nextGame);
     syncCurrentGameToFirebase(nextGame);
@@ -1158,6 +1159,7 @@ function clearFieldBall() {
           strikeoutType = action === "swinging" ? "strikeout" : "calledstrikeout";
           const batterName = prev.players?.find((p) => p.id === strikeoutBatterId)?.name || "Batter";
           setFieldCue(next, action === "swinging" ? "K" : "ꓘ", strikeoutType);
+          addStrikeout(next,strikeoutType,next.half === "Top" ? "home" : "away");
           next.latestPlay = action === "swinging" ? `${batterName} struck out swinging.` : `${batterName} struck out looking.`;
           next.playLog = [next.latestPlay, ...(next.playLog || [])];
           clearCount(next);
@@ -1413,6 +1415,7 @@ function isWorldSeriesGame(game) {
       const offensiveTypes = new Set(["single","double","triple","homerun","walk","intentionalwalk","hitbypitch","error","sacfly"]);
       const defensiveTypes = new Set(["flyout","groundout","lineout","popup","strikeout","calledstrikeout","doubleplay","caughtstealing","pickoff1","pickoff2","pickoff3"]);
       const beneficiarySide = options.beneficiarySide || (offensiveTypes.has(type) ? socialBattingSide : defensiveTypes.has(type) ? socialFieldingSide : socialBattingSide);
+      addStrikeout(next,type,socialFieldingSide);
       const socialEventId = Date.now();
       const existingField = { ...defaultFieldState(), ...(next.fieldState || {}) };
       next.fieldState = {
@@ -1796,7 +1799,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.5.1</span>
+    <span className="version-pill version-pill-v3">v7.6.1</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?(data.leagueExtras?.preparedSeason===data.activeSeasonName?" · PRESEASON PREPARATION":" · OFFSEASON"):data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1874,7 +1877,7 @@ const dashboardStories = [
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
       <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.5.1</span><span>Every game writes history.</span></footer>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.6.1</span><span>Every game writes history.</span></footer>
       {!awardsBroadcast.active&&!awardsBroadcast.offseason&&<OpeningDayWelcome opening={awardsBroadcast.opening}/> }
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>
