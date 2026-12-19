@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { onValue, ref, set } from "firebase/database";
+import { onValue, ref, set, update } from "firebase/database";
 import { db } from "../firebase";
 import { STORAGE_KEY } from "../config/constants";
 import { defaultLeagueExtras, makeSafeGame } from "../utils/gameState";
@@ -108,8 +108,12 @@ export default function usePersistence({ data, setData }) {
     return set(ref(db, "dailyResultsRows"), nextRows).catch((error) => console.error("[Firebase Debug] WRITE dailyResultsRows failed", error));
   }
 
+  function syncSeasonResetToFirebase(payload) {
+    return update(ref(db),payload).then(()=>true).catch(error=>{console.error("[Firebase Debug] Season reset failed",error);return false;});
+  }
+
   function syncSeasonHistoryToFirebase(nextHistory) {
-    return set(ref(db, "seasonHistory"), nextHistory).catch((error) => console.error("[Firebase Debug] WRITE seasonHistory failed", error));
+    return set(ref(db, "seasonHistory"), nextHistory).then(()=>true).catch((error) => {console.error("[Firebase Debug] WRITE seasonHistory failed", error);return false;});
   }
 
   function syncLeagueExtrasToFirebase(nextExtras) {
@@ -122,7 +126,7 @@ export default function usePersistence({ data, setData }) {
     return Promise.all([
       set(ref(db, "leagueExtras"), canonical),
       set(ref(db, PROTECTED_SNAPSHOT_PATH), snapshot),
-    ]).catch((error) => console.error("[Firebase Debug] WRITE leagueExtras/V5 backup failed", error));
+    ]).then(()=>true).catch((error) => {console.error("[Firebase Debug] WRITE leagueExtras/V5 backup failed", error);return false;});
   }
 
   function syncGamesToFirebase(nextGames) {
@@ -130,7 +134,7 @@ export default function usePersistence({ data, setData }) {
   }
 
   function syncActiveSeasonNameToFirebase(nextName) {
-    return set(ref(db, "activeSeasonName"), nextName).catch((error) => console.error("[Firebase Debug] WRITE activeSeasonName failed", error));
+    return set(ref(db, "activeSeasonName"), nextName).then(()=>true).catch((error) => {console.error("[Firebase Debug] WRITE activeSeasonName failed", error);return false;});
   }
 
   function syncAllDataToFirebase() {
@@ -271,6 +275,6 @@ export default function usePersistence({ data, setData }) {
     syncTeamsToFirebase, syncPlayersToFirebase, syncCurrentGameToFirebase,
     syncLastFinalGameToFirebase, syncAllDataToFirebase, syncPlayoffBracketToFirebase,
     syncSeasonHistoryToFirebase, syncDailyResultsRowsToFirebase, syncLeagueExtrasToFirebase,
-    syncGamesToFirebase, syncActiveSeasonNameToFirebase,
+    syncGamesToFirebase, syncActiveSeasonNameToFirebase, syncSeasonResetToFirebase,
   };
 }

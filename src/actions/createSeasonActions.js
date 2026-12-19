@@ -3,10 +3,10 @@ import { defaultCurrentGame, defaultData, emptyDailyRow } from "../utils/gameSta
 import { defaultPlayoffBracket, makeSafePlayoffBracket } from "../utils/playoffUtils";
 
 export default function createSeasonActions({
-  data, setData, setExpandedHistorySeasonIds, setPage, teamById, teams,
+  data, setData, setExpandedHistorySeasonIds, setPage, teamById, teams, broadcastActive,
   syncCurrentGameToFirebase, syncDailyResultsRowsToFirebase,
   syncLastFinalGameToFirebase, syncPlayoffBracketToFirebase,
-  syncSeasonHistoryToFirebase, syncTeamsToFirebase, syncPlayersToFirebase,
+  syncSeasonHistoryToFirebase, syncTeamsToFirebase, syncPlayersToFirebase, syncSeasonResetToFirebase,
 }) {
   function resetLeague() {
     const typed = window.prompt(
@@ -18,10 +18,11 @@ export default function createSeasonActions({
     setPage("dashboard");
   }
 
-  function archiveCurrentSeason() {
+  async function archiveCurrentSeason() {
+  if(broadcastActive){window.alert("Finish the live Awards Night broadcast before archiving.");return;}
   const seasonName = window.prompt(
     "Name this season snapshot:",
-    `Season ${new Date().getFullYear()}`
+    data.activeSeasonName || `Season ${new Date().getFullYear()}`
   );
 
   if (seasonName === null) return;
@@ -31,7 +32,8 @@ export default function createSeasonActions({
 
   const snapshot = {
     id: crypto.randomUUID(),
-    name: seasonName.trim() || `Season ${new Date().getFullYear()}`,
+    name: seasonName.trim() || data.activeSeasonName || `Season ${new Date().getFullYear()}`,
+    seasonName: data.activeSeasonName || "Season 4",
     archivedAt: new Date().toISOString(),
     championTeamId: championTeam?.id || "",
     championAbbr: championTeam?.abbr || "TBD",
@@ -48,9 +50,10 @@ export default function createSeasonActions({
       runsAllowed: Number(team.runsAllowed || 0),
     })),
     playoffBracket: safeBracket,
+    calendar: {seasonCalendar:data.leagueExtras?.seasonCalendar||[],seasonSchedule:data.leagueExtras?.seasonSchedule||[],seasonStartMonday:data.leagueExtras?.seasonStartMonday||"",gameNightSchedule:data.leagueExtras?.gameNightSchedule||{},dayEventSchedule:data.leagueExtras?.dayEventSchedule||{}},
     games: (data.games || []).filter((game) => game.seasonName === (data.activeSeasonName || "Season 4")),
     players: (data.players || []).map((player) => ({
-      id: player.id, teamId: player.teamId, name: player.name, number: player.number,
+      id: player.id, teamId: player.teamId||"", name: player.name||"", number: player.number??"",
       seasonAB: Number(player.seasonAB || 0), seasonHits: Number(player.seasonHits || 0),
       seasonDoubles: Number(player.seasonDoubles || 0), seasonTriples: Number(player.seasonTriples || 0),
       seasonHR: Number(player.seasonHR || 0), seasonWalks: Number(player.seasonWalks || 0),
@@ -68,9 +71,9 @@ export default function createSeasonActions({
     achievements: (data.leagueExtras?.achievements || []).filter((a) => !a.season || a.season === (data.activeSeasonName || "Season 4")).map((a)=>({...a})),
   };
 
-  const nextHistory = [snapshot, ...(data.seasonHistory || [])].slice(0, 25);
+  const nextHistory = [snapshot, ...(data.seasonHistory || [])];
 
-  syncSeasonHistoryToFirebase(nextHistory);
+  if(!(await syncSeasonHistoryToFirebase(nextHistory))){window.alert("Season history was not saved to Firebase. No local archive change was applied. Check your connection and try again.");return;}
 
   setData((prev) => ({
     ...prev,
@@ -80,7 +83,7 @@ export default function createSeasonActions({
   setPage("history");
 }
 
-function deleteSeasonSnapshot(snapshotId) {
+async function deleteSeasonSnapshot(snapshotId) {
   const snapshot = (data.seasonHistory || []).find((item) => item.id === snapshotId);
 
   if (!snapshot) return;
@@ -97,7 +100,7 @@ function deleteSeasonSnapshot(snapshotId) {
     (item) => item.id !== snapshotId
   );
 
-  syncSeasonHistoryToFirebase(nextHistory);
+  if(!(await syncSeasonHistoryToFirebase(nextHistory))){window.alert("Season history was not saved to Firebase. No local archive change was applied. Check your connection and try again.");return;}
 
   setData((prev) => ({
     ...prev,
@@ -113,7 +116,12 @@ function toggleHistorySeason(snapshotId) {
   );
 }
 
-  function resetRegularSeasonStats() {
+  async function resetRegularSeasonStats() {
+  if(broadcastActive){window.alert("Finish the live Awards Night broadcast before resetting the season.");return;}
+  const season=data.activeSeasonName || "Season 4";
+  const hasActivity=teams.some(t=>Number(t.wins||0)+Number(t.losses||0)>0)||(data.games||[]).some(g=>g.seasonName===season);
+  const archived=(data.seasonHistory||[]).some(x=>x.seasonName===season||x.name===season);
+  if(hasActivity&&!archived&&!window.confirm(`No archive matching ${season} was found. Resetting now can lose current-season standings and player totals. Continue without an archive?`))return;
   if (
     !window.confirm(
       "Reset all team records, run differential, live game, daily results, and playoff bracket for a new season? Teams and players will stay."
@@ -143,13 +151,9 @@ function toggleHistorySeason(snapshotId) {
     ab: 0, hits: 0, lastAB: ""
   }));
 
-  syncTeamsToFirebase(resetTeams);
-  syncPlayersToFirebase?.(resetPlayers);
-  syncCurrentGameToFirebase(resetGame);
-  syncLastFinalGameToFirebase(null);
-  syncPlayoffBracketToFirebase(resetBracket);
-
-  syncDailyResultsRowsToFirebase(resetDailyRows);
+  // One atomic multi-path Firebase update. Games, career totals and archives are not touched.
+  const payload={teams:resetTeams,players:resetPlayers,currentGame:resetGame,lastFinalGame:null,dailyResultsRows:resetDailyRows,playoffBracket:resetBracket};
+  if(!(await syncSeasonResetToFirebase(payload))){window.alert("The season reset was not saved. No local reset was applied. Check your connection and permissions.");return;}
 
   setData((prev) => ({
     ...prev,

@@ -7,6 +7,7 @@ const pct = (team) => {
 };
 
 export function isNmlbPostseason(data = {}) {
+  if(data.presentationOffseason)return false;
   return data.leagueExtras?.seasonPhase === 'postseason'
     || data.currentGame?.gameType === 'playoff'
     || (data.games || []).some((game) => game?.gameType === 'playoff' && game?.seasonName === data.activeSeasonName);

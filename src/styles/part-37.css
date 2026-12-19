@@ -96,3 +96,17 @@
 @media(max-width:800px){.dashboard-v3-home>.dashboard-v61-tabs{align-self:stretch}.dashboard-v3-home>.dashboard-today-package{order:4}.dashboard-v3-home>.v3-dashboard-main-grid{order:5}}
 .tab-intelligence .v4-section-title h3{font-size:28px}.tab-intelligence .v4-stack>.card:first-child{background:linear-gradient(145deg,rgba(31,5,84,.96),rgba(10,14,28,.98));border-color:rgba(159,134,255,.38);color:#fff}.tab-intelligence .v4-stack>.card:first-child .v4-section-title p{color:#cfc4e4}.tab-records .v4-stack>.card{border-color:rgba(159,134,255,.28)}
 @media(max-width:850px){.player-vault-header,.player-vault-layout{grid-template-columns:1fr;display:grid}.player-vault-stats{justify-content:flex-start}.player-locker-shelves{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V6.9.2 shared season presentation */
+.nmlb-season-pill{display:inline-flex;align-items:center;border:1px solid #b8a3ff;border-radius:999px;padding:5px 12px;background:#483080;color:#fff;font-size:12px;font-weight:900;letter-spacing:.06em;white-space:nowrap}
+.nmlb-app.season-atmosphere-offseason{min-height:100vh;background:radial-gradient(ellipse at 50% 0,#68529a 0,transparent 55rem),linear-gradient(180deg,#513a80,#342650 55%,#241a39)!important}
+body:has(.season-atmosphere-offseason){background:#342650!important}
+.nmlb-app.season-atmosphere-offseason::before{background:none!important}
+.nmlb-app.season-atmosphere-offseason .topbar{background:linear-gradient(120deg,#654a99,#35234f)!important;border-color:#b8a3e5}
+.nmlb-app.season-atmosphere-offseason .nav{background:#3d2b61!important}
+.nmlb-app.season-atmosphere-offseason .dashboard-v4-bunting,.nmlb-app.season-atmosphere-offseason .v4-bunting{display:none!important}
+.nmlb-offseason-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;padding:13px 18px;border:1px solid #a68fdb;border-radius:12px;background:#503b76;color:#fff}.nmlb-offseason-banner strong{letter-spacing:.12em;font-size:12px}.nmlb-offseason-banner span{color:#e9dfff;font-size:13px}
+.nmlb-season-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.nmlb-season-controls>div:last-child{display:flex;flex-wrap:wrap;gap:8px}.nmlb-season-controls small{color:#c9bcff;letter-spacing:.1em;font-weight:900}
+.nmlb-awards-backdrop{z-index:2147483000!important}.nmlb-awards-live-label{position:relative;z-index:2;color:#fca5a5;font-size:11px;letter-spacing:.15em;font-weight:900;margin:0 0 14px}.nmlb-awards-wait{position:relative;z-index:2;color:#e5d9ff;font-weight:800;padding:12px}.nmlb-awards-takeover{position:relative;z-index:2;margin:0 auto 12px}.nmlb-broadcast-error{position:relative;z-index:2;padding:12px;background:#672e48;color:#fff;border:1px solid #fca5a5;border-radius:8px}
+.nmlb-app.season-atmosphere-offseason .dashboard-theme-canvas,.nmlb-app.season-atmosphere-offseason .dashboard-today-package{display:none!important}
+.nmlb-offseason-home{background:linear-gradient(130deg,#634990,#38294f)!important;border-color:#aa92de!important;color:#fff}.nmlb-offseason-home small{color:#e2d4ff;font-weight:900;letter-spacing:.13em}

@@ -40,6 +40,8 @@ import { getDisplayGameState, getVisibleInnings, renderInningCell } from "./util
 import { BaseDiamond, ChallengeBars, CountControls } from "./components/GameWidgets";
 import WorldPulseRibbon from './components/WorldPulseRibbon';
 import usePersistence from "./hooks/usePersistence";
+import useAwardsBroadcast from "./hooks/useAwardsBroadcast";
+import NMLBAwardsShow from "./components/NMLBAwardsShow";
 import createAdminActions from "./actions/createAdminActions";
 import createSeasonActions from "./actions/createSeasonActions";
 import createPlayoffController from "./controllers/createPlayoffController";
@@ -47,6 +49,7 @@ import createDailyResultsController from "./controllers/createDailyResultsContro
 import createGameFinalizationController from "./controllers/createGameFinalizationController";
 import { currentSeasonDay, isCalendarAnchorGame } from "./utils/seasonCalendarUtils";
 import { buildChronicleSnapshot, getChronicleWeek } from "./utils/seasonChronicleUtils";
+import { buildPlayoffPictureFromTeams } from "./utils/v65LifeUtils";
 import { getCurrentGameNight } from "./utils/gameNightUtils";
 
 export default function App() {
@@ -95,8 +98,10 @@ const chronicleAutoKeyRef = useRef("");
     syncDailyResultsRowsToFirebase,
     syncLeagueExtrasToFirebase,
     syncGamesToFirebase,
-    syncActiveSeasonNameToFirebase,
+    syncActiveSeasonNameToFirebase, syncSeasonResetToFirebase,
   } = usePersistence({ data, setData });
+  const awardsBroadcast=useAwardsBroadcast({data,controlsUnlocked,setData,syncLeagueExtrasToFirebase});
+  const renameActiveSeason=async()=>{if(!controlsUnlocked||awardsBroadcast.active)return;const current=data.activeSeasonName||"Season 4";const name=window.prompt("Active season name (does not reset stats):",current);if(!name?.trim()||name.trim()===current)return;const clean=name.trim();if((data.teams||[]).some(t=>Number(t.wins||0)+Number(t.losses||0)>0)&&!window.confirm("Current team records are not empty. Rename the active season without resetting them?"))return;if(!(await syncActiveSeasonNameToFirebase(clean))){window.alert("Season name could not be saved. Try again after checking your connection.");return;}setData(prev=>({...prev,activeSeasonName:clean}));};
 
   useEffect(() => {
     if (!inningBanner) return;
@@ -130,11 +135,11 @@ const chronicleAutoKeyRef = useRef("");
     }
   }, [controlsUnlocked, page]);
 
-  const teams = (data.teams || []).filter(
+  const teams = useMemo(() => (data.teams || []).filter(
   (team) => team && team.id && team.abbr
-);
+), [data.teams]);
 
-const players = (data.players || []).filter(Boolean);
+const players = useMemo(() => (data.players || []).filter(Boolean), [data.players]);
 
 const sortedTeams = [...teams].sort((a, b) => {
   const abbrCompare = String(a.abbr || "").localeCompare(String(b.abbr || ""));
@@ -409,6 +414,7 @@ useEffect(() => {
 
   
 
+  const memoPlayoffPicture=useMemo(()=>buildPlayoffPictureFromTeams({leagues:data.leagues,divisions:data.divisions},teams),[data.leagues,data.divisions,teams]);
   const {
     playoffPicture, playoffBracket, playoffSeriesOptions, playoffRoundName,
     playoffGameNumber, playoffGameTitle, isPlayoffGame, selectedLivePlayoffSeries,
@@ -418,7 +424,7 @@ useEffect(() => {
     initializeBracketFromCurrentSeeds, bumpPlayoffScore, resetSelectedPlayoffSeries,
     addPlayoffGameResult, renderBracketSeries,
   } = createPlayoffController({
-    data, teams, currentGame, setData, selectedPlayoffSeriesId, playoffAwayScore,
+    data, teams, currentGame, setData, selectedPlayoffSeriesId, playoffAwayScore, playoffPictureOverride:memoPlayoffPicture,
     playoffHomeScore, setPlayoffAwayScore, setPlayoffHomeScore,
     syncPlayoffBracketToFirebase, syncGamesToFirebase,
   });
@@ -1565,10 +1571,10 @@ function isWorldSeriesGame(game) {
     resetLeague, archiveCurrentSeason, deleteSeasonSnapshot,
     toggleHistorySeason, resetRegularSeasonStats,
   } = createSeasonActions({
-    data, setData, setExpandedHistorySeasonIds, setPage, teamById, teams,
+    data, setData, setExpandedHistorySeasonIds, setPage, teamById, teams, broadcastActive:awardsBroadcast.active,
     syncCurrentGameToFirebase, syncDailyResultsRowsToFirebase,
     syncLastFinalGameToFirebase, syncPlayoffBracketToFirebase,
-    syncSeasonHistoryToFirebase, syncTeamsToFirebase, syncPlayersToFirebase,
+    syncSeasonHistoryToFirebase, syncTeamsToFirebase, syncPlayersToFirebase, syncSeasonResetToFirebase,
   });
 
   const activeButtons = playMode === "hits"
@@ -1748,17 +1754,19 @@ const dashboardStories = [
       : 'season-atmosphere-regular'
     : 'season-atmosphere-finale';
 
-  const pageContext = { setPage, syncCurrentGameToFirebase, syncLeagueExtrasToFirebase, syncGamesToFirebase, syncTeamsToFirebase, syncLastFinalGameToFirebase, syncActiveSeasonNameToFirebase, addDailyRows, addPlayer, addPlayoffGameResult, addTeam, adjustLiveInning, adjustTeamNumber, adjustTeamStreak, resetTeamStreak, undoLastTeamRecordChange, applyBulkResultsInput, applyDailyResults, archiveCurrentSeason, awayColors, awayTeam, battingBaseColors, bestRecordTeam, bestRunDiff, bigMomentBanner, bulkResultsInput, bulkWarnings, bumpPlayoffScore, changeBoxStat, changeScore, clearDailyRow, clearFieldBall, controlsUnlocked, currentGame, cycleLiveLook, dashboardScoreboardAwayTeam, dashboardScoreboardGame, dashboardScoreboardHomeTeam, dashboardStories, data, deletePlayer, deleteSeasonSnapshot, editTeam, expandedHistorySeasonIds, favoriteDivisionChaser, favoriteDivisionLeader, favoriteDivisionRank, favoriteGamesLeft, favoriteMarker, favoriteTeam, finalizeGame, gameTeamRecordLabel, getDailyRowIssue, homeColors, homeTeam, initializeBracketFromCurrentSeeds, isPlayoffLiveGame, isWorldSeriesGame, lastFinalAwayTeam, lastFinalGame, lastFinalHomeTeam, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, newPlayer, newTeam, numberedTeams, playerNameInputRef, playoffAwayScore, playoffBracket, playoffBroadcastVars, playoffGameTitle, playoffHomeScore, playoffPicture, playoffSeedForTeam, playoffSeriesDropdownLabel, playoffSeriesOptions, recentlyUpdatedTeamId, renderBracketSeries, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, resetLeague, resetRegularSeasonStats, resetSelectedPlayoffSeries, scoreFlashSide, selectedAdminRoster, selectedAdminTeam, selectedAdminTeamId, selectedDeletePlayerId, selectedPlayoffSeriesId, seriesStatusText, setBulkResultsInput, setData, setLiveHalf, setMidEndInningStatus, setNewPlayer, setNewTeam, setPlayoffAwayScore, setPlayoffHomeScore, setSelectedAdminTeamId, setSelectedDeletePlayerId, setSelectedPlayoffSeriesId, standings, teamAbbr, teamById, teams, tightestDivisionRace, toggleHistorySeason, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateDailyRow, updateFieldBallResult, dropFieldBall, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, worstRecordTeam };
+  const presentationData=useMemo(()=>({...data,presentationOffseason:awardsBroadcast.offseason}),[data,awardsBroadcast.offseason]);
+  const pageContext = { offseason:awardsBroadcast.offseason, broadcastReady:awardsBroadcast.ready, broadcastActive:awardsBroadcast.active, launchAwardsBroadcast:awardsBroadcast.launch, changeSeasonPhase:awardsBroadcast.changePhase, renameActiveSeason, setPage, syncCurrentGameToFirebase, syncLeagueExtrasToFirebase, syncGamesToFirebase, syncTeamsToFirebase, syncLastFinalGameToFirebase, syncActiveSeasonNameToFirebase, addDailyRows, addPlayer, addPlayoffGameResult, addTeam, adjustLiveInning, adjustTeamNumber, adjustTeamStreak, resetTeamStreak, undoLastTeamRecordChange, applyBulkResultsInput, applyDailyResults, archiveCurrentSeason, awayColors, awayTeam, battingBaseColors, bestRecordTeam, bestRunDiff, bigMomentBanner, bulkResultsInput, bulkWarnings, bumpPlayoffScore, changeBoxStat, changeScore, clearDailyRow, clearFieldBall, controlsUnlocked, currentGame, cycleLiveLook, dashboardScoreboardAwayTeam, dashboardScoreboardGame, dashboardScoreboardHomeTeam, dashboardStories, data:presentationData, deletePlayer, deleteSeasonSnapshot, editTeam, expandedHistorySeasonIds, favoriteDivisionChaser, favoriteDivisionLeader, favoriteDivisionRank, favoriteGamesLeft, favoriteMarker, favoriteTeam, finalizeGame, gameTeamRecordLabel, getDailyRowIssue, homeColors, homeTeam, initializeBracketFromCurrentSeeds, isPlayoffLiveGame, isWorldSeriesGame, lastFinalAwayTeam, lastFinalGame, lastFinalHomeTeam, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, newPlayer, newTeam, numberedTeams, playerNameInputRef, playoffAwayScore, playoffBracket, playoffBroadcastVars, playoffGameTitle, playoffHomeScore, playoffPicture, playoffSeedForTeam, playoffSeriesDropdownLabel, playoffSeriesOptions, recentlyUpdatedTeamId, renderBracketSeries, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, resetLeague, resetRegularSeasonStats, resetSelectedPlayoffSeries, scoreFlashSide, selectedAdminRoster, selectedAdminTeam, selectedAdminTeamId, selectedDeletePlayerId, selectedPlayoffSeriesId, seriesStatusText, setBulkResultsInput, setData, setLiveHalf, setMidEndInningStatus, setNewPlayer, setNewTeam, setPlayoffAwayScore, setPlayoffHomeScore, setSelectedAdminTeamId, setSelectedDeletePlayerId, setSelectedPlayoffSeriesId, standings, teamAbbr, teamById, teams, tightestDivisionRace, toggleHistorySeason, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateDailyRow, updateFieldBallResult, dropFieldBall, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, worstRecordTeam };
 
   return (
-    <div className={`app-shell wide-shell nmlb-app ${seasonAtmosphereClass} ${gameNightThemeClass}`}>
-      <div className="topbar">
+    <div className={`app-shell wide-shell nmlb-app ${awardsBroadcast.offseason ? "season-atmosphere-offseason" : `${seasonAtmosphereClass} ${gameNightThemeClass}`}`}>
+      <header className="topbar nmlb7-header">
        <div>
   <div className="title-row">
-    <h1><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v6.8</span>
+    <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
+    <span className="version-pill version-pill-v3">v7.0.0</span>
+    <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?" · OFFSEASON":data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
-  <p>NMLB · Nicky's Major League Baseball · Version 6.9.1 · Postseason Command Center</p>
+  <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
 </div>
         <div className="topbar-actions">
   {controlsUnlocked && (
@@ -1767,9 +1775,9 @@ const dashboardStories = [
     </button>
   )}
 </div>
-</div>
+</header>
 
-<div className="nav nav-v418">
+<nav className="nav nav-v418" aria-label="NMLB main navigation">
   <button className={`nav-core nav-dashboard ${page === "dashboard" ? "active" : ""}`} onClick={() => setPage("dashboard")}>Dashboard</button>
   <button className={`nav-core nav-fandom ${page === "fandom" ? "active" : ""}`} onClick={() => setPage("fandom")}>Fan Districts</button>
   <button className={`nav-core nav-league-center ${page === "v4" ? "active" : ""}`} onClick={() => setPage("v4")}>NMLB Center</button>
@@ -1780,12 +1788,14 @@ const dashboardStories = [
   <button className={`nav-core nav-history ${page === "history" ? "active" : ""}`} onClick={() => setPage("history")}>History</button>
   <button className={`nav-core nav-records ${page === "records" ? "active" : ""}`} onClick={() => setPage("records")}>Hall of Records</button>
   {controlsUnlocked && <button className={`nav-core nav-office ${page === "office" ? "active" : ""}`} onClick={() => setPage("office")}>NMLB Office</button>}
-</div>
-<WorldPulseRibbon data={data} teams={teams} playoffPicture={playoffPicture} page={page} />
+</nav>
+{awardsBroadcast.offseason?<div className="nmlb-offseason-banner"><strong>NMLB OFFSEASON</strong><span>Season honors complete · Preparing for the next chapter</span></div>:<WorldPulseRibbon data={data} teams={teams} playoffPicture={playoffPicture} page={page} />}
+{controlsUnlocked&&awardsBroadcast.error&&<div role="alert" className="nmlb-broadcast-error">{awardsBroadcast.error}</div>}
 
 
       {!controlsUnlocked && (
-        <div className="control-warning-wrap">
+        <details className="control-warning-wrap nmlb7-control-drawer">
+          <summary>Commissioner access <span>· Authorized personnel only</span></summary>
           <div className="control-warning">DONT TOUCH ME! AUTHORIZED PERSONNEL ONLY</div>
           <div className="control-unlock-row">
             <input
@@ -1799,7 +1809,7 @@ const dashboardStories = [
             />
             <button onClick={unlockControls}>Unlock Controls</button>
           </div>
-        </div>
+        </details>
       )}
 
 
@@ -1827,6 +1837,8 @@ const dashboardStories = [
       {page === "bracketAdmin" && controlsUnlocked && <BracketAdminPage ctx={pageContext} />}
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.0.0</span><span>Every game writes history.</span></footer>
+      {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>
   );
 }

@@ -8,12 +8,12 @@ import {
 import { buildPlayoffPictureFromTeams } from "../utils/v65LifeUtils";
 
 export default function createPlayoffController({
-  data, teams, currentGame, setData,
+  data, teams, currentGame, setData, playoffPictureOverride,
   selectedPlayoffSeriesId, playoffAwayScore, playoffHomeScore,
   setPlayoffAwayScore, setPlayoffHomeScore,
   syncPlayoffBracketToFirebase, syncGamesToFirebase,
 }) {
-  const playoffPicture = buildPlayoffPictureFromTeams(data, teams);
+  const playoffPicture = playoffPictureOverride || buildPlayoffPictureFromTeams(data, teams);
 
 const playoffBracket = makeSafePlayoffBracket(data.playoffBracket);
 

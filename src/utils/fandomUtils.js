@@ -166,6 +166,8 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
     ['PENNANT','NMLB League Pennant','LEAGUE OFFICE',32,'NMLB'],
     ['BALL','Official NMLB League Baseball','OFFICIAL BALL',26,'NMLB'],
     ['JACKET','NMLB Commissioner Jacket','PREMIUM',128,'NMLB'],
+    ['TEE','NMLB Diamond Club Heritage Tee','HERITAGE COLLECTION',34,'DIAMOND CLUB'],
+    ['SOCKS','NMLB Royal Purple Game Socks','CLUBHOUSE ESSENTIAL',24,'LEAGUE ISSUE'],
   ].forEach(([type,name,tag,pr,edition])=>add({id:`league-${type.toLowerCase()}`,team:leagueTeam,palette:leaguePalette,type,name,tag,price:pr,edition,scope:'league',collection:'LEAGUE SHOP',description:"Official NMLB league issue in royal purple, white and black.",rarity:type==='JACKET'?'PREMIUM':'CORE'}));
 
   // Championship archive: every archived champion gets a season-specific vault capsule.
@@ -183,6 +185,8 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
       ['BALL',`${champ.abbr} ${seasonName} Commemorative Championship Baseball`,42,'COMMEMORATIVE'],
       ['RING',`${champ.abbr} ${seasonName} Replica Championship Ring`,189,'COLLECTOR SERIES'],
       ['FRAME',`${champ.abbr} ${seasonName} Champions Newspaper Shadowbox`,219,'ARCHIVE EDITION'],
+      ['HOODIE',`${champ.abbr} ${seasonName} Championship Clubhouse Hoodie`,82,'CHAMPIONS VAULT'],
+      ['TEE',`${champ.abbr} ${seasonName} Championship Parade Tee`,38,'CHAMPIONS VAULT'],
     ];
     vault.forEach(([type,name,pr,edition],i)=>add({id:`champ-${index}-${champ.id}-${type}`,team:champ,type,name,tag:i<2?'WORLD SERIES CHAMPIONS':'CHAMPIONS ARCHIVE',price:pr,edition,scope:'championship',collection:'CHAMPIONS VAULT',season:seasonName,seasonCode:shortSeason,championshipLabel:'WORLD CHAMPIONS',pennantLabel:'WS CHAMPS',description:`Official-looking commemorative piece honoring ${champ.abbr}'s ${seasonName} championship run.`,rarity:i>=4?'NUMBERED':'ARCHIVE',stock:stock(`champ-${index}-${type}`,i>=4?4:12,i>=4?40:120)}));
 
