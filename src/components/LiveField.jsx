@@ -155,6 +155,8 @@ export default function LiveField({
   battingColors,
   fieldingColors,
   park = null,
+  crowdHeat = 0,
+  crowdFull = 0,
   interactive = false,
   onRunnerMove = undefined,
   onRunnerRemove = undefined,
@@ -401,7 +403,7 @@ export default function LiveField({
 
       <div
         ref={fieldRef}
-        className={`live-field play-phase-${playPhase}`}
+        className={`live-field play-phase-${playPhase} ${crowdHeat>=75?"crowd-electric":""}`}
         onPointerMove={moveDrag}
         onPointerUp={finishDrag}
         onPointerCancel={() => setDrag(null)}
@@ -421,7 +423,7 @@ export default function LiveField({
         <div className="field-foul-line field-foul-right" />
         <div className="field-mound">P</div>
 
-        <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>
+        <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>{crowdFull>0&&<div className="net72-crowd" aria-label={`Simulated crowd: ${crowdFull}% full`}><span>◉ {crowdHeat>=75?"ELECTRIC":"CROWD"}</span><i style={{width:`${Math.min(100,Math.max(0,crowdFull))}%`}}/></div>}
         {fielderPositions().map(spot=>{const moving=chase===spot.id;return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''}`} style={{left:`${moving?targetX:spot.x}%`,top:`${moving?targetY:spot.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
 
         {showTrail && (

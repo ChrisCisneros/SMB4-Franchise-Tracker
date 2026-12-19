@@ -1,0 +1,19 @@
+# NMLB 7.2.0 | Network & Culture
+
+Install over V7.1.0. Changed/new files only. Existing scoring, archive, awards, calendars, theme settings and database records are retained. No data migration or reset is needed.
+
+## Features
+- Network now opens to a compact, seven-section home with six interactive programs, official host names, headline detail, Classics, franchise culture, Fan Lounge, Partners, and the original Full Newsroom. Historical titles and postseason appearances derive from available archives, not hard-coded season counts. Duplicate archive names are counted once for the new culture views.
+- Restored all 49 established sponsor-bank entries plus Diamond Dog Grill (50 total). Offseason-specific copy, category-specific vector art, rotating commercial with pause/previous/next, and an interleaved playlist that prioritizes actual scheduled giveaways. Sponsor directory is filterable and paginated. No real transactions or external ad calls.
+- Fan profiles, trending tags, cross-session recent conversation references, local persistent likes and local poll selections; sponsor-aware and multi-club offseason chatter. Player interviews are clearly fictional. Existing game-aware fan logic retained, with attendance affecting simulated activity and field crowd display.
+- Optional shared wire: a commissioner-unlocked, visible app tab publishes deterministic batches via Firebase transaction at `leagueSocialWire`. No game/team/history writes from that publisher. Five recent sessions, up to 55 posts each, stored as bounded JSON; duplicate/stale batches rejected. Viewers use the shared feed while fresh, with local simulation fallback if unavailable or stale. Likes and poll selections stay browser-local. The existing admin unlock is UI-level, not server authorization; existing Firebase rules may need to allow this new path. Do not weaken database rules just to enable it. Shared wire does not require a migration. The new path is independent of existing data backup and archive workflows.
+- NMLB Office > Network Studio: eligible commercial preview, program lineup and shortcuts to existing calendar, ballpark and world controls. Preview doesn't publish. Existing Network postseason prediction lock preserved, moved to the new Network entry.
+
+## Validation
+- 96 JS/JSX source files parse; V7.1 logic checks passed.
+- Isolated mock Firebase Chromium browser test: public navigation, all Network sections, archived champions, SF culture, sponsor paging/category filtering, commercial controls, simulated player interview, fan profile, 390px viewport without document overflow, shared publisher/read surface, commissioner studio. No browser errors in completed run. An earlier run timed out during navigation, then the completed run passed.
+- Pure logic tests cover the sponsor pool, playlist, archive deduplication and shared-wire duplicate/stale/cap behavior.
+- Production build and actual multi-device Firebase permissions not tested. New field crowd overlay not exhaustively tested through every live play animation. Full historical newsroom remains available and can be long; the new default is compact. Profiles show bounded recent history, not an unlimited individual relationship database. Interviews and ad art are simulated. No autonomous background publishing when commissioner isn't online.
+
+## Handoff
+Baseline: original full project + cumulative V7.0 patch + V7.1 patch + this V7.2 patch. Future releases should remain changed-files ZIPs with correct paths and updated in-app version. User has finished Season 4 awards/archives and is preparing Season 5 during the offseason; preserve all existing league records. Follow-up opportunities: real deployed two-browser sync, richer cross-season fan relationships, more interview styles and custom sponsor campaign management. No changes to actual scoring or archive/reset logic in this release.

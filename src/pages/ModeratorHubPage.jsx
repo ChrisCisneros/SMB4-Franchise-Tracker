@@ -1,3 +1,4 @@
+import NetworkStudio from '../components/NetworkStudio';
 import React,{useEffect,useMemo,useState} from 'react';
 import LivePage from './LivePage';
 import QuickPage from './QuickPage';
@@ -16,7 +17,7 @@ import { SEASON_AWARD_TYPES } from '../utils/playerLegacyUtils';
 import { buildCommissionerInbox, buildChronicleSnapshot, chronicleSnapshots } from '../utils/seasonChronicleUtils';
 import { OFF_DAY_EVENT_BANK,autoDayEventFor,getScheduledDayEvent } from '../utils/dayEventUtils';
 
-const TABS=[['live','Game Operations'],['quick','Quick Results'],['daily','Daily Results'],['bracket','Postseason Control'],['admin','League Admin'],['calendar','Calendars'],['ballpark','Ballpark Life'],['history','History & Records'],['world','Media & World']];
+const TABS=[['live','Game Operations'],['quick','Quick Results'],['daily','Daily Results'],['bracket','Postseason Control'],['admin','League Admin'],['calendar','Calendars'],['ballpark','Ballpark Life'],['history','History & Records'],['world','Media & World'],['studio','Network Studio']];
 
 export default function ModeratorHubPage({ctx}){
   const {data,teams,setData,syncLeagueExtrasToFirebase}=ctx;
@@ -132,6 +133,7 @@ ${CEREMONY_TYPES.filter(x=>x.id!=='custom').map(x=>`${x.id} — ${x.name}`).join
     <section className="card nmlb-season-controls"><div><small>SEASON ADMINISTRATION</small><h2>{data.activeSeasonName||'Season 4'} · {ctx.offseason?'Offseason':'In Season'}</h2><p>Season name and presentation are shared with all viewers. These controls never reset records or archive games.</p></div><div><button disabled={ctx.broadcastActive} onClick={ctx.renameActiveSeason}>Rename Season</button><button disabled={!ctx.broadcastReady||ctx.broadcastActive||ctx.offseason} onClick={()=>{if(window.confirm('Enter the offseason without resetting stats?'))ctx.changeSeasonPhase('offseason');}}>Enter Offseason</button><button disabled={!ctx.broadcastReady||ctx.broadcastActive||!ctx.offseason} onClick={()=>{if(window.confirm('Start the regular-season presentation? Confirm the season name, archive and stats reset separately before opening day.'))ctx.changeSeasonPhase('regular');}}>Begin Season</button><button disabled={!ctx.broadcastReady||ctx.broadcastActive} onClick={ctx.launchAwardsBroadcast}>Launch Live Awards Night</button></div></section>
     <section className="card nmlb7-transition-desk"><div><small>NMLB · COMMISSIONER DESK</small><h2>Season transition</h2><p>Keep a backup of the currently loaded league data before resetting. Archive the completed season under its current name, then prepare the next one.</p></div><div className="nmlb7-checks"><span>{addressExists?"✓":"○"} Address saved</span><span>{ctx.offseason?"✓":"○"} Offseason active</span><span>{archiveExists?"✓":"○"} Current season archived</span><span>{ctx.broadcastReady?"✓":"○"} Broadcast connection</span></div><div className="nmlb7-desk-actions"><button onClick={downloadBackup}>Export browser data backup</button><button disabled={ctx.broadcastActive} onClick={ctx.archiveCurrentSeason}>Archive current season</button></div></section>
     <div className="league-office-tabs">{TABS.map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>setTab(id)}>{label}</button>)}</div>
+    {tab==='studio'&&<NetworkStudio ctx={ctx} onCalendar={()=>setTab('calendar')} onBallpark={()=>setTab('ballpark')} onWorld={()=>setTab('world')}/>}
     {tab==='live'&&<LivePage ctx={ctx}/>} {tab==='quick'&&<QuickPage ctx={ctx}/>} {tab==='daily'&&<DailyPage ctx={ctx}/>} {tab==='bracket'&&<BracketAdminPage ctx={ctx}/>} {tab==='admin'&&<AdminPage ctx={ctx}/>} 
 
     {tab==='calendar'&&<div className="office-calendar-stack">

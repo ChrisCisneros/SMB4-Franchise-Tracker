@@ -1,3 +1,5 @@
+import FanWirePublisher from './components/FanWirePublisher';
+import NetworkHome from './pages/NetworkHome';
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
@@ -1765,7 +1767,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.1.0</span>
+    <span className="version-pill version-pill-v3">v7.2.0</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?" · OFFSEASON":data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1831,7 +1833,7 @@ const dashboardStories = [
 
       {page === "history" && <HistoryPage ctx={pageContext} />}
       {page === "records" && <LeagueRecordsPage ctx={pageContext} />}
-      {page === "news" && <NewsPage ctx={pageContext} />}
+      {page === "news" && <NetworkHome ctx={pageContext} />}
       {page === "v4" && <V4CenterPage ctx={pageContext} />}
       {page === "fandom" && <FandomPage ctx={pageContext} />}
       {page === "league" && <LeagueHubPage ctx={pageContext} />}
@@ -1839,7 +1841,8 @@ const dashboardStories = [
       {page === "bracketAdmin" && controlsUnlocked && <BracketAdminPage ctx={pageContext} />}
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.1.0</span><span>Every game writes history.</span></footer>
+      <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.2.0</span><span>Every game writes history.</span></footer>
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>
   );
