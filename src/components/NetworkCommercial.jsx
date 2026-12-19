@@ -1,10 +1,12 @@
-import React,{useEffect,useState,useMemo,useRef} from 'react';
+import React,{useEffect,useState,useMemo} from 'react';
 import {CampaignVisual} from './LivingCampaign';
 import SponsorArt from './SponsorArt';
 import {commercialPlaylist} from '../utils/networkCulture';
-export default function NetworkCommercial({ads=[],onNavigate,title='Around the league',interval=14000}){
- const playlist=useMemo(()=>commercialPlaylist(ads),[ads]);const promoSignature=ads.filter(a=>a.campaign).map(a=>a.id).join('|');const previousPromo=useRef(promoSignature);const [index,setIndex]=useState(()=>promoSignature?0:Math.floor(Date.now()/interval)),[paused,setPaused]=useState(false);const count=playlist.length;
- useEffect(()=>{if(promoSignature&&promoSignature!==previousPromo.current)setIndex(0);previousPromo.current=promoSignature},[promoSignature]);
- useEffect(()=>{if(paused||count<2)return;const t=setInterval(()=>{if(!document.hidden)setIndex(i=>i+1)},interval);return()=>clearInterval(t)},[paused,count,interval]);
- if(!count)return null;const position=((index%count)+count)%count;const ad=playlist[position]||playlist[0];const destination=ad.theme==='gear'||ad.campaign?'fandom':ad.theme==='archive'?'history':ad.theme==='network'?'news':null;return <section className="net72-commercial" aria-label="Fictional NMLB commercials"><header><div><small>NMLB NETWORK · PARTNER BREAK</small><h3>{title}</h3></div><div className="net72-controls"><button onClick={()=>setIndex(i=>(i-1+count)%count)} aria-label="Previous commercial">‹</button><button aria-pressed={paused} onClick={()=>setPaused(p=>!p)}>{paused?'Resume':'Pause'}</button><button onClick={()=>setIndex(i=>i+1)} aria-label="Next commercial">›</button></div></header><div key={ad.id} className="net72-spot"><div className="net721-ad" role="group" aria-label={ad.title}><div className="net721-art">{ad.campaign?<CampaignVisual campaign={ad.campaign}/>:<SponsorArt ad={ad}/>}</div><div className="net721-copy"><small>{ad.kicker||ad.name||'NMLB PARTNER'}</small><strong>{ad.title||ad.name||'Official NMLB partner'}</strong><p>{ad.copy||'Proud to support NMLB baseball.'}</p>{destination&&onNavigate?<button type="button" onClick={()=>onNavigate(destination)}>{ad.cta||'Explore'} →</button>:<span>{ad.cta||'OFFICIAL PARTNER'}</span>}</div></div></div><footer><span>Fictional league advertising</span><span>{position+1} / {count}</span></footer></section>;
+export default function NetworkCommercial({ads=[],interval=14000}){
+ const signature=ads.map(a=>a.id).join('|');
+ const playlist=useMemo(()=>commercialPlaylist(ads),[signature]);
+ const [index,setIndex]=useState(0);const count=playlist.length;
+ useEffect(()=>{if(count<2)return;const timer=setInterval(()=>{setIndex(i=>i+1)},interval);const wake=()=>{if(!document.hidden)setIndex(i=>i+1)};document.addEventListener("visibilitychange",wake);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",wake)}},[count,interval]);
+ if(!count)return null;const id=playlist[index%count]?.id;const ad=ads.find(a=>a.id===id)||ads[0];
+ return <section className="net722-reel" aria-label="Fictional NMLB sponsor advertising"><div key={ad.id} className={`net722-commercial motion-${ad.brandMotion||0}`} style={{'--brand-base':ad.brandBase||'#453078','--brand-dark':ad.brandDark||'#171329','--brand-accent':ad.brandAccent||'#e2c681','--ad-duration':`${interval}ms`}}><div className="net722-brand"><small>NMLB NETWORK · PARTNER</small><b>{ad.kicker||ad.name}</b><span>{ad.cta||'OFFICIAL PARTNER'}</span></div><div className="net722-art">{ad.campaign?<CampaignVisual campaign={ad.campaign}/>:<SponsorArt ad={ad}/>}</div><div className="net722-copy"><strong>{ad.title}</strong><p>{ad.copy}</p></div></div></section>;
 }

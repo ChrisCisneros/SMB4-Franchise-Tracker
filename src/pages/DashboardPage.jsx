@@ -1,6 +1,3 @@
-import NetworkCommercial from '../components/NetworkCommercial';
-import {livingCampaignAds} from "../utils/livingBallpark";
-import {CampaignAd} from "../components/LivingCampaign";
 import React, { useEffect, useMemo, useState } from "react";
 import { BaseDiamond } from "../components/GameWidgets";
 import LiveField from "../components/LiveField";
@@ -22,7 +19,7 @@ import { buildWorldState } from "../utils/cultureUtils";
 import { buildSeasonCalendar, currentLeagueDay, currentSeasonDay, canAdvanceLeagueDay, nextLeagueDayIndex, scheduleEntryLabel } from "../utils/seasonCalendarUtils";
 import { ceremonyForGame, buildCeremonyScript } from "../utils/ceremonyUtils";
 import ChampionshipCeremony from "../components/ChampionshipCeremony";
-import { buildAroundLeagueTonight, buildDynamicAds, buildFansTalkingAbout, buildHotColdBoard, buildTicketForecast, buildWeeklyMediaRoundup } from "../utils/mediaMemoryUtils";
+import { buildAroundLeagueTonight,  buildFansTalkingAbout, buildHotColdBoard, buildTicketForecast, buildWeeklyMediaRoundup } from "../utils/mediaMemoryUtils";
 import { buildLeagueMainCharacter, buildMediaOutlets, buildOffDayWorld, buildPredictionReceipts, buildTopicLifecycles } from "../utils/lifeSystemsUtils";
 import { buildBallparkLife, buildHistoricGameAlerts, buildRevengeWatch, buildAttendanceForecast, buildBallparkProfile, buildGameConditions } from "../utils/ballparkLifeUtils";
 import { broadcastThemeClasses, broadcastThemeStyle, resolveBroadcastTheme } from "../utils/broadcastThemeUtils";
@@ -83,7 +80,6 @@ export default function DashboardPage({ ctx }) {
   const hotCold = useMemo(()=>buildHotColdBoard(teams),[teams]);
   const tonightBoard = useMemo(()=>buildAroundLeagueTonight(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const talkingAbout = useMemo(()=>buildFansTalkingAbout(data,teams,playoffPicture),[data,teams,playoffPicture,dashboardClock]);
-  const dynamicAds = useMemo(()=>livingCampaignAds(data,teams,buildDynamicAds(data,teams,playoffPicture)),[data,teams,playoffPicture]);
   const weeklyRoundup = useMemo(()=>buildWeeklyMediaRoundup(data,teams,playoffPicture),[data,teams,playoffPicture]);
   const lifeMainCharacter = useMemo(()=>buildLeagueMainCharacter(data,teams,playoffPicture),[data,teams,playoffPicture,dashboardClock]);
   const lifeTopics = useMemo(()=>buildTopicLifecycles(data,teams,playoffPicture),[data,teams,playoffPicture,dashboardClock]);
@@ -269,11 +265,10 @@ export default function DashboardPage({ ctx }) {
     <nav className="dashboard-v61-tabs"><button type="button" className={dashboardTab==='home'?'active':''} onClick={()=>setDashboardTab('home')}>⚾ Home</button><button type="button" className={dashboardTab==='life'?'active':''} onClick={()=>setDashboardTab('life')}>🌆 League Life</button></nav>
     {dashboardTab==='home'&&<>
     <section className="dashboard-universe-plaza dashboard-network-top">
-      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.2.1 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
+      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.2.2 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
       <div className="dashboard-universe-ticker"><b>AROUND THE LEAGUE</b><span>{tickerItems.length?tickerItems[tickerSlide%tickerItems.length]:`${activeSeason} is ready for first pitch.`}</span></div>
       <div className="dashboard-network-status"><small>{isPostseason?'PHASE':'SEASON'}</small><strong>{ctx.offseason?'OFFSEASON':isPostseason?'OCTOBER':`${seasonProgress}%`}</strong><span>{defendingChampion?`🏆 ${defendingChampion.abbr} defending champ`:ctx.offseason?'Preparing for opening day':'The league is live'}</span></div>
     </section>
-    <NetworkCommercial ads={dynamicAds} onNavigate={setPage} title={ctx.offseason?"Offseason partner showcase":"Around the league"}/>
     {!ctx.offseason&&!isPostseason&&controlsUnlocked&&<section className="dashboard-postseason-switch card"><div><small>REGULAR SEASON COMPLETE?</small><h2>Ready to turn the page to October?</h2><p>Lock the regular calendar in place and move the dashboard into postseason mode.</p></div><button type="button" onClick={beginPostseason}>Begin Postseason →</button></section>}
     {isPostseason&&<section className="dashboard-postseason-switch is-active card"><div><small>NMLB POSTSEASON MODE · REGULAR SEASON ARCHIVED</small><h2>October is now the main story.</h2><p>The 40-game calendar remains available under Regular Season. New games, schedules and live results belong to the Postseason center.</p></div><button type="button" onClick={()=>setPage?.('bracket')}>Open Postseason →</button></section>}
     {!ctx.offseason&&!isPostseason&&stretchRun.phase.id!=='regular'&&<section className={`nmlb6411-stretch-hero ${stretchRun.phase.id}`}><div><small>{stretchRun.phase.tag}</small><h2>{stretchRun.phase.label}</h2><p>{stretchRun.phase.detail}</p></div><div className="nmlb6411-race-night"><span>PRESSURE TEAMS <b>{stretchRun.raceNight.pressureTeams}</b></span><span>POSSIBLE DECISIONS <b>{stretchRun.raceNight.possibleClinches}</b></span><span>CLINCHED <b>{stretchRun.clinched.length}</b></span><span>ELIMINATED <b>{stretchRun.eliminated.length}</b></span></div>{stretchRun.raceNight.active&&<div className="nmlb6411-race-night-banner"><b>NMLB RACE NIGHT</b><span>{stretchRun.raceNight.pressureTeams} clubs are carrying live clinch/elimination pressure.</span></div>}</section>}
