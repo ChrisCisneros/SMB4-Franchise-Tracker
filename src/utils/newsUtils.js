@@ -1,3 +1,4 @@
+import {buildLeagueInsights} from './leagueIntelligence';
 import { makeSafePlayoffBracket } from "./playoffUtils";
 import { buildLeagueRecords, formatPct } from "./recordsUtils";
 import { buildGameRecords, buildHeadToHead, buildTeamHistoryLeaders } from "./historyUtils";
@@ -729,5 +730,6 @@ export function buildNewsFeed(data, teams, playoffPicture = []) {
     });
   }
 
-  return stories;
+  const intelligence=buildLeagueInsights(data,activeTeams,playoffPicture).slice(0,5).map(x=>({id:`intel-${x.id}`,category:x.kind==='promotion'?'Schedule Spotlight':x.kind==='expectation'?'Preseason Outlook':x.kind==='recap'?'Game Analysis':'The Diamond Desk',tone:x.kind==='promotion'?'culture':'record',dateLabel:x.label,kind:'analysis',priority:Math.round(x.priority),headline:x.headline,dek:x.detail,teams:[x.team.abbr,x.opponent?.abbr].filter(Boolean)}));
+  return [...intelligence,...stories];
 }

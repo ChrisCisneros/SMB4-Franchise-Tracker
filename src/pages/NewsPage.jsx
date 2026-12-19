@@ -24,7 +24,7 @@ const FACT_ROTATE_MS = 90000;
 const TICKER_ROTATE_MS = 14000;
 
 function storyBucket(story) {
-  if (["Game Final", "League Watch", "Pennant Race", "Hot & Cold", "Milestone Watch", "Race to October", "Transactions", "Injury Report", "Developing", "League Alert"].includes(story.category)) return "Current";
+  if (["Game Final", "League Watch", "Pennant Race", "Hot & Cold", "Milestone Watch", "Race to October", "Transactions", "Injury Report", "Developing", "League Alert", "Schedule Spotlight", "The Diamond Desk", "Preseason Outlook", "Game Analysis"].includes(story.category)) return "Current";
   if (["By the Numbers", "Did You Know?", "History Lesson", "Franchise Spotlight"].includes(story.category) || story.kind === "fact") return "Facts";
   if (["Championship", "Postseason", "Clinched", "Eliminated"].includes(story.category)) return "Postseason";
   if (["Record Book", "V3 Record Alert"].includes(story.category)) return "Record Book";

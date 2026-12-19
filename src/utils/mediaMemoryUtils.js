@@ -1,3 +1,4 @@
+import {buildLeagueInsights} from './leagueIntelligence';
 import { buildFanUniverse, weeklyMediaPackage } from './fandomUtils';
 import { buildHeadToHead } from './historyUtils';
 import { buildTicketMarket, buildTeamCultureProfiles, buildWorldState } from './cultureUtils';
@@ -37,11 +38,11 @@ export function buildFansTalkingAbout(data={},teams=[],playoffPicture=[]){
   const universe=buildFanUniverse(data,teams,playoffPicture);
   const world=buildWorldState(data,teams,playoffPicture,Date.now());
   const {hot,cold}=buildHotColdBoard(teams);
-  const topics=[];
-  if(hot[0])topics.push({icon:'🔥',label:`${hot[0].abbr} ${hot[0].streak}`,detail:'The league is watching the hottest current streak.'});
-  if(cold[0])topics.push({icon:'🥶',label:`${cold[0].abbr} ${cold[0].streak}`,detail:'Doomposting levels are rising.'});
+  const topics=buildLeagueInsights(data,teams,playoffPicture).slice(0,2).map(x=>({icon:x.kind==='promotion'?'🏆':x.kind==='recap'?'⚾':'📊',label:x.headline,detail:x.fact}));
+  if(hot[0]&&!data.presentationOffseason)topics.push({icon:'🔥',label:`${hot[0].abbr} ${hot[0].streak}`,detail:'The league is watching the hottest current streak.'});
+  if(cold[0]&&!data.presentationOffseason)topics.push({icon:'🥶',label:`${cold[0].abbr} ${cold[0].streak}`,detail:'Doomposting levels are rising.'});
   if(universe.rivalries?.[0])topics.push({icon:'⚔️',label:`${universe.rivalries[0].teamA?.abbr} vs ${universe.rivalries[0].teamB?.abbr}`,detail:`${Math.round(universe.rivalries[0].heat||0)} rivalry heat`});
-  if(world.promo)topics.push({icon:world.promo.icon||'🎟️',label:world.promo.name,detail:world.promo.giveaway||'Tonight\'s promotion'});
+  if(world.promo&&!data.presentationOffseason)topics.push({icon:world.promo.icon||'🎟️',label:world.promo.name,detail:world.promo.giveaway||'Tonight\'s promotion'});
   (world.trending||[]).slice(0,3).forEach(tag=>topics.push({icon:'#',label:tag,detail:'Trending around the league'}));
   return topics.slice(0,6);
 }
@@ -60,12 +61,13 @@ export function buildChatterHeat(data={},teams=[],playoffPicture=[],social=null)
 export function buildAroundLeagueTonight(data={},teams=[],playoffPicture=[]){
   const {hot,cold}=buildHotColdBoard(teams);
   const universe=buildFanUniverse(data,teams,playoffPicture);
-  const rows=[];
+  const rows=buildLeagueInsights(data,teams,playoffPicture).slice(0,2).map(x=>({type:x.kind==='promotion'?'PREVIEW':'ANALYSIS',icon:'📊',title:x.headline,detail:x.fact}));
+  if(data.presentationOffseason)return rows;
   hot.slice(0,2).forEach(t=>rows.push({type:'HOT',icon:'🔥',title:`${t.abbr} has won ${streakValue(t).n} straight`,detail:`${t.wins}-${t.losses} · ${fmtPct(pct(t))}`}));
   cold.slice(0,2).forEach(t=>rows.push({type:'COLD',icon:'🥶',title:`${t.abbr} has lost ${streakValue(t).n} straight`,detail:`${t.wins}-${t.losses}`}));
   universe.rivalries?.slice(0,2).forEach(r=>rows.push({type:'RIVALRY',icon:'⚔️',title:`${r.teamA?.abbr} / ${r.teamB?.abbr}`,detail:`${Math.round(r.heat||0)} heat · ${r.games||0} tracked games`}));
   const best=[...teams].sort((a,b)=>pct(b)-pct(a)||safe(b.runDiff)-safe(a.runDiff))[0];
-  if(best)rows.push({type:'RACE',icon:'📈',title:`${best.abbr} sets the current pace`,detail:`${best.wins}-${best.losses} · ${safe(best.runDiff)>=0?'+':''}${safe(best.runDiff)} RD`});
+  if(best&&gp(best)>0)rows.push({type:'RACE',icon:'📈',title:`${best.abbr} sets the current pace`,detail:`${best.wins}-${best.losses} · ${safe(best.runDiff)>=0?'+':''}${safe(best.runDiff)} RD`});
   return rows.slice(0,6);
 }
 
@@ -111,7 +113,11 @@ export function buildFakePodcasts(data={},teams=[],playoffPicture=[]){
   const {hot,cold}=buildHotColdBoard(teams);
   const rival=buildFanUniverse(data,teams,playoffPicture).rivalries?.[0];
   const week=pkg.pulse.week;
+  const insights=buildLeagueInsights(data,teams,playoffPicture);
+  const feature=insights.find(x=>x.kind==='promotion'||x.kind==='recap'||x.kind==='history')||insights[0];
+  const analysis=insights.filter(x=>x.kind==='pace'||x.kind==='race'||x.kind==='expectation').slice(0,2);
   return [
+    ...(feature?[{show:'NMLB Story Desk',episode:feature.headline,host:'Theo Grant',topics:[feature.fact,feature.detail,...analysis.map(x=>x.headline)].filter((v,i,a)=>a.indexOf(v)===i)}]:[]),
     {show:'Around the Diamond',episode:`Week ${week}: Who is real?`,host:'Maya Cruz',topics:[hot[0]?`${hot[0].abbr} heat check`:'Early-season form',cold[0]?`${cold[0].abbr} concern meter`:'Who needs a response','The standings story nobody is talking about']},
     {show:'Extra Innings AM',episode:'The Baseball Internet Has Thoughts',host:'Tommy Lane',topics:[rival?`${rival.teamA?.abbr}/${rival.teamB?.abbr} rivalry temperature`:'Best current rivalry','Fan confidence vs reality','Tonight\'s ticket buzz']},
     {show:'The Long Read',episode:'How this season is becoming itself',host:'Renee Park',topics:['Season memory book','Franchise trajectory','What this week may mean later']},
