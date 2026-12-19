@@ -1,3 +1,4 @@
+import {stadiumSky} from '../utils/crowdExperience';
 import {getCurrentGameNight} from '../utils/gameNightUtils';
 import BallparkLive from '../components/BallparkLive';
 import {buildOperationsPlan,liveOperations} from '../utils/leagueOperations';
@@ -326,7 +327,8 @@ export default function DashboardPage({ ctx }) {
               <div className="v3-match-team"><TeamMark team={lastFinalHomeTeam} colors={getTeamColorsByAbbr(lastFinalHomeTeam.abbr)}/><strong>{lastFinalHomeTeam.city} {lastFinalHomeTeam.name}</strong><span>{gameTeamRecordLabel(lastFinalGame,lastFinalHomeTeam)}</span></div>
             </div> : <div className="v3-opening-stage"><div className="v3-opening-ball">⚾</div><div><div className="v3-eyebrow">{ctx.offseason?"SEASON BREAK":"OPENING DAY MODE"}</div><h3>{ctx.offseason?"The next chapter awaits.":`${activeSeason} is ready.`}</h3><p>{ctx.offseason?"There is no active broadcast. Visit the Hall of Records to relive the season.":"Set the first matchup in Live Controls and the dashboard will become a live broadcast center."}</p></div>{defendingChampion&&<div className="v3-defending"><span>Defending Champion</span><strong>🏆 {defendingChampion.abbr}</strong></div>}</div>}
 
-          {hasLiveMatchup && (
+          {hasLiveMatchup && (<>
+            <div className="bp751-dashboard-stands"><BallparkLive data={data} teams={teams} game={currentGame}/></div>
             <div className={`dashboard-live-stage ${gameDaySocial.phase!=='idle'?'has-social':''}`}>
               <div className="dashboard-field-column">
                 <div className="dashboard-game-conditions">
@@ -335,7 +337,7 @@ export default function DashboardPage({ ctx }) {
                   <div><small>ATTENDANCE</small><strong>{attendanceCount?`${attendanceCount.toLocaleString()} / ${attendanceCapacity.toLocaleString()}`:'Crowd arriving'}</strong><span className={isSellout?'is-sellout':''}>{isSellout?'● SELLOUT':liveOps?`${Math.round(liveOps.inside/liveOps.capacity*100)}% INSIDE · ${liveOps.tickets.toLocaleString()} SOLD`:attendanceForecast?`${attendanceForecast.pctFull}% FULL · ${attendanceForecast.label}`:'Forecast building'}</span></div>
                   <div><small>ATMOSPHERE</small><strong>{atmosphereLabel}</strong><span>{attendanceForecast?.park?.tradition||'The crowd is settling in.'}</span></div>
                 </div>
-                <div className="v3-dashboard-field-wrap">
+                <div className={`v3-dashboard-field-wrap bp751-sky-${stadiumSky(gameConditions?.startTime,gameConditions?.firstPitch==='Day game'?'day':gameConditions?.firstPitch==='Late afternoon'?'sunset':'night',currentGame)}`}>
                   <LiveField
                     game={currentGame}
                     battingColors={battingBaseColors}
@@ -346,11 +348,10 @@ export default function DashboardPage({ ctx }) {
                     compact
                   />
                 </div>
-                <BallparkLive data={data} teams={teams} game={currentGame}/> 
               </div>
               {gameDaySocial.phase!=='idle' && <div className="dashboard-live-social-panel"><GameDaySocial social={gameDaySocial} compact paused={Boolean(activeCeremony)} onOpenFandom={()=>setPage?.('fandom')} /></div>}
             </div>
-          )}
+          </>)}
 
           {dashboardScoreboardGame && dashboardScoreboardAwayTeam && dashboardScoreboardHomeTeam && <div className="v3-linescore-wrap">
             <div className="v3-linescore-row v3-linescore-head"><span>TEAM</span>{getVisibleInnings(dashboardScoreboardGame).map(n=><span key={`h-${n}`}>{n}</span>)}<span>R</span><span>H</span><span>E</span></div>

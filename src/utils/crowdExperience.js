@@ -21,3 +21,34 @@ export const entertainment=['FAN CAM','BEST SIGN','BALLPARK TRIVIA','MASCOT MOME
 export function breakProgram(plan,g,elapsed){if(stretchActive(g))return 'SEVENTH-INNING STRETCH';if(!crowdBreak(g))return '';const i=crowdHash(`${plan.key}:${g.inningStatus}`)+Math.floor(elapsed/11000);return entertainment[i%entertainment.length];}
 export function souvenirEvent(plan,g,ops){const social=g?.fieldState?.socialEvent,cue=g?.fieldState?.cueEvent;const e=cue?.kind==='foul'&&Number(cue.id)>Number(social?.id||0)?{...cue,type:'foul'}:social;if(!e?.id||!['homerun','foul','foulball'].includes(e.type)||(!e.previewSouvenir&&chance(plan.key+e.id+'souvenir')>.55))return null;const candidates=crowdSeats(plan).filter(s=>seatedTarget(s,plan,ops));if(!candidates.length)return null;const s=candidates[crowdHash(plan.key+e.id+'seat')%candidates.length];return {id:e.id,seatId:s.i,side:s.side,fanIndex:s.fanIndex,kind:['clean catch','glove catch','retrieved souvenir'][crowdHash(e.id+'catch')%3]};}
 export function winningSide(g){const h=Number(g.homeScore)||0,a=Number(g.awayScore)||0;return h===a?null:h>a?'home':'away';}
+
+// Presentation only: contextual energy, scheduled local lighting and readable props.
+export function crowdAtmosphere(plan={},g={},home={},away={}){
+ const inning=Math.max(1,Number(g.inning)||1),margin=Math.abs((Number(g.homeScore)||0)-(Number(g.awayScore)||0));
+ const division=Boolean(home.league&&home.division&&home.league===away.league&&home.division===away.division);
+ const live=g.status==='Live'||g.status==='Delay',extras=live&&inning>9,close=live&&inning>=5&&margin<=2;
+ const rivalry=Number(plan.rivalryHeat)>=45,pressure=Boolean(g.bases?.first&&g.bases?.second&&g.bases?.third);
+ const h=Number(g.homeScore)||0,a=Number(g.awayScore)||0,batting=g.half==='Bottom'?'home':'away';
+ const energy=Math.round(Math.min(100,24+(division?17:0)+(rivalry?15:0)+(plan.playoff?18:0)+(plan.world?10:0)+(extras?28:0)+(close?23:0)+(live&&pressure?14:0)-(live&&margin>=8?20:0)+(plan.promoName?8:0)));
+ const label=extras?'EXTRA-INNING TENSION':close?'CLOSE GAME':rivalry?'RIVALRY NIGHT':division?'DIVISION SHOWDOWN':plan.world?'WORLD SERIES':plan.playoff?'POSTSEASON':energy>=55?'CROWD BUZZ':'BALLPARK BUZZ';
+ return {energy,label,division,rivalry,extras,close,pressure:live&&pressure,live,homeEnergy:Math.max(0,Math.min(100,energy+(h>a?10:h<a?-10:0)+(live&&pressure&&batting==='home'?12:0))),awayEnergy:Math.max(0,Math.min(100,energy+(a>h?10:a<h?-10:0)+(live&&pressure&&batting==='away'?12:0)))};
+}
+export function stadiumSky(start, fallback='day',game={}){
+ const m=String(start||'').match(/^(\d{1,2}):(\d{2})$/);if(!m)return fallback;
+ const hour=Number(m[1]),minute=Number(m[2]);if(hour>23||minute>59)return fallback;
+ // League-time progression follows innings, not real-world time spent paused.
+ const elapsed=Math.max(0,Number(game.inning||1)-1)*18+(game.half==='Bottom'?9:0);
+ const t=hour*60+minute+elapsed;
+ return t>=19*60||t<6*60?'night':t>=17*60?'sunset':'day';
+}
+export function fanSignText(seat,plan,game,home,away,atmosphere){
+ const team=seat.side==='away'?away.abbr:home.abbr;
+ if(seat.side==='neutral')return ['LOVE BASEBALL','WHAT A GAME!','NMLB FOREVER'][seat.look%3];
+ if(atmosphere.extras)return ['FREE BASEBALL!',`COME ON ${team}!`,'ONE MORE RUN!'][seat.look%3];
+ if(atmosphere.close)return [`BELIEVE, ${team}!`,'MAKE IT COUNT!','ONE MORE RUN!'][seat.look%3];
+ if(plan.promoType==='giveaway'&&seat.look%3===0)return 'HERE FOR THE GIFT!';
+ if(atmosphere.division||atmosphere.rivalry)return [`GO ${team}!`,'THIS ONE MATTERS',`REP ${team}!`][seat.look%3];
+ if(seat.side==='home'&&plan.homeTitles>=3&&home.abbr==='SF')return 'COMEBACK KINGS';
+ return [`LET'S GO ${team}!`,`ALL IN FOR ${team}`,`GO ${team}!`][seat.look%3];
+}
+export function giveawayProp(plan={}){if(plan.promoType!=='giveaway')return null;const text=`${plan.promoId||''} ${plan.promoName||''}`.toLowerCase();return /trophy/.test(text)?'trophy':/bobble/.test(text)?'bobble':/towel/.test(text)?'towel':/card/.test(text)?'card':/cap|hat/.test(text)?'cap':/poster/.test(text)?'poster':/shirt|jersey/.test(text)?'shirt':'gift';}
