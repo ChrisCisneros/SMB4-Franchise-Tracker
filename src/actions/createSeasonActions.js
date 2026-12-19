@@ -63,6 +63,8 @@ export default function createSeasonActions({
       careerPitchingWins: Number(player.careerPitchingWins || 0), careerPitchingLosses: Number(player.careerPitchingLosses || 0),
     })),
     awards: (data.leagueExtras?.awards || []).filter((a) => a?.winner && (!a.season || a.season === (data.activeSeasonName || "Season 4"))).map((a)=>({...a})),
+    postseasonAwards: (data.leagueExtras?.postseasonAwards || []).filter(a => a?.winner && (!a.season || a.season === (data.activeSeasonName || "Season 4"))).map(a=>({...a})),
+    awardsAddress: (data.leagueExtras?.awardsAddresses || []).find(a=>a.season === (data.activeSeasonName || "Season 4")) || null,
     achievements: (data.leagueExtras?.achievements || []).filter((a) => !a.season || a.season === (data.activeSeasonName || "Season 4")).map((a)=>({...a})),
   };
 

@@ -1758,7 +1758,7 @@ const dashboardStories = [
     <h1><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
     <span className="version-pill version-pill-v3">v6.8</span>
   </div>
-  <p>NMLB · Nicky's Major League Baseball · Version 6.8 · Postseason Command Center</p>
+  <p>NMLB · Nicky's Major League Baseball · Version 6.9.1 · Postseason Command Center</p>
 </div>
         <div className="topbar-actions">
   {controlsUnlocked && (
