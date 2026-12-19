@@ -249,15 +249,15 @@ export function buildBallparkProfile(data={},team){
   const override=data.leagueExtras?.ballparks?.[team.id]||{};
   const seed=hash(team.id||team.abbr||team.name);
   const city=team.city||team.abbr||'League';
-  const autoName=`${city} ${PARK_WORDS_A[seed%PARK_WORDS_A.length]} ${PARK_WORDS_B[(seed>>4)%PARK_WORDS_B.length]}`;
+  const autoName=`${city} ${PARK_WORDS_A[seed%PARK_WORDS_A.length]} ${PARK_WORDS_B[(seed>>>4)%PARK_WORDS_B.length]}`;
   const capacity=30000+(seed%10001);
   const crowd=buildCrowdPersonality(data,[team],team.id);
   return {
     team,
     name:override.name||autoName,
     capacity:Math.max(28000,Math.min(45000,Number(override.capacity)||capacity)),
-    signatureFood:override.signatureFood||SIGNATURE_FOODS[(seed>>6)%SIGNATURE_FOODS.length],
-    famousSection:override.famousSection||FAMOUS_SECTIONS[(seed>>9)%FAMOUS_SECTIONS.length],
+    signatureFood:override.signatureFood||SIGNATURE_FOODS[(seed>>>6)%SIGNATURE_FOODS.length],
+    famousSection:override.famousSection||FAMOUS_SECTIONS[(seed>>>9)%FAMOUS_SECTIONS.length],
     tradition:override.tradition||crowd?.ritual||'gets louder late',
     atmosphere:override.atmosphere||crowd?.type||'BASEBALL CROWD',
     opened:override.opened||`Season ${1+(seed%3)}`,
@@ -278,10 +278,10 @@ export function buildGameConditions(data={},game={},homeTeam=null,awayTeam=null)
   const seed=hash(key);
   const condition=game?.status==='Delay'?'Cloudy / Delay Watch':WEATHER_CONDITIONS[seed%WEATHER_CONDITIONS.length];
   const tempF=56+(seed%33);
-  const windMph=2+((seed>>4)%16);
-  const windDirection=WIND_DIRECTIONS[(seed>>8)%WIND_DIRECTIONS.length];
-  const firstPitch=['Day game','Late afternoon','Under the lights'][(seed>>11)%3];
-  const humidity=34+((seed>>13)%43);
+  const windMph=2+((seed>>>4)%16);
+  const windDirection=WIND_DIRECTIONS[(seed>>>8)%WIND_DIRECTIONS.length];
+  const firstPitch=['Day game','Late afternoon','Under the lights'][(seed>>>11)%3];
+  const humidity=34+((seed>>>13)%43);
   return {condition,tempF,windMph,windDirection,firstPitch,humidity,summary:`${tempF}°F · ${condition}`,wind:`${windDirection} ${windMph} mph`};
 }
 

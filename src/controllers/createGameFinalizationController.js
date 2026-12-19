@@ -1,3 +1,4 @@
+import {finalizeOperations} from '../utils/leagueOperations';
 import { defaultCurrentGame } from "../utils/gameState";
 import { getScheduledGameNight } from "../utils/gameNightUtils";
 import { anchorRegularFinals, buildSeasonCalendar, currentSeasonDay, inferredLeagueDayIndex, isCalendarAnchorGame } from "../utils/seasonCalendarUtils";
@@ -158,6 +159,8 @@ export default function createGameFinalizationController({
   walkoff: Boolean(homeWon && currentGame.walkoffCandidate === true),
   walkoffVerified: Boolean(homeWon && currentGame.walkoffCandidate === true),
   walkoffDetectionVersion: 2,
+  ballparkFinalAt: Date.now(),
+  operations: finalizeOperations(data,{...currentGame,seasonName:data.activeSeasonName,seasonGameNumber,promotion:promotionSnapshot},data.teams||[],promotionSnapshot),
   history: [],
   playLog: (currentGame.playLog || []).slice(0, 60),
 };
@@ -176,6 +179,7 @@ if (currentGame.gameType === "playoff") {
 });
 
 if (!nextBracket) return;
+finishedGame.championshipClinched = currentGame.playoffSeriesId === "finals" && Boolean(nextBracket.finals?.winnerTeamId) && nextBracket.finals.winnerTeamId === finishedGame.winnerTeamId;
 
 const resetGame = {
   ...defaultCurrentGame(),

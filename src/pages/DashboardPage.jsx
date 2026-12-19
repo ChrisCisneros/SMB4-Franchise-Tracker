@@ -1,3 +1,6 @@
+import {getCurrentGameNight} from '../utils/gameNightUtils';
+import BallparkLive from '../components/BallparkLive';
+import {buildOperationsPlan,liveOperations} from '../utils/leagueOperations';
 import React, { useEffect, useMemo, useState } from "react";
 import { BaseDiamond } from "../components/GameWidgets";
 import LiveField from "../components/LiveField";
@@ -178,9 +181,11 @@ export default function DashboardPage({ ctx }) {
   const v4Rivalry = currentGame?.awayTeamId&&currentGame?.homeTeamId ? v4Rivalries.find(r=>(r.teamAId===currentGame.awayTeamId&&r.teamBId===currentGame.homeTeamId)||(r.teamBId===currentGame.awayTeamId&&r.teamAId===currentGame.homeTeamId)) : null;
   const attendanceForecast = useMemo(()=>buildAttendanceForecast(data,teams,forecastHome?.id,forecastAway?.id,todaySlot?.promo,v4Rivalry),[data.leagueExtras?.ballparks,data.activeSeasonName,currentGame?.id,currentGame?.date,currentGame?.status,teams,forecastHome?.id,forecastAway?.id,todaySlot?.promo,v4Rivalry]);
   const gameConditions = useMemo(()=>buildGameConditions(data,currentGame,forecastHome,forecastAway),[data.activeSeasonName,currentGame,forecastHome,forecastAway]);
-  const attendanceCount = attendanceForecast?.actual||attendanceForecast?.projected||0;
-  const attendanceCapacity = attendanceForecast?.park?.capacity||0;
-  const isSellout = Boolean(attendanceCapacity && attendanceCount >= attendanceCapacity*.995);
+  const opsPlan=useMemo(()=>currentGame.ballparkPlan||buildOperationsPlan(data,currentGame,teams,getCurrentGameNight(data,teams)),[currentGame.ballparkPlan,currentGame.homeTeamId,currentGame.awayTeamId,currentGame.date,currentGame.seasonGameNumber,currentGame.gameType,currentGame.playoffSeriesId,teams,data.activeSeasonName,data.seasonHistory,data.leagueExtras?.ballparks,gameDaySocial?.promo]);
+  const liveOps=liveOperations(opsPlan,currentGame,dashboardClock);
+  const attendanceCount = liveOps?.inside??attendanceForecast?.actual??attendanceForecast?.projected??0;
+  const attendanceCapacity = opsPlan?.capacity||attendanceForecast?.park?.capacity||0;
+  const isSellout = Boolean(attendanceCapacity && (opsPlan?.tickets||attendanceCount) >= attendanceCapacity*.995);
   const gameRecords = useMemo(()=>buildGameRecords(data.games||[],teams,data.seasonHistory||[]),[data.games,teams,data.seasonHistory]);
   const alerts = useMemo(()=>buildDashboardAlerts(data,teams),[data,teams]);
   const power = useMemo(()=>buildPowerRankings(teams).slice(0,5),[teams]);
@@ -206,8 +211,8 @@ export default function DashboardPage({ ctx }) {
   const v4Opening = avgGamesPerTeam <= 1;
   const v4Championship = isPlayoffLiveGame && ["finals","worldSeries"].includes(currentGame.playoffSeriesId);
   const v4BuntingGameNumber = Number(gameDaySocial?.gameNumber || todaySlot?.gameNumber || currentGame?.seasonGameNumber || 0);
-  const activePromo = ctx.offseason || isPostseason ? null : (gameDaySocial?.promo || todaySlot?.promo || null);
-  const broadcastTheme = resolveBroadcastTheme({data,teams,currentGame:isPostseason?{...currentGame,gameType:'playoff'}:currentGame,rivalry:v4Rivalry,promo:activePromo,ceremonies:isPostseason?[]:todayCeremonies,gameNumber:v4BuntingGameNumber});
+  const activePromo = ctx.offseason ? null : (currentGame.promotion || (isPostseason ? null : getCurrentGameNight(data,teams)));
+  const broadcastTheme = resolveBroadcastTheme({data,teams,currentGame:isPostseason?{...currentGame,gameType:'playoff'}:currentGame,rivalry:v4Rivalry,promo:activePromo,ceremonies:activeCeremony?[activeCeremony]:sharedCeremonySession?.status==='active'&&sharedCeremony?[sharedCeremony]:[],gameNumber:v4BuntingGameNumber});
   const v4Theme = broadcastTheme.kind==='postseason'?(v4Championship?'championship':'playoff'):broadcastTheme.kind==='rivalry'?'rivalry':broadcastTheme.id==='night-all-star'?'allstar':broadcastTheme.id==='night-opening-day'?'opening':'regular';
   const v4ShowBunting = v4BuntingGameNumber === 1 || v4BuntingGameNumber === 20 || isPlayoffLiveGame;
   const v4BuntingTheme = isPlayoffLiveGame ? "postseason" : v4BuntingGameNumber === 20 ? "allstar" : "opening";
@@ -265,7 +270,7 @@ export default function DashboardPage({ ctx }) {
     <nav className="dashboard-v61-tabs"><button type="button" className={dashboardTab==='home'?'active':''} onClick={()=>setDashboardTab('home')}>⚾ Home</button><button type="button" className={dashboardTab==='life'?'active':''} onClick={()=>setDashboardTab('life')}>🌆 League Life</button></nav>
     {dashboardTab==='home'&&<>
     <section className="dashboard-universe-plaza dashboard-network-top">
-      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.2.2 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
+      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.3 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
       <div className="dashboard-universe-ticker"><b>AROUND THE LEAGUE</b><span>{tickerItems.length?tickerItems[tickerSlide%tickerItems.length]:`${activeSeason} is ready for first pitch.`}</span></div>
       <div className="dashboard-network-status"><small>{isPostseason?'PHASE':'SEASON'}</small><strong>{ctx.offseason?'OFFSEASON':isPostseason?'OCTOBER':`${seasonProgress}%`}</strong><span>{defendingChampion?`🏆 ${defendingChampion.abbr} defending champ`:ctx.offseason?'Preparing for opening day':'The league is live'}</span></div>
     </section>
@@ -327,7 +332,7 @@ export default function DashboardPage({ ctx }) {
                 <div className="dashboard-game-conditions">
                   <div><small>VENUE</small><strong>{attendanceForecast?.park?.name||`${homeTeam?.city||homeTeam?.abbr||'Home'} Ballpark`}</strong><span>{homeTeam?.city||homeTeam?.name||'Home field'} · {attendanceForecast?.park?.famousSection||'Grandstand'}</span></div>
                   <div><small>WEATHER</small><strong>{gameConditions?.summary||'Baseball weather'}</strong><span>{gameConditions?`${gameConditions.wind} · ${gameConditions.firstPitch}`:'Conditions settling in'}</span></div>
-                  <div><small>ATTENDANCE</small><strong>{attendanceCount?`${attendanceCount.toLocaleString()} / ${attendanceCapacity.toLocaleString()}`:'Crowd arriving'}</strong><span className={isSellout?'is-sellout':''}>{isSellout?'● SELLOUT':attendanceForecast?`${attendanceForecast.pctFull}% FULL · ${attendanceForecast.label}`:'Forecast building'}</span></div>
+                  <div><small>ATTENDANCE</small><strong>{attendanceCount?`${attendanceCount.toLocaleString()} / ${attendanceCapacity.toLocaleString()}`:'Crowd arriving'}</strong><span className={isSellout?'is-sellout':''}>{isSellout?'● SELLOUT':liveOps?`${Math.round(liveOps.inside/liveOps.capacity*100)}% INSIDE · ${liveOps.tickets.toLocaleString()} SOLD`:attendanceForecast?`${attendanceForecast.pctFull}% FULL · ${attendanceForecast.label}`:'Forecast building'}</span></div>
                   <div><small>ATMOSPHERE</small><strong>{atmosphereLabel}</strong><span>{attendanceForecast?.park?.tradition||'The crowd is settling in.'}</span></div>
                 </div>
                 <div className="v3-dashboard-field-wrap">
@@ -337,10 +342,11 @@ export default function DashboardPage({ ctx }) {
                     fieldingColors={currentGame.half==='Top'?homeColors:awayColors}
                     park={attendanceForecast?.park}
                     crowdHeat={gameDaySocial.chatterScore}
-                    crowdFull={attendanceForecast?.pctFull||0}
+                    crowdFull={liveOps?Math.round(liveOps.occupancy*100):attendanceForecast?.pctFull||0}
                     compact
                   />
                 </div>
+                <BallparkLive data={data} teams={teams} game={currentGame}/> 
               </div>
               {gameDaySocial.phase!=='idle' && <div className="dashboard-live-social-panel"><GameDaySocial social={gameDaySocial} compact paused={Boolean(activeCeremony)} onOpenFandom={()=>setPage?.('fandom')} /></div>}
             </div>
@@ -353,6 +359,7 @@ export default function DashboardPage({ ctx }) {
           </div>}
         </div>
 
+        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&gameDaySocial.phase==='postgame'&&<BallparkLive data={data} teams={teams} game={lastFinalGame}/>}
         {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<GameDaySocial social={gameDaySocial} compact onOpenFandom={()=>setPage?.('fandom')}/>}
         {dashboardMerch.length>0 && <section className="dashboard-market-row">
           <div className="dashboard-market-label"><span>NMLB MARKET</span><strong>Fresh drops from around NMLB</strong><small>Simulated shop promos rotate while you browse.</small></div>

@@ -1,3 +1,4 @@
+import BallparkLive from '../components/BallparkLive';
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
 import { renderInningCell } from "../utils/gameDisplay";
@@ -400,6 +401,7 @@ export default function LivePage({ ctx }) {
               onAdvanceAll={advanceAllFieldRunners}
               />
 
+              <div className="bp73-operator"><BallparkLive data={ctx.data} teams={ctx.teams} game={currentGame}/></div>
               <div className="field-play-console">
               <div className="field-play-console-head">
                 <div>

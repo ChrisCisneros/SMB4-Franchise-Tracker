@@ -170,6 +170,12 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
     ['SOCKS','NMLB Royal Purple Game Socks','CLUBHOUSE ESSENTIAL',24,'LEAGUE ISSUE'],
   ].forEach(([type,name,tag,pr,edition])=>add({id:`league-${type.toLowerCase()}`,team:leagueTeam,palette:leaguePalette,type,name,tag,price:pr,edition,scope:'league',collection:'LEAGUE SHOP',description:"Official NMLB league issue in royal purple, white and black.",rarity:type==='JACKET'?'PREMIUM':'CORE'}));
 
+  const currentSeasonNo=Number(String(data.activeSeasonName||'').match(/\d+/)?.[0])||1;
+  const nextAnniversary=Math.ceil(currentSeasonNo/5)*5;
+  if(nextAnniversary>=5&&(currentSeasonNo===nextAnniversary||(data.presentationOffseason&&currentSeasonNo===nextAnniversary-1))){
+    [['CAP','Diamond Anniversary Cap',44],['TEE','Five Seasons of NMLB Heritage Tee',38],['PENNANT','Anniversary League Pennant',36],['BALL','Commemorative Anniversary Baseball',39],['HOODIE','Anniversary Clubhouse Hoodie',78]].forEach(([type,name,pr])=>add({id:`league-anniversary-${nextAnniversary}-${type.toLowerCase()}`,team:leagueTeam,palette:leaguePalette,type,name:`NMLB ${name.replace('Five Seasons',`${nextAnniversary} Seasons`)}`,tag:`SEASON ${nextAnniversary} COLLECTION`,price:pr,edition:`SEASON ${nextAnniversary}`,scope:'league',collection:'ANNIVERSARY COLLECTION',description:`Commemorating ${nextAnniversary} seasons of NMLB baseball.`,rarity:'ANNIVERSARY'}));
+  }
+
   // Championship archive: every archived champion gets a season-specific vault capsule.
   (data.seasonHistory||[]).forEach((season,index)=>{
     const bracket=season?.playoffBracket||{};

@@ -1,3 +1,4 @@
+import {finalizeOperations} from '../utils/leagueOperations';
 import { emptyDailyRow } from "../utils/gameState";
 
 export default function createDailyResultsController({
@@ -139,6 +140,7 @@ function nextStreak(result, current = "") {
         const homeWon = homeScore > awayScore;
         const margin = homeScore - awayScore;
 
+        const beforeTeams=[...updatedTeams];
         const awayIndex = updatedTeams.findIndex((team) => team.id === row.awayTeamId);
         const homeIndex = updatedTeams.findIndex((team) => team.id === row.homeTeamId);
 
@@ -171,7 +173,7 @@ function nextStreak(result, current = "") {
   streak: nextStreak(homeWon ? "W" : "L", updatedTeams[homeIndex].streak),
 };
 
-        newGames.unshift({
+        const finished={
           id: crypto.randomUUID(), date: prev.dailyResultsDate,
           awayTeamId: row.awayTeamId, homeTeamId: row.homeTeamId,
           awayScore, homeScore, status: "Final", quickEntry: true,
@@ -179,7 +181,9 @@ function nextStreak(result, current = "") {
           extraInnings: Number(row.innings || 9) > 9, walkoff: Boolean(row.walkoff),
           gameNote: row.note || "", source: "simulation", seasonName: prev.activeSeasonName || "Season 4",
           finalizedAt: new Date().toISOString()
-        });
+        };
+        finished.operations=finalizeOperations(prev,finished,beforeTeams);
+        newGames.unshift(finished);
       });
 
       syncTeamsToFirebase(updatedTeams);

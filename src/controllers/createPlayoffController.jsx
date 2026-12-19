@@ -1,3 +1,4 @@
+import {finalizeOperations} from '../utils/leagueOperations';
 import React from "react";
 import { WILD_CARD_TEAMS_PER_LEAGUE } from "../config/constants";
 import { getPostseasonColorsByAbbr } from "../config/teamColors";
@@ -438,6 +439,7 @@ function addPlayoffGameResult() {
     margin:Math.abs(awayScore-homeScore),
     totalRuns:awayScore+homeScore,
   };
+  finalGame.operations=finalizeOperations(data,finalGame,teams);
   const nextGames=[...(data.games||[]),finalGame];
   syncGamesToFirebase?.(nextGames);
 

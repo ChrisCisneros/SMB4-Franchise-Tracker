@@ -9,7 +9,7 @@ const NIGHT_OVERRIDES={
   fireworks:['#172554','#7c3aed','#f43f5e'], 'opening-day':['#b91c1c','#f8fafc','#1d4ed8'], 'all-star':['#1d4ed8','#f8fafc','#dc2626'],
   dog:['#78350f','#f59e0b','#14b8a6'], hawaiian:['#0f766e','#f97316','#ec4899'], neon:['#111827','#22d3ee','#f0abfc'],
   '80s':['#4c1d95','#ec4899','#22d3ee'], '90s':['#1e3a8a','#facc15','#a855f7'], 'video-game':['#172554','#22c55e','#a78bfa'],
-  'champ-anniversary':['#422006','#f59e0b','#fde68a'], 'ring-night':['#3f2a00','#fbbf24','#e2e8f0'], 'mini-trophy':['#422006','#d97706','#fde68a'],
+  'champ-anniversary':['#422006','#f59e0b','#fde68a'], 'ring-night':['#3f2a00','#fbbf24','#e2e8f0'], 'mini-trophy':['#422006','#d97706','#fde68a'], bobblehead:['#493721','#af8041','#ffe3b3'], cap:['#18334c','#3f7bb2','#c6e4ff'], jersey:['#493026','#b65a2d','#ffe1ad'], cards:['#234456','#287d94','#a3e0ed'], 'fan-appreciation':['#264a40','#367c68','#a9efd4'], throwback:['#544637','#876a48','#f1d5a7'], 'rally-towel':['#3e205d','#985bc0','#f0d8ff'],
   'city-night':['#0f172a','#2563eb','#f97316'], 'first-responders':['#7f1d1d','#1d4ed8','#f8fafc'], military:['#14532d','#1e3a8a','#f8fafc'],
   healthcare:['#0f766e','#38bdf8','#f8fafc'], charity:['#1e3a8a','#ec4899','#f8fafc'], 'season-finale':['#111827','#f59e0b','#ef4444']
 };
@@ -32,30 +32,32 @@ function nightPalette(theme={}){
 
 
 export function resolveBroadcastTheme({data={},teams=[],currentGame={},rivalry=null,promo=null,ceremonies=[],gameNumber=0}={}){
+  if(data.presentationOffseason)return {id:'offseason',kind:'offseason',priority:0,label:'OFFSEASON',detail:'The next chapter',icon:'⚾'};
   const away=teams.find(t=>t.id===currentGame?.awayTeamId)||null;
   const home=teams.find(t=>t.id===currentGame?.homeTeamId)||null;
-  const activeCeremony=(ceremonies||[]).find(c=>c&&c.status!=='completed')||(ceremonies||[])[0]||null;
+  const activeCeremony=(ceremonies||[]).find(c=>c&&c.status!=='completed'&&c.status!=='cancelled'&&c.status!=='closed')||null;
   const playoff=currentGame?.gameType==='playoff';
   const championship=playoff&&['finals','worldSeries'].includes(currentGame?.playoffSeriesId);
   const interleague=Boolean(away&&home&&away.league&&home.league&&away.league!==home.league);
-  const rivalryMode=Boolean(rivalry&&((rivalry.heat||0)>=35||(rivalry.games||0)>=2));
+  const rivalryMode=Boolean(rivalry&&((rivalry.heat||0)>=35||(rivalry.playoffs||0)>=2));
   const n=Number(gameNumber||currentGame?.seasonGameNumber||0);
 
-  // Precedence is intentional: ceremonies > special nights > postseason > interleague > rivalry > normal.
+  // Precedence is intentional: ceremonies > special nights > postseason > season events > rivalry > featured > interleague > regular.
   if(activeCeremony){
     return {id:`ceremony-${clean(activeCeremony.type||'special')}`,kind:'ceremony',priority:100,label:'CEREMONY BROADCAST',detail:activeCeremony.title||'League ceremony',icon:'✨',ceremony:activeCeremony};
   }
   if(promo){
     const id=clean(promo.id||promo.name||promo.type||'special-night');
-    const label=n===1?'OPENING DAY':n===20?'ALL-STAR BREAK':String(promo.name||'Special Night').toUpperCase();
+    const label=String(promo.displayName||promo.name||'Special Night').toUpperCase();
     return {id:`night-${id}`,kind:'special-night',subtype:clean(promo.type||'event'),priority:90,label,detail:promo.giveaway||promo.name||'Special ballpark presentation',icon:promo.icon||'🎟️',promo};
   }
+  if(championship)return {id:'championship',kind:'postseason',priority:80,label:'WORLD SERIES',detail:'The final stage',icon:'🏆'};
+  if(playoff)return {id:'postseason',kind:'postseason',priority:75,label:'NMLB CLASSIC',detail:'The road to glory',icon:'🔥'};
   if(n===1)return {id:'opening',kind:'season-event',priority:85,label:'OPENING DAY BROADCAST',detail:'A new season begins',icon:'⚾'};
   if(n===20)return {id:'allstar',kind:'season-event',priority:85,label:'ALL-STAR BREAK',detail:'Midseason celebration',icon:'⭐'};
-  if(championship)return {id:'championship',kind:'postseason',priority:80,label:'CHAMPIONSHIP BROADCAST',detail:'The final stage',icon:'🏆'};
-  if(playoff)return {id:'postseason',kind:'postseason',priority:75,label:'POSTSEASON BROADCAST',detail:'October presentation',icon:'🔥'};
-  if(interleague)return {id:'interleague',kind:'interleague',priority:65,label:'INTERLEAGUE SHOWCASE',detail:`${away.league} vs ${home.league}`,icon:'⚔️',awayLeague:away.league,homeLeague:home.league};
-  if(rivalryMode)return {id:'rivalry',kind:'rivalry',priority:55,label:'RIVALRY BROADCAST',detail:`${Math.round(rivalry?.heat||0)} heat · ${rivalry?.games||0} meetings`,icon:'🔥'};
+  if(rivalryMode)return {id:'rivalry',kind:'rivalry',priority:55,label:'RIVALRY NIGHT',detail:`${Math.round(rivalry?.heat||0)} heat · ${rivalry?.games||0} meetings`,icon:'🔥'};
+  if(currentGame?.featuredGame||currentGame?.broadcastPackage==='game-of-week'||(away&&home&&Number(away.wins||0)+Number(home.wins||0)>=32&&Math.abs(Number(away.wins||0)-Number(home.wins||0))<=3))return {id:'game-of-week',kind:'featured',priority:50,label:'GAME OF THE WEEK',detail:'Primetime baseball',icon:'⚾'};
+  if(interleague)return {id:'interleague',kind:'interleague',priority:40,label:'INTERLEAGUE SHOWCASE',detail:`${away.league} vs ${home.league}`,icon:'⚔️',awayLeague:away.league,homeLeague:home.league};
   return {id:'regular',kind:'regular',priority:10,label:'REGULAR SEASON',detail:data.activeSeasonName||'League broadcast',icon:'⚾'};
 }
 
@@ -65,7 +67,8 @@ export function broadcastThemeClasses(theme={}){
 }
 
 export function broadcastThemeStyle(theme={}){
-  const [a,b,c]=nightPalette(theme);
+  const packages={regular:['#35205c','#6c4ca0','#d7c3ff'],offseason:['#685384','#967eb8','#f0e6ff'],rivalry:['#461a24','#a72d3f','#ff9a93'],'game-of-week':['#193d60','#366e9d','#b7dcff'],allstar:['#20564d','#32877c','#a6f1d9'],opening:['#35205c','#6c4ca0','#e6cf8b'],postseason:['#222228','#6d5428','#ebc978'],championship:['#302113','#a77926','#ffe0a0'],interleague:['#213b68','#5a4d86','#d1e7ff']};
+  const [a,b,c]=theme.kind==='special-night'?nightPalette(theme):(packages[theme.id]||(theme.kind==='ceremony'?['#3d2c18','#a37c2d','#f5d695']:nightPalette(theme)));
   return {
     '--theme-night-a':a,
     '--theme-night-b':b,
