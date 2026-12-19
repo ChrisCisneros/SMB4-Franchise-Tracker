@@ -58,6 +58,13 @@ function clearLegacyLivePersistence(){
   }catch{}
 }
 
+// Realtime Database omits empty arrays, objects and null values. Explicitly
+// mark cleared calendar fields so backup recovery cannot resurrect them.
+const CALENDAR_CLEAR_KEYS=['seasonCalendar','gameNightSchedule','dayEventSchedule','seasonDayIndex','gameDayMeta'];
+function markCalendarClears(extras){
+  const empty=CALENDAR_CLEAR_KEYS.filter(key=>extras[key]==null||(typeof extras[key]==='object'&&!Object.values(extras[key]).some(v=>v!=null)));
+  return {...extras,calendarClearMask:empty.join(',')||'-'};
+}
 function mergeRemoteExtras(prevExtras={},remoteExtras={}){
   const backup=readLeagueExtrasBackup()||{};
   const merged={...defaultLeagueExtras,...backup,...prevExtras,...remoteExtras};
@@ -73,6 +80,9 @@ function mergeRemoteExtras(prevExtras={},remoteExtras={}){
       if(hasOwn(prevExtras,key))merged[key]=prevExtras[key];
       else if(hasOwn(backup,key))merged[key]=backup[key];
     }
+  }
+  if(typeof remoteExtras.calendarClearMask==='string')for(const key of remoteExtras.calendarClearMask.split(',')){
+    if(CALENDAR_CLEAR_KEYS.includes(key)&&!hasOwn(remoteExtras,key))merged[key]=defaultLeagueExtras[key];
   }
   return merged;
 }
@@ -110,7 +120,8 @@ export default function usePersistence({ data, setData }) {
 
   function syncSeasonResetToFirebase(payload) {
     const next={...payload};
-    const extras=next.leagueExtras;
+    const extras=next.leagueExtras?markCalendarClears(next.leagueExtras):null;
+    if(extras)next.leagueExtras=extras;
     const updatedAt=Date.now();
     if(extras)next[PROTECTED_SNAPSHOT_PATH]={version:5,updatedAt,json:JSON.stringify(extras)};
     return update(ref(db),next).then(()=>{if(extras)writeLeagueExtrasBackup(extras,updatedAt);return true;}).catch(error=>{console.error("[Firebase Debug] Season reset failed",error);return false;});
@@ -123,14 +134,11 @@ export default function usePersistence({ data, setData }) {
   function syncLeagueExtrasToFirebase(nextExtras) {
     const backup=readLeagueExtrasBackup()||{};
     const current=data?.leagueExtras||{};
-    const canonical={...defaultLeagueExtras,...backup,...current,...(nextExtras||{})};
+    const canonical=markCalendarClears({...defaultLeagueExtras,...backup,...current,...(nextExtras||{})});
     const updatedAt=Date.now();
     writeLeagueExtrasBackup(canonical,updatedAt);
     const snapshot={version:5,updatedAt,json:JSON.stringify(canonical)};
-    return Promise.all([
-      set(ref(db, "leagueExtras"), canonical),
-      set(ref(db, PROTECTED_SNAPSHOT_PATH), snapshot),
-    ]).then(()=>true).catch((error) => {console.error("[Firebase Debug] WRITE leagueExtras/V5 backup failed", error);return false;});
+    return update(ref(db), {leagueExtras:canonical,[PROTECTED_SNAPSHOT_PATH]:snapshot}).then(()=>true).catch((error) => {console.error("[Firebase Debug] WRITE leagueExtras/V5 backup failed", error);return false;});
   }
 
   function syncGamesToFirebase(nextGames) {
