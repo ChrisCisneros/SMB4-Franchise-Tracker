@@ -115,7 +115,7 @@ export function buildPostseasonPush(data = {}, teams = []) {
   }).filter((row) => row.isAllTimeThreat || row.seasonRecordThreat || row.seasonLowThreat || row.recordBroken)
     .sort((a, b) => a.remaining - b.remaining || (a.seasonRemaining ?? 999) - (b.seasonRemaining ?? 999));
 
-  const playerWatches = (data.leagueExtras?.careerRecordWatches || []).slice(0, 5).map((watch, index) => {
+  const playerWatches = (data.leagueExtras?.careerRecordWatches || []).filter(w=>data.leagueExtras?.recordCategorySettings?.career?.[w.stat]!==false).slice(0, 5).map((watch, index) => {
     const player = (data.players || []).find((p) => p.id === watch.playerId || clean(p.name).toLowerCase() === clean(watch.playerName).toLowerCase());
     const current = playerCurrent(player, watch);
     const target = n(watch.target);

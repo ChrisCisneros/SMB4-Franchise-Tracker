@@ -19,7 +19,7 @@ function RecordCard({ def, rows }) {
   </article>;
 }
 
-export default function PlayerRecordBookPanel({ records = [], controlsUnlocked = false, saveExtras, readOnly = false }) {
+export default function PlayerRecordBookPanel({ records = [], controlsUnlocked = false, saveExtras, readOnly = false, settings = {} }) {
   const [selectedStat, setSelectedStat] = useState('hr');
   const [draftRows, setDraftRows] = useState(() => [0, 1, 2].map((index) => playerRecordRows(records, 'hr')[index] ? { ...blankRow(), ...playerRecordRows(records, 'hr')[index] } : blankRow()));
   const selectedDef = PLAYER_RECORD_DEFS.find((def) => def.id === selectedStat) || PLAYER_RECORD_DEFS[0];
@@ -54,7 +54,7 @@ export default function PlayerRecordBookPanel({ records = [], controlsUnlocked =
 
   return <section className={`v66-player-record-book ${readOnly ? 'read-only' : ''}`}>
     <div className="v66-player-record-book-head"><div><small>THE IMMORTALS · V6.6 RECORD BOOK</small><h3>All-Time Player Records</h3><p>Ranked leaders, record status and the season each mark was set, broken or expanded.</p></div><strong>TOP 3</strong></div>
-    <div className="v66-player-record-board">{boards.map(({ def, rows }) => <RecordCard key={def.id} def={def} rows={rows} />)}</div>
+    <div className="v66-player-record-board">{boards.filter(({def})=>settings?.career?.[def.id]!==false).map(({ def, rows }) => <RecordCard key={def.id} def={def} rows={rows} />)}</div>
     {!readOnly && controlsUnlocked && <div className="v66-player-record-editor">
       <div className="v66-player-record-editor-head"><div><small>RECORD BOOK INPUT</small><h4>Update a category</h4></div><select value={selectedStat} onChange={(event) => loadCategory(event.target.value)}>{PLAYER_RECORD_DEFS.map((def) => <option key={def.id} value={def.id}>{def.label}</option>)}</select></div>
       <div className="v66-player-record-input-grid"><div className="v66-record-input-labels"><span>Rank</span><span>Player</span><span>Value</span><span>Team</span><span>Season</span><span>Status</span></div>{draftRows.map((row, index) => <div className="v66-record-input-row" key={index}><b>#{index + 1}</b><input value={row.holder} onChange={(event) => updateDraft(index, 'holder', event.target.value)} placeholder={index === 0 ? 'Current leader' : 'Second / third'} /><input type="number" min="1" value={row.value} onChange={(event) => updateDraft(index, 'value', event.target.value)} placeholder="Total" /><input value={row.teamAbbr} onChange={(event) => updateDraft(index, 'teamAbbr', event.target.value)} placeholder="Team" /><input value={row.season} onChange={(event) => updateDraft(index, 'season', event.target.value)} placeholder="Season" /><select value={row.recordStatus} onChange={(event) => updateDraft(index, 'recordStatus', event.target.value)}><option>SET</option><option>EXPANDED</option><option>BROKEN</option></select></div>)}</div>

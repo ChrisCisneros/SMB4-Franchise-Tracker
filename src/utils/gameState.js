@@ -93,7 +93,7 @@ export const defaultLeagueExtras = {
   dayEventSchedule: {}, seasonDayIndex: null, seasonPhase: 'regular', postseasonStartedAt: '', gameDayMeta: {}, fanAwards: [], fanSurveyHistory: [], socialArchives: [],
   chronicleSnapshots: [], recordChangeHistory: [], awardRace: [],
   careerRecordWatches: [], museumArtifacts: [], ceremonyCompletions: [], ceremonySession: null,
-  simulationHighlights: [],
+  simulationHighlights: [], recordCategorySettings: {}, seasonRecordEntries: {}, seasonWatchThresholds: {},
   v6Watchlist: [], v6CommissionerNotes: [], v6SeasonTimeCapsules: [],
   v6FanMemory: {}, v6EventTraditions: {}, v6LeagueLastVisitAt: '',
 };

@@ -576,6 +576,16 @@ useEffect(() => {
     if (next.outs >= 3) finishHalfInning(next);
   }
 
+  function setGameInterruption(reason) {
+    if (!controlsUnlocked) return;
+    setData(prev => {
+      const game=prev.currentGame;
+      if (!game?.homeTeamId || !game?.awayTeamId || !['Live','Delay'].includes(game.status)) return prev;
+      const next=makeSafeGame({...game,status:reason?'Delay':'Live',delayReason:reason||''});
+      syncCurrentGameToFirebase(next);
+      return {...prev,currentGame:next};
+    });
+  }
   function updateCurrentGame(field, value) {
   clearBanner();
 
@@ -630,6 +640,7 @@ function adjustLiveInning(amount) {
 }
 
 function setLiveHalf(half) {
+  if (currentGame.status === 'Delay') return;
   clearBanner();
 
   commitGameUpdate((next) => {
@@ -639,6 +650,7 @@ function setLiveHalf(half) {
 }
 
 function setMidEndInningStatus() {
+  if (currentGame.status === 'Delay') return;
   commitGameUpdate((next) => {
     const isTop = next.half === "Top";
     const statusText = isTop ? `Mid ${next.inning}` : `End ${next.inning}`;
@@ -654,6 +666,7 @@ function setMidEndInningStatus() {
 }
 
 function toggleOutDot(targetOuts) {
+  if (currentGame.status === 'Delay') return;
   clearBanner();
 
   commitGameUpdate((next) => {
@@ -708,6 +721,7 @@ function resetLiveCountAndBases() {
 }
 
   function updateBases(base) {
+  if (currentGame.status === 'Delay') return;
   clearBanner();
 
   commitGameUpdate((next) => {
@@ -740,6 +754,7 @@ function resetLiveCountAndBases() {
 }
 
 function moveFieldRunner(origin, destination) {
+  if (currentGame.status === 'Delay') return;
   clearBanner();
   const battingSide = currentGame.half === "Top" ? "away" : "home";
   const shouldScore = destination === "home" && origin !== "batter" && Boolean(currentGame.bases?.[origin]);
@@ -789,6 +804,7 @@ function moveFieldRunner(origin, destination) {
 }
 
 function removeFieldRunner(base) {
+  if (currentGame.status === 'Delay') return;
   if (!["first", "second", "third"].includes(base)) return;
   clearBanner();
   commitGameUpdate((next) => {
@@ -806,6 +822,7 @@ function removeFieldRunner(base) {
 }
 
 function stealFieldRunner(origin, destination) {
+  if (currentGame.status === 'Delay') return;
   const valid = { first: "second", second: "third", third: "home" };
   if (valid[origin] !== destination) return;
   if (!currentGame.bases?.[origin]) return;
@@ -931,6 +948,7 @@ function scheduleFieldBallReset(delay = 7000) {
 }
 
 function startAnimatedFieldPlay(category, type) {
+  if (currentGame.status === 'Delay') return;
   clearBanner();
 
   // Baseball state commits immediately; animation is presentation only.
@@ -989,6 +1007,7 @@ function startAnimatedFieldPlay(category, type) {
 }
 
 function advanceAllFieldRunners() {
+  if (currentGame.status === 'Delay') return;
   clearBanner();
   const bases = currentGame.bases || {};
   const runnerMoves = [];
@@ -1050,6 +1069,7 @@ function updateFieldBallResult(result) {
 }
 
 function dropFieldBall(x, y) {
+  if (currentGame.status === 'Delay') return;
   setData((prev) => {
     const next = makeSafeGame(prev.currentGame);
     next.fieldState = {
@@ -1121,6 +1141,7 @@ function clearFieldBall() {
   }
 
   function updateCount(action, delta = 1) {
+  if (currentGame.status === 'Delay') return;
     clearBanner();
     let strikeoutBatterId = null;
     let strikeoutType = null;
@@ -1280,6 +1301,7 @@ function isWorldSeriesGame(game) {
 }
 
   function changeScore(side, amount) {
+  if (currentGame.status === 'Delay') return;
     clearBanner();
     commitGameUpdate((next) => {
       next.inningStatus = "";
@@ -1791,7 +1813,7 @@ const dashboardStories = [
 
   const presentationData=useMemo(()=>({...data,presentationOffseason:awardsBroadcast.offseason}),[data,awardsBroadcast.offseason]);
   const globalCommercials=useMemo(()=>livingCampaignAds(presentationData,teams),[presentationData,teams]);
-  const pageContext = { offseason:awardsBroadcast.offseason, broadcastReady:awardsBroadcast.ready, broadcastActive:awardsBroadcast.active, launchAwardsBroadcast:awardsBroadcast.launch, changeSeasonPhase:awardsBroadcast.changePhase, renameActiveSeason, prepareUpcomingSeason, setPage, syncCurrentGameToFirebase, syncLeagueExtrasToFirebase, syncGamesToFirebase, syncTeamsToFirebase, syncLastFinalGameToFirebase, syncActiveSeasonNameToFirebase, addDailyRows, addPlayer, addPlayoffGameResult, addTeam, adjustLiveInning, adjustTeamNumber, adjustTeamStreak, resetTeamStreak, undoLastTeamRecordChange, applyBulkResultsInput, applyDailyResults, archiveCurrentSeason, awayColors, awayTeam, battingBaseColors, bestRecordTeam, bestRunDiff, bigMomentBanner, bulkResultsInput, bulkWarnings, bumpPlayoffScore, changeBoxStat, changeScore, clearDailyRow, clearFieldBall, controlsUnlocked, currentGame, cycleLiveLook, dashboardScoreboardAwayTeam, dashboardScoreboardGame, dashboardScoreboardHomeTeam, dashboardStories, data:presentationData, deletePlayer, deleteSeasonSnapshot, editTeam, expandedHistorySeasonIds, favoriteDivisionChaser, favoriteDivisionLeader, favoriteDivisionRank, favoriteGamesLeft, favoriteMarker, favoriteTeam, finalizeGame, gameTeamRecordLabel, getDailyRowIssue, homeColors, homeTeam, initializeBracketFromCurrentSeeds, isPlayoffLiveGame, isWorldSeriesGame, lastFinalAwayTeam, lastFinalGame, lastFinalHomeTeam, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, newPlayer, newTeam, numberedTeams, playerNameInputRef, playoffAwayScore, playoffBracket, playoffBroadcastVars, playoffGameTitle, playoffHomeScore, playoffPicture, playoffSeedForTeam, playoffSeriesDropdownLabel, playoffSeriesOptions, recentlyUpdatedTeamId, renderBracketSeries, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, resetLeague, resetRegularSeasonStats, resetSelectedPlayoffSeries, scoreFlashSide, selectedAdminRoster, selectedAdminTeam, selectedAdminTeamId, selectedDeletePlayerId, selectedPlayoffSeriesId, seriesStatusText, setBulkResultsInput, setData, setLiveHalf, setMidEndInningStatus, setNewPlayer, setNewTeam, setPlayoffAwayScore, setPlayoffHomeScore, setSelectedAdminTeamId, setSelectedDeletePlayerId, setSelectedPlayoffSeriesId, standings, teamAbbr, teamById, teams, tightestDivisionRace, toggleHistorySeason, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateDailyRow, updateFieldBallResult, dropFieldBall, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, worstRecordTeam };
+  const pageContext = { setGameInterruption, offseason:awardsBroadcast.offseason, broadcastReady:awardsBroadcast.ready, broadcastActive:awardsBroadcast.active, launchAwardsBroadcast:awardsBroadcast.launch, changeSeasonPhase:awardsBroadcast.changePhase, renameActiveSeason, prepareUpcomingSeason, setPage, syncCurrentGameToFirebase, syncLeagueExtrasToFirebase, syncGamesToFirebase, syncTeamsToFirebase, syncLastFinalGameToFirebase, syncActiveSeasonNameToFirebase, addDailyRows, addPlayer, addPlayoffGameResult, addTeam, adjustLiveInning, adjustTeamNumber, adjustTeamStreak, resetTeamStreak, undoLastTeamRecordChange, applyBulkResultsInput, applyDailyResults, archiveCurrentSeason, awayColors, awayTeam, battingBaseColors, bestRecordTeam, bestRunDiff, bigMomentBanner, bulkResultsInput, bulkWarnings, bumpPlayoffScore, changeBoxStat, changeScore, clearDailyRow, clearFieldBall, controlsUnlocked, currentGame, cycleLiveLook, dashboardScoreboardAwayTeam, dashboardScoreboardGame, dashboardScoreboardHomeTeam, dashboardStories, data:presentationData, deletePlayer, deleteSeasonSnapshot, editTeam, expandedHistorySeasonIds, favoriteDivisionChaser, favoriteDivisionLeader, favoriteDivisionRank, favoriteGamesLeft, favoriteMarker, favoriteTeam, finalizeGame, gameTeamRecordLabel, getDailyRowIssue, homeColors, homeTeam, initializeBracketFromCurrentSeeds, isPlayoffLiveGame, isWorldSeriesGame, lastFinalAwayTeam, lastFinalGame, lastFinalHomeTeam, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, newPlayer, newTeam, numberedTeams, playerNameInputRef, playoffAwayScore, playoffBracket, playoffBroadcastVars, playoffGameTitle, playoffHomeScore, playoffPicture, playoffSeedForTeam, playoffSeriesDropdownLabel, playoffSeriesOptions, recentlyUpdatedTeamId, renderBracketSeries, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, resetLeague, resetRegularSeasonStats, resetSelectedPlayoffSeries, scoreFlashSide, selectedAdminRoster, selectedAdminTeam, selectedAdminTeamId, selectedDeletePlayerId, selectedPlayoffSeriesId, seriesStatusText, setBulkResultsInput, setData, setLiveHalf, setMidEndInningStatus, setNewPlayer, setNewTeam, setPlayoffAwayScore, setPlayoffHomeScore, setSelectedAdminTeamId, setSelectedDeletePlayerId, setSelectedPlayoffSeriesId, standings, teamAbbr, teamById, teams, tightestDivisionRace, toggleHistorySeason, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateDailyRow, updateFieldBallResult, dropFieldBall, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, worstRecordTeam };
 
   return (
     <div className={`app-shell wide-shell nmlb-app ${awardsBroadcast.offseason ? "season-atmosphere-offseason" : `${seasonAtmosphereClass} ${gameNightThemeClass}`}`} data-broadcast-theme={shellTheme.id} style={broadcastThemeStyle(shellTheme)}>
@@ -1799,7 +1821,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.6.2</span>
+    <span className="version-pill version-pill-v3">v7.6.3</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?(data.leagueExtras?.preparedSeason===data.activeSeasonName?" · PRESEASON PREPARATION":" · OFFSEASON"):data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1877,7 +1899,7 @@ const dashboardStories = [
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
       <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.6.2</span><span>Every game writes history.</span></footer>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.6.3</span><span>Every game writes history.</span></footer>
       {!awardsBroadcast.active&&!awardsBroadcast.offseason&&<OpeningDayWelcome opening={awardsBroadcast.opening}/> }
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>

@@ -276,7 +276,7 @@ export function buildGameConditions(data={},game={},homeTeam=null,awayTeam=null)
   const gameNo=n(game?.seasonGameNumber)||n(currentSeasonDay(data,[homeTeam,awayTeam].filter(Boolean))?.gameNumber)||1;
   const key=`${data.activeSeasonName||'season'}-${homeTeam.id||homeTeam.abbr}-${awayTeam?.id||awayTeam?.abbr||'visitor'}-${gameNo}-${game?.id||game?.date||''}`;
   const seed=hash(key);
-  const condition=game?.status==='Delay'?'Cloudy / Delay Watch':WEATHER_CONDITIONS[seed%WEATHER_CONDITIONS.length];
+  const condition=game?.status==='Delay'&&/rain|weather/i.test(game.delayReason||'')?'Rain / Delay':WEATHER_CONDITIONS[seed%WEATHER_CONDITIONS.length];
   const tempF=56+(seed%33);
   const windMph=2+((seed>>>4)%16);
   const windDirection=WIND_DIRECTIONS[(seed>>>8)%WIND_DIRECTIONS.length];

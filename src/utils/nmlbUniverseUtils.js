@@ -39,7 +39,7 @@ export function buildNMLBPowerIndex(data={},teams=[],playoffPicture=[]){
 
 export function buildRecordChaseDrama(data={},teams=[]){
   const extras=data.leagueExtras||{};
-  const records=extras.majorPlayerRecords||[];
+  const records=(extras.majorPlayerRecords||[]).filter(r=>extras.recordCategorySettings?.career?.[r.stat]!==false);
   const careers=buildPlayerCareerBoard(data.players||[],data.seasonHistory||[]);
   const defs=[
     {id:'hits',label:'HITS',key:'careerHits',icon:'⚾'},

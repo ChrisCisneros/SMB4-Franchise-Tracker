@@ -60,7 +60,7 @@ function clearLegacyLivePersistence(){
 
 // Realtime Database omits empty arrays, objects and null values. Explicitly
 // mark cleared calendar fields so backup recovery cannot resurrect them.
-const CALENDAR_CLEAR_KEYS=['seasonCalendar','gameNightSchedule','dayEventSchedule','seasonDayIndex','gameDayMeta'];
+const CALENDAR_CLEAR_KEYS=['seasonCalendar','gameNightSchedule','dayEventSchedule','seasonDayIndex','gameDayMeta','seasonRecordEntries','recordCategorySettings','seasonWatchThresholds'];
 function markCalendarClears(extras){
   const empty=CALENDAR_CLEAR_KEYS.filter(key=>extras[key]==null||(typeof extras[key]==='object'&&!Object.values(extras[key]).some(v=>v!=null)));
   return {...extras,calendarClearMask:empty.join(',')||'-'};

@@ -358,7 +358,7 @@ export default function LiveField({
           {park?.name && <small className="live-field-venue">{park.name}</small>}
         </div>
         <div className="live-field-status">
-          <span>{game?.half || "Top"} {game?.inning || 1}</span>
+          <span>{game?.half || "Top"} {game?.inning || 1}</span>{game?.status==='Delay'&&<b>{game.delayReason||'PLAY PAUSED'}</b>}
           {ball?.visible && <b className={`field-result-badge result-${String(ball.result || "HIT").toLowerCase()}`}>{ball.result || "HIT"}</b>}
         </div>
       </div>

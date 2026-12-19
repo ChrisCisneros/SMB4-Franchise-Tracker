@@ -1,3 +1,4 @@
+import {seasonWatches} from "../utils/seasonRecords";
 import {stadiumSky} from '../utils/crowdExperience';
 import {getCurrentGameNight} from '../utils/gameNightUtils';
 import BallparkLive from '../components/BallparkLive';
@@ -330,6 +331,8 @@ export default function DashboardPage({ ctx }) {
             <div className={`dashboard-live-stage bp76-stage bp76-view-${ballparkView} ${gameDaySocial.phase!=='idle'?'has-social':''}`}>
             <div className="bp751-dashboard-stands"><BallparkLive data={data} teams={teams} game={currentGame}/></div>
               <div className="dashboard-field-column">
+                {seasonWatches(data).filter(w=>[homeTeam?.abbr,awayTeam?.abbr].includes(w.teamAbbr)).slice(0,2).map(w=><div className="v763-delay-banner" key={w.id}><strong>Season record watch · {w.holder}</strong><span>{w.label} · {w.value} / {w.target} · {w.state}</span></div>)}
+                {currentGame.status==='Delay'&&<div role="status" className="v763-delay-banner"><strong>{currentGame.delayReason||'Play paused'}</strong><span>Waiting for the operator to resume play</span></div>}
                 <div className="dashboard-game-conditions">
                   <div><small>VENUE</small><strong>{attendanceForecast?.park?.name||`${homeTeam?.city||homeTeam?.abbr||'Home'} Ballpark`}</strong><span>{homeTeam?.city||homeTeam?.name||'Home field'} · {attendanceForecast?.park?.famousSection||'Grandstand'}</span></div>
                   <div><small>WEATHER</small><strong>{gameConditions?.summary||'Baseball weather'}</strong><span>{gameConditions?`${gameConditions.wind} · ${gameConditions.firstPitch}`:'Conditions settling in'}</span></div>

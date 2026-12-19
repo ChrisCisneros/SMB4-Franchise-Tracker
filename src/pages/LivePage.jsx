@@ -60,7 +60,7 @@ export default function LivePage({ ctx }) {
             </div>
     
             <div className="inline-buttons">
-      <button className="danger-lite" onClick={resetCurrentMatch}>
+      <button className="danger-lite" disabled={currentGame.status==='Delay'} onClick={resetCurrentMatch}>
         Reset Full Game
       </button>
     </div>
@@ -74,14 +74,16 @@ export default function LivePage({ ctx }) {
               <span>{currentGame.balls}-{currentGame.strikes} · {currentGame.outs} out{currentGame.outs === 1 ? "" : "s"}</span>
             </div>
             <div className="live-operator-actions">
-              <button onClick={undoLastPlay}>↶ Undo</button>
-              <button onClick={resetBallStrikeCount}>Reset Count</button>
+              <button disabled={currentGame.status==='Delay'} onClick={undoLastPlay}>↶ Undo</button>
+              <button disabled={currentGame.status==='Delay'} onClick={resetBallStrikeCount}>Reset Count</button>
               <button onClick={() => setShowSetup((value) => !value)}>{showSetup ? "Hide Setup" : "Game Setup"}</button>
               <button className={showFieldMode ? "field-mode-toggle active" : "field-mode-toggle"} onClick={() => setShowFieldMode((value) => !value)}>{showFieldMode ? "Hide Field" : "Field Mode"}</button>
-              <button className="live-finalize-shortcut" onClick={finalizeGame}>Finalize</button>
+              <button className="live-finalize-shortcut" disabled={currentGame.status==='Delay'} onClick={finalizeGame}>Finalize</button>
             </div>
           </div>
 
+          <section className="card v763-interruptions"><strong>Game interruptions</strong><small>{currentGame.status==='Delay' ? `PLAY PAUSED · ${currentGame.delayReason||'Delay'}` : 'Operator-controlled presentation; no automatic stoppages.'}</small><div className="inline-buttons">{['Injury Delay','Rain Delay','Pitching Change','Mound Visit','Replay Review','Ejection','Equipment Delay','Other Delay'].map(reason=><button key={reason} disabled={!['Live','Delay'].includes(currentGame.status)} onClick={()=>ctx.setGameInterruption(reason)}>{reason}</button>)}<button disabled={currentGame.status!=='Delay'} onClick={()=>ctx.setGameInterruption('')}>Resume Play</button></div></section>
+          <fieldset disabled={currentGame.status==='Delay'} className="v763-scoring-lock">
           <div className="live-instant-play-strip card">
             <div className="live-instant-play-head">
               <div><span className="operator-label">Instant Plays</span><strong>One tap = committed immediately</strong></div>
@@ -169,6 +171,7 @@ export default function LivePage({ ctx }) {
               <label>Delay Reason</label>
               <select value={currentGame.delayReason || "Weather Delay"} onChange={(e)=>updateCurrentGame("delayReason",e.target.value)}>
                 <option>Weather Delay</option>
+                { ["Injury Delay","Rain Delay","Pitching Change","Mound Visit","Replay Review","Ejection","Equipment Delay","Other Delay"].map(x=><option key={x}>{x}</option>)}
                 <option>Ceremony Delay</option>
                 <option>Technical Delay</option>
                 <option>Field Maintenance</option>
@@ -481,9 +484,9 @@ export default function LivePage({ ctx }) {
               ꓘ Looking
             </button>
             <button onClick={() => updateCount("outs", 1)}>+ Out / Advance</button>
-            <button onClick={resetBallStrikeCount}>Reset B/S</button>
+            <button disabled={currentGame.status==='Delay'} onClick={resetBallStrikeCount}>Reset B/S</button>
             <button onClick={resetLiveCountAndBases}>Clear Count + Bases</button>
-            <button onClick={undoLastPlay}>↶ Undo</button>
+            <button disabled={currentGame.status==='Delay'} onClick={undoLastPlay}>↶ Undo</button>
           </div>
 
           </div>
@@ -506,7 +509,7 @@ export default function LivePage({ ctx }) {
                 <button
       type="button"
       className="ipad-count-reset-button"
-      onClick={resetBallStrikeCount}
+      disabled={currentGame.status==='Delay'} onClick={resetBallStrikeCount}
     >
       Reset Balls / Strikes
     </button>
@@ -595,8 +598,9 @@ export default function LivePage({ ctx }) {
                 {status === "Final" ? "Mark Final" : status}
               </button>
             ))}
-            <button className="live-finalize-primary" onClick={finalizeGame}>Finalize & Save Game</button>
+            <button className="live-finalize-primary" disabled={currentGame.status==='Delay'} onClick={finalizeGame}>Finalize & Save Game</button>
           </div>
+          </fieldset>
         </div>
       </div>
   );
