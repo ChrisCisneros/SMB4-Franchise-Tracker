@@ -7,5 +7,5 @@ export function addStrikeout(game,type,side){if(!['strikeout','calledstrikeout']
 export const homeStrikeouts=game=>(game.strikeoutWall||[]).filter(k=>k.side==='home');
 
 export function contrastInk(hex){const s=String(hex||'').replace('#','');if(!/^[0-9a-f]{6}$/i.test(s))return '#fff';const [r,g,b]=[0,2,4].map(i=>parseInt(s.slice(i,i+2),16));return (r*299+g*587+b*114)/1000>145?'#18191d':'#fff';}
-export function pregameProgram(game,now=Date.now()){const sec=Math.max(0,(now-(Number(game.ballparkGatesAt)||now))/1000);return ['GATES OPEN','BATTING PRACTICE','AUTOGRAPH SESSION','FIELD PREPARATION','STARTING LINEUPS'][Math.min(4,Math.floor(sec/25))];}
+export function pregameProgram(game,now=Date.now()){if(!game.ballparkGatesAt)return 'GATES OPEN';const sec=Math.max(0,(now-Number(game.ballparkGatesAt))/1000);if(sec<60)return 'GATES CLOSED';return ['GATES OPEN','BATTING PRACTICE','AUTOGRAPH SESSION','FIELD PREPARATION','STARTING LINEUPS'][Math.min(4,Math.floor((sec-60)/25))];}
 export function walkoffGrandSlam(g){const e=g.fieldState?.socialEvent;return Boolean(g.walkoffVerified&&g.walkoff&&e?.type==='homerun'&&e.battingSide==='home'&&Number(g.homeScore)-Number(e.homeScoreBefore)===4&&Number(g.homeScore)>Number(g.awayScore)&&Number(e.homeScoreBefore)<=Number(e.awayScoreBefore));}

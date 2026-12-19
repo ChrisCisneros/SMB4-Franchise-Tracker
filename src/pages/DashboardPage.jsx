@@ -1,3 +1,4 @@
+import OffDayPark from '../components/OffDayPark';
 import {seasonWatches} from "../utils/seasonRecords";
 import {stadiumSky} from '../utils/crowdExperience';
 import {getCurrentGameNight} from '../utils/gameNightUtils';
@@ -270,7 +271,7 @@ export default function DashboardPage({ ctx }) {
     <nav className="dashboard-v61-tabs"><button type="button" className={dashboardTab==='home'?'active':''} onClick={()=>setDashboardTab('home')}>⚾ Home</button><button type="button" className={dashboardTab==='life'?'active':''} onClick={()=>setDashboardTab('life')}>🌆 League Life</button></nav>
     {dashboardTab==='home'&&<>
     <section className="dashboard-universe-plaza dashboard-network-top">
-      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.6.2 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
+      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.7 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
       <div className="dashboard-universe-ticker"><b>AROUND THE LEAGUE</b><span>{tickerItems.length?tickerItems[tickerSlide%tickerItems.length]:`${activeSeason} is ready for first pitch.`}</span></div>
       <div className="dashboard-network-status"><small>{isPostseason?'PHASE':'SEASON'}</small><strong>{ctx.offseason?'OFFSEASON':isPostseason?'OCTOBER':`${seasonProgress}%`}</strong><span>{defendingChampion?`🏆 ${defendingChampion.abbr} defending champ`:ctx.offseason?'Preparing for opening day':'The league is live'}</span></div>
     </section>
@@ -362,7 +363,8 @@ export default function DashboardPage({ ctx }) {
           </div>}
         </div>
 
-        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&gameDaySocial.phase==='postgame'&&<BallparkLive data={data} teams={teams} game={lastFinalGame}/>}
+        {!hasLiveMatchup&&!ctx.offseason&&offDayWorld.isOff&&offDayWorld.scheduledEvent&&calendarAnchorTeam&&<OffDayPark key={todaySlot?.slotIndex} data={data} home={calendarAnchorTeam} event={offDayWorld.scheduledEvent} slot={todaySlot?.slotIndex}/>}
+        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&(gameDaySocial.phase==='postgame'||(/firework/i.test(`${lastFinalGame.operations?.plan?.promoId||''} ${lastFinalGame.operations?.plan?.promoName||''}`)&&dashboardClock-Number(lastFinalGame.ballparkFinalAt)<270000))&&<BallparkLive data={data} teams={teams} game={lastFinalGame}/>}
         {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<GameDaySocial social={gameDaySocial} compact onOpenFandom={()=>setPage?.('fandom')}/>}
         {dashboardMerch.length>0 && <section className="dashboard-market-row">
           <div className="dashboard-market-label"><span>NMLB MARKET</span><strong>Fresh drops from around NMLB</strong><small>Simulated shop promos rotate while you browse.</small></div>

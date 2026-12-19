@@ -412,7 +412,7 @@ export default function LiveField({
       >
         {hasParkGeometry && (
           <svg className="field-park-geometry" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polygon className="field-park-turf" points={parkPoints} />
+            <defs><pattern id={`v77-mow-${interactive?'operator':'broadcast'}`} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(27)"><rect width="12" height="12" fill="#17653a"/><rect width="6" height="12" fill="#ffffff" opacity=".035"/></pattern></defs><polygon className="field-park-turf" points={parkPoints} style={{fill:`url(#v77-mow-${interactive?'operator':'broadcast'})`}} />
             <polygon className="field-park-warning" points={parkPoints} />
             <polygon className="field-park-wall" points={parkPoints} />
           </svg>
@@ -423,12 +423,12 @@ export default function LiveField({
         <div className="field-grass-diamond" />
         <div className="field-foul-line field-foul-left" />
         <div className="field-foul-line field-foul-right" />
-        <div className="field-mound">P</div>
+        <div className="field-mound">P</div>{!interactive&&park?.team?.abbr&&<div className="v77-field-mark" aria-hidden="true">{park.team.abbr}</div>}{!interactive&&game?.status==='Live'&&/^(mid|end)/i.test(game.inningStatus||'')&&<div className="v77-practice-ball" aria-hidden="true"/>}
 
         <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>{crowdFull>0&&<div className="net72-crowd" aria-label={`Simulated crowd: ${crowdFull}% full`}><span>◉ {crowdHeat>=75?"ELECTRIC":"CROWD"}</span><i style={{width:`${Math.min(100,Math.max(0,crowdFull))}%`}}/></div>}
         {!pregameScene&&fielderPositions().map(spot=>{const moving=chase===spot.id;const p=spot.id==='C'?{x:spot.x,y:spot.y}:legalFielderPoint(moving?targetX:spot.x,moving?targetY:spot.y,parkPoints);return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''}`} style={{left:`${p.x}%`,top:`${p.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
 
-        {pregameScene&&<div className="bp76-pregame-scene" aria-label={pregameScene}><b>{pregameScene}</b>{(pregameScene==='AUTOGRAPH SESSION'?[[32,79],[38,84],[65,79],[70,82]]:pregameScene==='FIELD PREPARATION'?[[39,69],[61,69],[50,53]]:pregameScene==='GATES OPEN'?[]:[[50,70],[53,84],[35,44],[65,44],[50,32]]).map(([x,y],i)=><div key={i} className="bp76-pregame-person" style={{left:`${x}%`,top:`${y}%`,'--delay':`${i*.35}s`,'--uniform':pregameScene==='FIELD PREPARATION'?'#d0a54c':fieldingColors?.main,'--uniform-border':fieldingColors?.border||'#172130'}}><PlayerGlyph runner/>{pregameScene==='AUTOGRAPH SESSION'&&<span>✎</span>}{pregameScene==='FIELD PREPARATION'&&<span>▰</span>}</div>)}</div>}
+        {pregameScene&&<div className="bp76-pregame-scene" aria-label={pregameScene}><b>{pregameScene}</b>{(pregameScene==='AUTOGRAPH SESSION'?[[32,79],[38,84],[65,79],[70,82]]:pregameScene==='FIELD PREPARATION'?[[39,69],[61,69],[50,53]]:['GATES OPEN','GATES CLOSED'].includes(pregameScene)?[]:[[50,70],[53,84],[35,44],[65,44],[50,32]]).map(([x,y],i)=><div key={i} className="bp76-pregame-person" style={{left:`${x}%`,top:`${y}%`,'--delay':`${i*.35}s`,'--uniform':pregameScene==='FIELD PREPARATION'?'#d0a54c':fieldingColors?.main,'--uniform-border':fieldingColors?.border||'#172130'}}><PlayerGlyph runner/>{pregameScene==='AUTOGRAPH SESSION'&&<span>✎</span>}{pregameScene==='FIELD PREPARATION'&&<span>▰</span>}</div>)}</div>}
         {showTrail && (
           <svg className="field-play-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path d={trailPath} />
