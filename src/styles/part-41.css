@@ -51,3 +51,22 @@
 @media(max-width:760px){.championship-ceremony-stage{padding-bottom:150px}.cer761-progress{bottom:113px}.ceremony-controls{left:10px;right:10px}.ceremony-controls button{font-size:12px;min-height:36px}.cer761-stands{grid-template-columns:repeat(24,1fr)}}
 @media(prefers-reduced-motion:reduce){.cer761-arena *, .ceremony-confetti i,.ceremony-fireworks i{animation:none!important}.cer761-progress i{transition:none}}
 .championship-ceremony-overlay{overflow:auto;align-items:safe center}.championship-ceremony-stage{flex-shrink:0}.ceremony-banner-raise{min-height:0}.ceremony-banner-lift{height:min(440px,50vh)}
+
+/* V7.6.2 - full-width live broadcast */
+.dashboard-v3-home > .v3-dashboard-main-grid.bp762-live-wide{grid-template-columns:minmax(0,1fr)!important;min-width:0}
+.bp762-live-wide>.v3-dashboard-primary{min-width:0}
+.bp762-live-wide>.v3-dashboard-rail{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));min-width:0;align-items:start}
+.bp762-live-wide .bp76-stage,.bp762-live-wide .bp76-stage.has-social{grid-template-columns:minmax(0,55fr) minmax(0,45fr)!important;gap:12px;align-items:start}
+.bp762-live-wide .bp76-stage.bp76-view-field{grid-template-columns:minmax(0,35fr) minmax(0,65fr)!important}
+.bp762-live-wide .bp76-stage.bp76-view-crowd{grid-template-columns:minmax(0,65fr) minmax(0,35fr)!important}
+.bp762-live-wide .bp751-dashboard-stands .bp73-live{max-width:none;width:100%;box-sizing:border-box}
+.bp762-live-wide .dashboard-field-column{grid-template-columns:minmax(0,1fr);min-width:0;gap:8px}
+.bp762-live-wide .dashboard-live-social-panel{grid-column:auto;height:auto;min-width:0}
+.bp762-live-wide .dashboard-live-social-panel .game-day-social{height:auto;min-width:0;padding:10px}
+.bp762-live-wide .dashboard-live-social-panel .lb-feed-scroll{max-height:clamp(140px,22vh,280px)!important;overflow-y:auto;overscroll-behavior:contain}
+.bp762-live-wide .dashboard-game-conditions{gap:4px}
+.bp762-live-wide .dashboard-game-conditions>div{padding:4px 7px;min-width:0}
+.bp762-live-wide .dashboard-game-conditions>div span{overflow-wrap:anywhere}
+.bp762-live-wide .bp76-stage .v3-dashboard-field-wrap .live-field-shell{width:100%;max-width:none;box-sizing:border-box}
+.bp762-live-wide .bp76-stage .v3-dashboard-field-wrap .live-field{width:100%;max-width:none}
+@media(max-width:900px){.bp762-live-wide .bp76-stage,.bp762-live-wide .bp76-stage.has-social,.bp762-live-wide .bp76-stage.bp76-view-field,.bp762-live-wide .bp76-stage.bp76-view-crowd{grid-template-columns:minmax(0,1fr)!important}.bp762-live-wide .dashboard-live-social-panel .lb-feed-scroll{max-height:260px!important}}
