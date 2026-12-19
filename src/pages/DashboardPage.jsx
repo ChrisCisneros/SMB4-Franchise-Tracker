@@ -19,7 +19,7 @@ import { buildGameDaySocial } from "../utils/gameDaySocialUtils";
 import GameDaySocial from "../components/GameDaySocial";
 import { getTeamColorsByAbbr } from "../config/teamColors";
 import { buildWorldState } from "../utils/cultureUtils";
-import { buildSeasonCalendar, currentLeagueDay, currentSeasonDay, canAdvanceLeagueDay, nextLeagueDayIndex, scheduleEntryLabel } from "../utils/seasonCalendarUtils";
+import { buildSeasonCalendar, flattenCalendarGames, calendarGameMeta, currentLeagueDay, currentSeasonDay, canAdvanceLeagueDay, nextLeagueDayIndex, scheduleEntryLabel } from "../utils/seasonCalendarUtils";
 import { ceremonyForGame, buildCeremonyScript } from "../utils/ceremonyUtils";
 import ChampionshipCeremony from "../components/ChampionshipCeremony";
 import { buildAroundLeagueTonight,  buildFansTalkingAbout, buildHotColdBoard, buildTicketForecast, buildWeeklyMediaRoundup } from "../utils/mediaMemoryUtils";
@@ -101,7 +101,7 @@ export default function DashboardPage({ ctx }) {
   const fanChatter=gameDaySocial.posts||[];
   const seasonPulse = useMemo(()=>getSeasonPulse(data,teams),[data,teams]);
   const worldState = useMemo(()=>buildWorldState(data,teams,playoffPicture,dashboardClock),[data,teams,playoffPicture,dashboardClock]);
-  const seasonCalendar = useMemo(()=>buildSeasonCalendar(data,teams),[data,teams]);
+  const seasonCalendar = useMemo(()=>flattenCalendarGames(buildSeasonCalendar(data,teams)),[data,teams]);
   const todaySlot = useMemo(()=>currentLeagueDay(data,teams),[data,teams]);
   const nextGameSlot = useMemo(()=>currentSeasonDay(data,teams),[data,teams]);
   const upcomingSlots = useMemo(()=>{
@@ -270,7 +270,7 @@ export default function DashboardPage({ ctx }) {
     <nav className="dashboard-v61-tabs"><button type="button" className={dashboardTab==='home'?'active':''} onClick={()=>setDashboardTab('home')}>⚾ Home</button><button type="button" className={dashboardTab==='life'?'active':''} onClick={()=>setDashboardTab('life')}>🌆 League Life</button></nav>
     {dashboardTab==='home'&&<>
     <section className="dashboard-universe-plaza dashboard-network-top">
-      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.3 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
+      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.3.1 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
       <div className="dashboard-universe-ticker"><b>AROUND THE LEAGUE</b><span>{tickerItems.length?tickerItems[tickerSlide%tickerItems.length]:`${activeSeason} is ready for first pitch.`}</span></div>
       <div className="dashboard-network-status"><small>{isPostseason?'PHASE':'SEASON'}</small><strong>{ctx.offseason?'OFFSEASON':isPostseason?'OCTOBER':`${seasonProgress}%`}</strong><span>{defendingChampion?`🏆 ${defendingChampion.abbr} defending champ`:ctx.offseason?'Preparing for opening day':'The league is live'}</span></div>
     </section>
@@ -406,7 +406,7 @@ export default function DashboardPage({ ctx }) {
 
     <section className="dashboard-next-strip card">
       <div className="dashboard-next-label"><span>COMING UP</span><strong>Next on the franchise calendar</strong></div>
-      <div className="dashboard-next-games">{upcomingSlots.length?upcomingSlots.map((slot,i)=><button type="button" key={slot.slotIndex} onClick={()=>setPage?.('fandom')} className={i===0?'next':''}><small>{i===0?'NEXT':`AFTER THAT`} · W{slot.week} {slot.weekday}</small><b>{scheduleEntryLabel(slot.schedule)}</b><span>{slot.promo?`${slot.promo.icon||'🎟️'} ${slot.promo.name}`:slot.dateLabel||`Game ${slot.gameNumber}`}</span></button>):<div className="dashboard-next-empty">No future franchise games are placed yet.</div>}</div>
+      <div className="dashboard-next-games">{upcomingSlots.length?upcomingSlots.map((slot,i)=><button type="button" key={slot.gameNumber} onClick={()=>setPage?.('fandom')} className={i===0?'next':''}><small>{i===0?'NEXT':`AFTER THAT`} · W{slot.week} {slot.weekday} · {calendarGameMeta(data,slot.gameNumber).startTime}</small><b>{scheduleEntryLabel(slot.schedule)}</b><span>{slot.promo?`${slot.promo.icon||'🎟️'} ${slot.promo.name}`:slot.dateLabel||`Game ${slot.gameNumber}`}</span></button>):<div className="dashboard-next-empty">No future franchise games are placed yet.</div>}</div>
     </section>
 
     {clinchedTeams.length > 0 && <section className="v3-clinch-strip"><div className="v3-section-heading compact"><div><span>POSTSEASON TICKETS PUNCHED</span><h3>Clinched</h3></div></div><div className="v3-clinch-list">{clinchedTeams.map(({team,marker})=><div className="v3-clinch-card" key={team.id}><span>{clinchLabel(marker)}</span><strong>{team.abbr}</strong><small>{team.wins}-{team.losses}</small></div>)}</div></section>}

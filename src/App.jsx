@@ -1570,7 +1570,7 @@ function isWorldSeriesGame(game) {
     getDailyRowIssue, isValidDailyRow, nextStreak, applyDailyResults,
   } = createDailyResultsController({
     data, setData, bulkResultsInput, setBulkResultsInput, setBulkWarnings,
-    teamNumberLookup, teamAbbrLookup, teams, syncTeamsToFirebase, syncGamesToFirebase,
+    teamNumberLookup, teamAbbrLookup, teams, syncTeamsToFirebase, syncGamesToFirebase, syncLeagueExtrasToFirebase,
   });
 
   const {
@@ -1782,7 +1782,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.3</span>
+    <span className="version-pill version-pill-v3">v7.3.1</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?" · OFFSEASON":data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1860,7 +1860,7 @@ const dashboardStories = [
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
       <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.3</span><span>Every game writes history.</span></footer>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.3.1</span><span>Every game writes history.</span></footer>
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>
   );

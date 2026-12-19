@@ -1,7 +1,7 @@
 import {finalizeOperations} from '../utils/leagueOperations';
 import { defaultCurrentGame } from "../utils/gameState";
 import { getScheduledGameNight } from "../utils/gameNightUtils";
-import { anchorRegularFinals, buildSeasonCalendar, currentSeasonDay, inferredLeagueDayIndex, isCalendarAnchorGame } from "../utils/seasonCalendarUtils";
+import { anchorRegularFinals, currentSeasonDay, nextCalendarIndexAfterGame, calendarGameMeta, isCalendarAnchorGame } from "../utils/seasonCalendarUtils";
 import {
   advancePlayoffWinner, getPlayoffSeries, getWinsNeededForSeries,
   makeSafePlayoffBracket, setPlayoffSeries
@@ -150,6 +150,7 @@ export default function createGameFinalizationController({
   losingPitcherId,
   seasonName: data.activeSeasonName || "Season 4",
   seasonGameNumber,
+  ...(seasonGameNumber?{scheduledFirstPitch:calendarGameMeta(data,seasonGameNumber).startTime,scheduledTimeType:calendarGameMeta(data,seasonGameNumber).timeType}:{}),
   promotion: promotionSnapshot ? { ...promotionSnapshot } : null,
   finalizedAt: new Date().toISOString(),
   winnerTeamId: awayWon ? currentGame.awayTeamId : homeWon ? currentGame.homeTeamId : "",
@@ -262,12 +263,8 @@ if(raceEvents.length){
   nextExtras={...nextExtras,raceEvents:[...raceEvents,...(nextExtras.raceEvents||[])].slice(0,160)};
 }
 if(anchorGame&&seasonGameNumber){
-  const finishedSlot=buildSeasonCalendar(prev,prev.teams||[]).find(s=>Number(s.gameNumber)===Number(seasonGameNumber));
-  if(finishedSlot){
-    const currentIndex=inferredLeagueDayIndex(prev,prev.teams||[]);
-    const nextIndex=Math.min(55,Math.max(currentIndex,finishedSlot.slotIndex+1));
-    nextExtras={...nextExtras,seasonDayIndex:nextIndex};
-  }
+  const nextIndex=nextCalendarIndexAfterGame(prev,prev.teams||[],seasonGameNumber);
+  if(nextIndex!==null)nextExtras={...nextExtras,seasonDayIndex:nextIndex};
 }
 if(nextExtras!==prev.leagueExtras) syncLeagueExtrasToFirebase?.(nextExtras);
 

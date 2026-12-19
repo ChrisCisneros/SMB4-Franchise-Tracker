@@ -1,9 +1,11 @@
+import {anchorRegularFinals,isCalendarAnchorGame,nextCalendarIndexAfterGame,calendarGameMeta} from '../utils/seasonCalendarUtils';
+import {getScheduledGameNight} from '../utils/gameNightUtils';
 import {finalizeOperations} from '../utils/leagueOperations';
 import { emptyDailyRow } from "../utils/gameState";
 
 export default function createDailyResultsController({
   data, setData, bulkResultsInput, setBulkResultsInput, setBulkWarnings,
-  teamNumberLookup, teamAbbrLookup, teams, syncTeamsToFirebase, syncGamesToFirebase,
+  teamNumberLookup, teamAbbrLookup, teams, syncTeamsToFirebase, syncGamesToFirebase, syncLeagueExtrasToFirebase,
 }) {
   function updateDailyRow(rowId, field, value) {
     setData((prev) => ({ ...prev, dailyResultsRows: prev.dailyResultsRows.map((row) => row.id === rowId ? { ...row, [field]: value, applied: false } : row) }));
@@ -132,6 +134,7 @@ function nextStreak(result, current = "") {
       if (!rowsToApply.length) return prev;
       const updatedTeams = [...prev.teams];
       const newGames = [...prev.games];
+      let nextExtras=prev.leagueExtras||{};
 
       rowsToApply.forEach((row) => {
         const awayScore = Number(row.awayScore);
@@ -182,17 +185,24 @@ function nextStreak(result, current = "") {
           gameNote: row.note || "", source: "simulation", seasonName: prev.activeSeasonName || "Season 4",
           finalizedAt: new Date().toISOString()
         };
-        finished.operations=finalizeOperations(prev,finished,beforeTeams);
+        const gameContext={...prev,games:newGames,leagueExtras:nextExtras};
+        if(isCalendarAnchorGame(finished,gameContext,prev.teams)){
+          const n=anchorRegularFinals(gameContext,prev.teams).length+1;
+          if(n<=40){const meta=calendarGameMeta(gameContext,n);finished.seasonGameNumber=n;finished.scheduledFirstPitch=meta.startTime;finished.scheduledTimeType=meta.timeType;finished.promotion=getScheduledGameNight(gameContext,n)||null;const nextIndex=nextCalendarIndexAfterGame(gameContext,prev.teams,n);if(nextIndex!==null)nextExtras={...nextExtras,seasonDayIndex:nextIndex};}
+        }
+        finished.operations=finalizeOperations(gameContext,finished,beforeTeams,finished.promotion);
         newGames.unshift(finished);
       });
 
       syncTeamsToFirebase(updatedTeams);
       syncGamesToFirebase?.(newGames);
+      if(nextExtras!==prev.leagueExtras)syncLeagueExtrasToFirebase?.(nextExtras);
 
       return {
         ...prev,
         teams: updatedTeams,
         games: newGames,
+        leagueExtras:nextExtras,
         dailyResultsRows: prev.dailyResultsRows.map((row) =>
           isValidDailyRow(row, prev.dailyResultsRows)
             ? { ...emptyDailyRow(), id: row.id }

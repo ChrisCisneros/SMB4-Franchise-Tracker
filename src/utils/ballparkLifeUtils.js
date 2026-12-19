@@ -1,4 +1,4 @@
-import { currentLeagueDay, currentSeasonDay, scheduleEntryLabel } from './seasonCalendarUtils';
+import { currentLeagueDay, currentSeasonDay, scheduleEntryLabel, calendarGameMeta, isCalendarAnchorGame } from './seasonCalendarUtils';
 import { buildFanbaseGrudges } from './mediaMemoryUtils';
 import { getBallparkGeometry } from './ballparkGeometryUtils';
 import { getScheduledDayEvent } from './dayEventUtils';
@@ -280,9 +280,11 @@ export function buildGameConditions(data={},game={},homeTeam=null,awayTeam=null)
   const tempF=56+(seed%33);
   const windMph=2+((seed>>>4)%16);
   const windDirection=WIND_DIRECTIONS[(seed>>>8)%WIND_DIRECTIONS.length];
-  const firstPitch=['Day game','Late afternoon','Under the lights'][(seed>>>11)%3];
+  const scheduledNo=game?.gameType!=='playoff'&&isCalendarAnchorGame(game,data,data.teams||[homeTeam,awayTeam].filter(Boolean))?Number(game?.seasonGameNumber||currentSeasonDay(data,data.teams||[homeTeam,awayTeam].filter(Boolean))?.gameNumber||0):0;
+  const meta=game?.scheduledTimeType?{timeType:game.scheduledTimeType,startTime:game.scheduledFirstPitch}:scheduledNo?calendarGameMeta(data,scheduledNo):null;
+  const firstPitch=meta?({DAY:'Day game',AFTERNOON:'Day game',TWILIGHT:'Late afternoon',NIGHT:'Under the lights'}[meta.timeType]||'Under the lights'):['Day game','Late afternoon','Under the lights'][(seed>>>11)%3];
   const humidity=34+((seed>>>13)%43);
-  return {condition,tempF,windMph,windDirection,firstPitch,humidity,summary:`${tempF}°F · ${condition}`,wind:`${windDirection} ${windMph} mph`};
+  return {condition,tempF,windMph,windDirection,firstPitch,startTime:meta?.startTime||null,humidity,summary:`${tempF}°F · ${condition}`,wind:`${windDirection} ${windMph} mph`};
 }
 
 export function buildAttendanceForecast(data={},teams=[],homeTeamId,awayTeamId,promo=null,rivalry=null){

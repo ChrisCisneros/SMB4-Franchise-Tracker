@@ -50,7 +50,7 @@ export default function createSeasonActions({
       runsAllowed: Number(team.runsAllowed || 0),
     })),
     playoffBracket: safeBracket,
-    calendar: {seasonCalendar:data.leagueExtras?.seasonCalendar||[],seasonSchedule:data.leagueExtras?.seasonSchedule||[],seasonStartMonday:data.leagueExtras?.seasonStartMonday||"",gameNightSchedule:data.leagueExtras?.gameNightSchedule||{},dayEventSchedule:data.leagueExtras?.dayEventSchedule||{}},
+    calendar: {seasonCalendar:data.leagueExtras?.seasonCalendar||[],seasonSchedule:data.leagueExtras?.seasonSchedule||[],seasonStartMonday:data.leagueExtras?.seasonStartMonday||"",gameNightSchedule:data.leagueExtras?.gameNightSchedule||{},dayEventSchedule:data.leagueExtras?.dayEventSchedule||{},gameDayMeta:data.leagueExtras?.gameDayMeta||{}},
     games: (data.games || []).filter((game) => game.seasonName === (data.activeSeasonName || "Season 4")),
     players: (data.players || []).map((player) => ({
       id: player.id, teamId: player.teamId||"", name: player.name||"", number: player.number??"",

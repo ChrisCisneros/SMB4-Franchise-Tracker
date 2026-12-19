@@ -1,3 +1,4 @@
+import { calendarGameMeta } from './seasonCalendarUtils';
 import { getSeasonPulse } from './fandomUtils';
 import { currentSeasonDay, isCalendarAnchorGame } from './seasonCalendarUtils';
 
@@ -93,7 +94,7 @@ export function getScheduledGameNight(data={},gameNumber){
   const entry=schedule[String(gameNumber)]||null;
   if(!entry)return null;
   const base=GAME_NIGHT_BANK.find(x=>x.id===entry.promoId)||GAME_NIGHT_BANK.find(x=>x.name===entry.name)||null;
-  const timeType=data.leagueExtras?.gameDayMeta?.[String(gameNumber)]?.timeType||'NIGHT';
+  const timeType=calendarGameMeta(data,gameNumber).timeType;
   const merged={...base,...entry,gameNumber:Number(gameNumber)};
   return {...merged,displayName:gameEventDisplayName(merged,timeType),timeType};
 }

@@ -92,7 +92,7 @@ export function buildSeasonCalendar(data={},teams=[]){
   // The franchise calendar follows the anchor club's own season sequence, not the
   // total order of every streamed league game. This also repairs older games that
   // may have inherited a global seasonGameNumber in pre-4.13 builds.
-  [...regularFinals]
+  [...regularFinals].reverse()
     .sort((a,b)=>(Date.parse(a.finalizedAt||a.date||'')||0)-(Date.parse(b.finalizedAt||b.date||'')||0))
     .slice(0,SEASON_GAMES)
     .forEach((g,i)=>resultByNumber.set(i+1,g));
@@ -102,27 +102,28 @@ export function buildSeasonCalendar(data={},teams=[]){
     const date=start?addDays(start,slotIndex):'';
     const leagueDay=leagueDayMeta(slotIndex);
     const dayEvent=dayEventMap[String(slotIndex)]||null;
-    return {slotIndex,week,dayIndex,weekday:WEEKDAYS[dayIndex],date,dateLabel:fmtDate(date),gameNumber,gameNumbers,extraGameNumbers,schedule,extraSchedules:extraGameNumbers.map(n=>getScheduleEntry(data,n)),promo,promoEntries:gameNumbers.map(n=>promoMap[String(n)]||null).filter(Boolean),result,extraResults:extraGameNumbers.map(n=>resultByNumber.get(n)||null),dayEvent,...leagueDay};
+    return {slotIndex,week,dayIndex,weekday:WEEKDAYS[dayIndex],date,dateLabel:fmtDate(date),gameNumber,gameNumbers,extraGameNumbers,schedule,extraSchedules:extraGameNumbers.map(n=>getScheduleEntry(data,n)),promo,promoEntries:gameNumbers.map(n=>promoMap[String(n)]||null).filter(Boolean),gamePromos:gameNumbers.map(n=>promoMap[String(n)]||null),result,extraResults:extraGameNumbers.map(n=>resultByNumber.get(n)||null),dayEvent,...leagueDay};
   });
 }
 export function inferredLeagueDayIndex(data={},teams=[]){
   const slots=buildSeasonCalendar(data,teams);
   const rawValue=data.leagueExtras?.seasonDayIndex;
   const raw=Number(rawValue);
-  if(rawValue!==null&&rawValue!==undefined&&rawValue!==''&&Number.isInteger(raw)&&raw>=0&&raw<SEASON_SLOTS)return raw;
-  const nextGame=slots.find(s=>s.gameNumber&&!s.result);
+  const nextGame=slots.find(s=>pendingGameNumbers(s).length);
+  if(rawValue!==null&&rawValue!==undefined&&rawValue!==''&&Number.isInteger(raw)&&raw>=0&&raw<SEASON_SLOTS)return nextGame?Math.min(raw,nextGame.slotIndex):raw;
   if(nextGame)return nextGame.slotIndex;
   const latestFinal=[...slots].reverse().find(s=>s.result);
   return latestFinal?Math.min(SEASON_SLOTS-1,latestFinal.slotIndex+1):0;
 }
 export function currentLeagueDay(data={},teams=[]){
   const slots=buildSeasonCalendar(data,teams);
-  return slots[inferredLeagueDayIndex(data,teams)]||slots[0]||null;
+  const slot=slots[inferredLeagueDayIndex(data,teams)]||slots[0]||null;
+  return slot ? projectCalendarGame(slot,pendingGameNumbers(slot)[0]||slot.gameNumber) : null;
 }
 export function canAdvanceLeagueDay(data={},teams=[]){
   const day=currentLeagueDay(data,teams);
   if(!day||day.slotIndex>=SEASON_SLOTS-1)return false;
-  if(day.gameNumber&&!day.result)return false;
+  if(pendingGameNumbers(day).length)return false;
   return true;
 }
 export function nextLeagueDayIndex(data={},teams=[]){
@@ -137,7 +138,8 @@ export function currentSeasonDay(data={},teams=[]){
   const completed=Math.min(SEASON_GAMES,finals.length);
   if(completed>=SEASON_GAMES)return null;
   const nextGame=completed+1;
-  return slots.find(s=>s.gameNumber===nextGame)||slots.find(s=>s.gameNumber&&!s.result)||null;
+  const slot=slots.find(s=>s.gameNumbers.includes(nextGame));
+  return slot ? projectCalendarGame(slot,nextGame) : null;
 }
 export function currentSeasonSlotIndex(data={},teams=[]){
   return currentSeasonDay(data,teams)?.slotIndex ?? null;
@@ -146,3 +148,17 @@ export function currentLeagueSlotIndex(data={},teams=[]){
   return currentLeagueDay(data,teams)?.slotIndex ?? null;
 }
 export function calendarSummary(data={}){const cal=normalizeSeasonCalendar(data);const scheduled=cal.reduce((sum,cell)=>sum+calendarNumbers(cell).length,0);return {scheduled,remaining:SEASON_GAMES-scheduled,openDays:SEASON_SLOTS-cal.filter(Boolean).length,doubleheaders:cal.filter(cell=>calendarNumbers(cell).length>1).length}}
+
+// Preserve the full day for calendar displays; project the active game for live consumers.
+export function pendingGameNumbers(slot){if(!slot)return [];const results=slot.allResults||[slot.result,...(slot.extraResults||[])];return (slot.gameNumbers||[]).filter((n,i)=>!results[i]);}
+export function projectCalendarGame(slot,n){const i=slot.gameNumbers.indexOf(n);if(i<0)return slot;const allResults=slot.allResults||[slot.result,...slot.extraResults];return {...slot,gameNumber:n,schedule:i===0?slot.schedule:slot.extraSchedules[i-1],promo:slot.gamePromos?.[i]||null,result:allResults[i]||null,allResults,gamePosition:i+1};}
+export function flattenCalendarGames(slots){return slots.flatMap(s=>s.gameNumbers.map(n=>projectCalendarGame(s,n)));}
+export function gameTimeType(time){const h=Number(String(time).split(':')[0]);return h<12?'DAY':h<16?'AFTERNOON':h<19?'TWILIGHT':'NIGHT';}
+export const TIME_PRESETS={DAY:'11:00',AFTERNOON:'13:05',TWILIGHT:'17:05',NIGHT:'19:05'};
+export function protectedCalendarGames(data,teams){const completed=anchorRegularFinals(data,teams).length;const live=['Live','Delay'].includes(data.currentGame?.status)&&data.currentGame?.gameType!=='playoff'&&isCalendarAnchorGame(data.currentGame,data,teams);return Math.min(SEASON_GAMES,completed+(live?1:0));}
+export function validateCalendarEdit(data,teams,next){const before=normalizeSeasonCalendar(data),locked=protectedCalendarGames(data,teams);for(let n=1;n<=locked;n++){if(before.findIndex(c=>calendarNumbers(c).includes(n))!==next.findIndex(c=>calendarNumbers(c).includes(n)))return 'Completed or live games cannot be moved. Edit future dates only.';}return '';}
+export function changeCalendarDayCount(data,teams,index,count){const cal=normalizeSeasonCalendar(data);if(!Number.isInteger(index)||index<0||index>=SEASON_SLOTS||![0,1,2].includes(count))return {error:'Choose a valid date and game count.'};const old=calendarNumbers(cal[index]).length;if(scheduledGameCount(data)-old+count>SEASON_GAMES)return {error:'All 40 game slots are placed. Free a future date or move a game first.'};cal[index]=count===2?{gameNumbers:[1,2]}:count===1?1:null;const next=resequenceSeasonCalendar(cal);const error=validateCalendarEdit(data,teams,next);return error?{error}:{calendar:next};}
+export function moveCalendarGame(data,teams,n,target){const cal=normalizeSeasonCalendar(data);const from=cal.findIndex(c=>calendarNumbers(c).includes(n));if(from<0||!Number.isInteger(target)||target<0||target>=SEASON_SLOTS)return {error:'Choose a scheduled game and valid destination.'};if(n<=protectedCalendarGames(data,teams))return {error:'Completed or live games cannot be moved.'};if(from===target)return {calendar:cal};const dest=calendarNumbers(cal[target]);if(dest.length>=2)return {error:'Destination already has two games.'};const rows=cal.map(calendarNumbers);rows[from]=rows[from].filter(x=>x!==n);rows[target]=[...dest,n].sort((a,b)=>a-b);const flat=rows.flat();if(flat.some((x,i)=>i>0&&x<=flat[i-1]))return {error:'That move crosses another game. Choose a date that preserves matchup order.'};const next=rows.map(a=>a.length>1?{gameNumbers:a}:a[0]||null);const error=validateCalendarEdit(data,teams,next);return error?{error}:{calendar:next};}
+
+export function calendarGameMeta(data={},n){const gameNo=Number(n);const raw=data.leagueExtras?.gameDayMeta?.[String(gameNo)]||{};const day=normalizeSeasonCalendar(data).map(calendarNumbers).find(a=>a.includes(gameNo));const timeType=raw.timeType||(raw.startTime?gameTimeType(raw.startTime):day?.length>1&&day[0]===gameNo?'AFTERNOON':'NIGHT');return {...raw,timeType,startTime:raw.startTime||TIME_PRESETS[timeType]||TIME_PRESETS.NIGHT};}
+export function nextCalendarIndexAfterGame(data,teams,n){const slot=buildSeasonCalendar(data,teams).find(s=>s.gameNumbers.includes(Number(n)));if(!slot)return null;return Math.min(SEASON_SLOTS-1,Math.max(inferredLeagueDayIndex(data,teams),slot.slotIndex+(slot.gameNumbers.some(x=>x>Number(n))?0:1)));}
