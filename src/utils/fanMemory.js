@@ -3,7 +3,7 @@
 const arr=x=>Array.isArray(x)?x:[];
 export function rememberPredictions(old,posts){
  const records=arr(old).filter(x=>x?.id&&x?.prediction?.season&&x?.team?.id&&typeof x.text==='string');
- for(const p of arr(posts)){const v=p?.prediction;if(!v?.season||v.teamId!==p.team?.id||!Number.isInteger(v.target)||v.target<0||v.target>40||!p.id||!p.handle)continue;records.unshift({id:p.id,handle:p.handle,name:p.name,team:{id:p.team.id,abbr:p.team.abbr},text:p.text,prediction:v});}
+ for(const p of arr(posts)){const v=p?.prediction;if(!v?.season||!p?.team?.id||v.teamId!==p.team.id||!Number.isInteger(v.target)||v.target<0||v.target>40||!p.id||!p.handle)continue;records.unshift({id:p.id,handle:p.handle,name:p.name,team:{id:p.team.id,abbr:p.team.abbr},text:p.text,prediction:v});}
  return [...new Map(records.map(p=>[p.id,p])).values()].slice(0,120);
 }
 export function predictionReceipts(memory,context,done=[]){
