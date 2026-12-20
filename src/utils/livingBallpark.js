@@ -44,7 +44,7 @@ export function gameContext(g,away,home,now){
  const a=n(g.awayScore),h=n(g.homeScore),gap=Math.abs(a-h),inning=n(g.inning)||1,half=g.half==='Bottom'?'Bottom':'Top';
  const stage=/^(mid|end)\s/i.test(g.inningStatus||'')?g.inningStatus:`${half} ${inning}`;
  const e0=g.fieldState?.socialEvent,age=now-Number(e0?.id);const e=e0&&labels[e0.type]&&Number(e0.id)>1e12&&age>=-15000&&age<=24000&&(!Number.isFinite(Number(e0.awayScoreAfter))||(n(e0.awayScoreAfter)===a&&n(e0.homeScoreAfter)===h))?e0:null;
- const type=e?.type,label=labels[type]||'',side=e?.beneficiarySide||(defense.has(type)?e?.fieldingSide:e?.battingSide||e?.side),beneficiary=side==='away'?away:side==='home'?home:null;
+ const type=e?.type,label=e?.highlight?String(e.highlight).toLowerCase():labels[type]||'',side=e?.highlightSide||e?.beneficiarySide||(defense.has(type)?e?.fieldingSide:e?.battingSide||e?.side),beneficiary=side==='away'?away:side==='home'?home:null;
  const prev=Array.isArray(g.history)?g.history[g.history.length-1]:null;const beforeA=Number(e?.awayScoreBefore??prev?.awayScore),beforeH=Number(e?.homeScoreBefore??prev?.homeScore),knownBefore=Number.isFinite(beforeA)&&Number.isFinite(beforeH),swing=knownBefore?Math.max(0,a-beforeA)+Math.max(0,h-beforeH):0;
  const score=`${away.abbr} ${a} – ${home.abbr} ${h}`,situation=gap===0?'tied':gap<=2?'close':gap>=8?'blowout':'margin';
  return {a,h,gap,inning,half,stage,intermission:/^(mid|end)\s/i.test(stage),battingTeam:half==='Top'?away:home,score,situation,leader:a>h?away:h>a?home:null,outs:n(g.outs),traffic:['first','second','third'].filter(k=>g.bases?.[k]).length,e,label,beneficiary,swing,leadChanged:knownBefore&&swing>0&&(beforeA-beforeH)*(a-h)<0,tiedAfter:knownBefore&&swing>0&&beforeA!==beforeH&&a===h,token:`${label?e?.id:'state'}:${a}:${h}:${inning}:${stage}:${n(g.outs)}:${['first','second','third'].map(k=>g.bases?.[k]?1:0).join('')}`};
@@ -96,10 +96,10 @@ export function recordedEventPosts(game,away,home,gameKey){
  const history=Array.isArray(game.history)?game.history.slice(-28):[],snapshots=[...history,game],seen=new Set(),out=[];
  for(const g of snapshots){const e=g.fieldState?.socialEvent;if(!e?.id||seen.has(e.id)||!labels[e.type])continue;seen.add(e.id);
   const a=Number(e.awayScoreAfter),h=Number(e.homeScoreAfter);if(!Number.isFinite(a)||!Number.isFinite(h)||a<0||h<0)continue;
-  const team=e.beneficiarySide==='away'?away:e.beneficiarySide==='home'?home:null;if(!team)continue;
-  const inning=Number(e.inning)||Number(g.inning)||1,half=e.half==='Bottom'?'Bottom':'Top',label=labels[e.type],score=`${away.abbr} ${a} – ${home.abbr} ${h}`,key=`${gameKey}:recorded:${e.id}`;
+  const side=e.highlightSide||e.beneficiarySide;const team=side==='away'?away:side==='home'?home:null;if(!team)continue;
+  const inning=Number(e.inning)||Number(g.inning)||1,half=e.half==='Bottom'?'Bottom':'Top',label=e.highlight?String(e.highlight):labels[e.type],score=`${away.abbr} ${a} – ${home.abbr} ${h}`,key=`${gameKey}:recorded:${e.id}`;
   // High-value recorded moments only; no message for every pitch or routine out.
-  if(!['homerun','triple','doubleplay','strikeout','calledstrikeout'].includes(e.type)&&a===Number(e.awayScoreBefore)&&h===Number(e.homeScoreBefore))continue;
+  if(!e.highlight&&!['homerun','triple','doubleplay','strikeout','calledstrikeout'].includes(e.type)&&a===Number(e.awayScoreBefore)&&h===Number(e.homeScoreBefore))continue;
   const lead=a===h?null:a>h?away:home,margin=Math.abs(a-h),f=fanIdentity(team,hash(key)%36);
   const top=post(official(team),`${label.charAt(0).toUpperCase()+label.slice(1)} · ${half} ${inning}. ${score}.`,key,{contextLabel:`${half} ${inning} · Recorded`,recorded:true,eventId:e.id});
   const reactionText=lead?.id===team.id?`${score}. ${team.abbr} ${margin===1?'has the lead':`ahead by ${margin}`}.` : lead?`${score}. Still ${margin} to tie for ${team.abbr}.`:`${score}. All square.`;

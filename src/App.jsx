@@ -1,3 +1,4 @@
+import {resolveRunnerDraft,defaultTarget,highlightSide,HIGHLIGHTS} from './utils/playChoreography';
 import {addStrikeout} from './utils/ballparkCulture';
 import OperationsCenter, {LeagueNotices} from './pages/OperationsCenter';
 import {trackOperations,rivalryProfile} from './utils/leagueOperations';
@@ -563,6 +564,7 @@ useEffect(() => {
     clearCountAndOuts(next);
     next.bases = { first: false, second: false, third: false };
     next.inningStatus = statusText;
+    next.fieldState={...next.fieldState,breakPresentationAt:Date.now()};
     setBanner(statusText);
     if (wasTop) {
       next.half = "Bottom";
@@ -656,6 +658,7 @@ function setMidEndInningStatus() {
     const statusText = isTop ? `Mid ${next.inning}` : `End ${next.inning}`;
 
     next.inningStatus = statusText;
+    next.fieldState={...next.fieldState,breakPresentationAt:Date.now()};
     next.balls = 0;
     next.strikes = 0;
     next.outs = 0;
@@ -912,6 +915,8 @@ function fieldRunnerMovesForPlay(game, type) {
     else if (bases.second) add("second", "third", { out: true });
     else if (bases.first) add("first", "second", { out: true });
     add("home", "first", { batter: true });
+  } else if (type === "groundout" || type === "doubleplay") {
+    add("home", "first", { batter: true, out: true });
   } else if (type === "caughtstealing") {
     if (bases.third) add("third", "home", { out: true });
     else if (bases.second) add("second", "third", { out: true });
@@ -947,7 +952,7 @@ function scheduleFieldBallReset(delay = 7000) {
   }, delay);
 }
 
-function startAnimatedFieldPlay(category, type) {
+function startAnimatedFieldPlay(category, type, assignments = null, highlight = "") {
   if (currentGame.status === 'Delay') return;
   clearBanner();
 
@@ -955,10 +960,7 @@ function startAnimatedFieldPlay(category, type) {
   const kind = fieldAnimationKindForPlay(type);
   const baseField = currentGame.fieldState || defaultFieldState();
   const existingBall = baseField.ball || defaultFieldState().ball;
-  const target = {
-    x: Number(existingBall.x ?? 50),
-    y: Number(existingBall.y ?? 34),
-  };
+  const target = existingBall.visible && existingBall.eventId !== baseField.playEvent?.id ? {x:Number(existingBall.x),y:Number(existingBall.y)} : defaultTarget(type);
 
   if (kind === "pickoff") {
     const pickoffTarget = type === "pickoff1" ? { x: 67, y: 70 } : type === "pickoff2" ? { x: 50, y: 52 } : { x: 33, y: 70 };
@@ -966,7 +968,12 @@ function startAnimatedFieldPlay(category, type) {
     target.y = pickoffTarget.y;
   }
 
-  const manualRunnerOverride = Boolean(baseField.manualRunnerOverride);
+  const draft = assignments && Object.keys(assignments).length ? resolveRunnerDraft(currentGame,type,assignments) : null;
+  if(draft?.error) return draft.error;
+  const manualRunnerOverride = Boolean(draft || baseField.manualRunnerOverride);
+  const tag=HIGHLIGHTS.includes(highlight)?highlight:"";
+  const battingSide=currentGame.half === "Top" ? "away" : "home";
+  const fieldingSide=battingSide === "away" ? "home" : "away";
   const event = {
     id: Date.now(),
     category,
@@ -975,9 +982,12 @@ function startAnimatedFieldPlay(category, type) {
     label: fieldBallResultForPlay(type),
     targetX: target.x,
     targetY: target.y,
+    ...(fielderName&&["P","C","1B","2B","SS","3B","LF","CF","RF"].includes(fielderName)?{fielder:fielderName}:{}),
     runnerMoves: manualRunnerOverride
-      ? fieldRunnerMovesForPlay(currentGame, type).filter((move) => move.batter)
+      ? [...(draft?.moves||[]),...fieldRunnerMovesForPlay(currentGame, type).filter((move) => move.batter)]
       : fieldRunnerMovesForPlay(currentGame, type),
+    highlight:tag,
+    highlightSide:tag?highlightSide(type,tag,battingSide,fieldingSide):null,
     manualRunnerOverride,
     side: currentGame.half === "Top" ? "away" : "home",
     battingSide: currentGame.half === "Top" ? "away" : "home",
@@ -993,6 +1003,7 @@ function startAnimatedFieldPlay(category, type) {
 
   applyQuickPlay(category, type, {
     preserveRunners: manualRunnerOverride,
+    runnerDraft: draft,
     battingSide: event.battingSide,
     fieldingSide: event.fieldingSide,
     beneficiarySide: event.beneficiarySide,
@@ -1004,6 +1015,7 @@ function startAnimatedFieldPlay(category, type) {
   });
 
   if (kind !== "log-only") scheduleFieldBallReset(7000);
+  return null;
 }
 
 function advanceAllFieldRunners() {
@@ -1070,6 +1082,7 @@ function updateFieldBallResult(result) {
 
 function dropFieldBall(x, y) {
   if (currentGame.status === 'Delay') return;
+  if (fieldBallResetTimerRef.current) {window.clearTimeout(fieldBallResetTimerRef.current);fieldBallResetTimerRef.current=null;}
   setData((prev) => {
     const next = makeSafeGame(prev.currentGame);
     next.fieldState = {
@@ -1087,7 +1100,7 @@ function dropFieldBall(x, y) {
     syncCurrentGameToFirebase(next);
     return { ...prev, currentGame: next };
   });
-  scheduleFieldBallReset(7000);
+  // A manually placed ball stays until Start Play or Clear Ball.
 }
 
 function clearFieldBall() {
@@ -1453,10 +1466,12 @@ function isWorldSeriesGame(game) {
             eventId: options.fieldEvent.id,
           },
           playEvent: options.fieldEvent,
+          runnerEvent: null,
         } : {}),
-        socialEvent: { id: socialEventId, type, category, side: socialBattingSide, battingSide: socialBattingSide, fieldingSide: socialFieldingSide, beneficiarySide, inning: options.inning || next.inning, half: options.half || next.half, outsBefore: next.outs, awayScoreBefore: next.awayScore, homeScoreBefore: next.homeScore },
+        socialEvent: { id: socialEventId, type, category, highlight:options.fieldEvent?.highlight||"", highlightSide:options.fieldEvent?.highlightSide||null, side: socialBattingSide, battingSide: socialBattingSide, fieldingSide: socialFieldingSide, beneficiarySide, inning: options.inning || next.inning, half: options.half || next.half, outsBefore: next.outs, awayScoreBefore: next.awayScore, homeScoreBefore: next.homeScore },
       };
 
+      if(options.runnerDraft){next.bases={...options.runnerDraft.bases};if(options.runnerDraft.runs)scoreRuns(next,options.runnerDraft.runs);next.fieldState.runnerEvent=null;}
       const pitchCountTypes = new Set(["single","double","triple","homerun","flyout","groundout","lineout","popup","fielderschoice","doubleplay","sacfly"]);
       if (pitchCountTypes.has(type)) addPitchToCurrentPitcher(next);
       next.inningStatus = "";
@@ -1555,6 +1570,7 @@ function isWorldSeriesGame(game) {
         }
       }
 
+      if(options.fieldEvent?.highlight)text+=` · ${options.fieldEvent.highlight}!`;
       next.latestPlay = text;
       next.playLog = [text, ...(next.playLog || [])];
       next.lastAnnouncement = next.lastAnnouncement || "No scoring update yet.";
@@ -1821,7 +1837,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.7</span>
+    <span className="version-pill version-pill-v3">v7.7.1</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?(data.leagueExtras?.preparedSeason===data.activeSeasonName?" · PRESEASON PREPARATION":" · OFFSEASON"):data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1899,7 +1915,7 @@ const dashboardStories = [
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
       <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.7</span><span>Every game writes history.</span></footer>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.7.1</span><span>Every game writes history.</span></footer>
       {!awardsBroadcast.active&&!awardsBroadcast.offseason&&<OpeningDayWelcome opening={awardsBroadcast.opening}/> }
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>

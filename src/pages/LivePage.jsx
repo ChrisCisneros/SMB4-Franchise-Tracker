@@ -1,3 +1,4 @@
+import {draftKey,projectRunners,HIGHLIGHTS,BASES} from '../utils/playChoreography';
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
 import { renderInningCell } from "../utils/gameDisplay";
@@ -11,6 +12,19 @@ export default function LivePage({ ctx }) {
   const [fieldPlayCategory, setFieldPlayCategory] = useState("hit");
   const [fieldPlayType, setFieldPlayType] = useState("single");
   const { adjustLiveInning, setData, syncLeagueExtrasToFirebase, awayColors, awayTeam, battingBaseColors, bigMomentBanner, changeBoxStat, changeScore, clearFieldBall, currentGame, cycleLiveLook, dropFieldBall, finalizeGame, homeColors, homeTeam, isPlayoffLiveGame, isWorldSeriesGame, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, numberedTeams, playoffBroadcastVars, playoffSeriesDropdownLabel, playoffSeriesOptions, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, scoreFlashSide, setLiveHalf, setMidEndInningStatus, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateFieldBallResult } = ctx;
+  const [runnerDraft,setRunnerDraft]=useState({key:'',moves:{}});
+  const [playHighlight,setPlayHighlight]=useState('');
+  const [planError,setPlanError]=useState('');
+  const key=draftKey(currentGame);
+  const planned=runnerDraft.key===key?runnerDraft.moves:{};
+  function planRunner(origin,destination){
+    if(currentGame.status==='Delay'||(origin!=='batter'&&!currentGame.bases?.[origin]))return;
+    const moves={...planned};if(origin===destination||(origin==='batter'&&destination==='home'))delete moves[origin];else moves[origin]=destination;
+    const projected=projectRunners(currentGame.bases,moves);if(projected.error){setPlanError(projected.error);return;}
+    setPlanError('');setRunnerDraft({key,moves});
+  }
+  function planAdvance(){if(currentGame.status==='Delay')return;const moves={};BASES.forEach((b,i)=>{if(currentGame.bases?.[b])moves[b]=BASES[i+1]||'home';});setRunnerDraft({key,moves});setPlanError('');}
+  function startPlanned(){if(currentGame.status==='Delay')return;const error=startAnimatedFieldPlay(fieldPlayCategory,fieldPlayType,planned,playHighlight);if(error){setPlanError(error);return;}setRunnerDraft({key:'',moves:{}});setPlayHighlight('');setPlanError('');}
   const activePark = useMemo(()=>buildBallparkProfile(ctx.data||{}, homeTeam),[homeTeam,ctx.data?.leagueExtras?.ballparks]);
 
   const fieldPlayGroups = {
@@ -394,14 +408,15 @@ export default function LivePage({ ctx }) {
               fieldingColors={currentGame.half==='Top'?homeColors:awayColors}
               park={activePark}
               interactive
-              onRunnerMove={moveFieldRunner}
-              onRunnerRemove={removeFieldRunner}
+              onRunnerMove={planRunner}
+              plannedRunners={planned}
+              onRunnerRemove={base=>planRunner(base,"out")}
               onRunnerSteal={stealFieldRunner}
               onBallDrop={dropFieldBall}
               onBallResult={updateFieldBallResult}
               onToggleBase={updateBases}
               onClearBall={clearFieldBall}
-              onAdvanceAll={advanceAllFieldRunners}
+              onAdvanceAll={planAdvance}
               />
 
               
@@ -413,7 +428,7 @@ export default function LivePage({ ctx }) {
                 </div>
                 <div className="field-play-selected">
                   Ready: <b>{selectedFieldPlayLabel}</b>
-                  {currentGame.fieldState?.manualRunnerOverride && <span className="manual-runner-badge">Manual runners</span>}
+                  {(Object.keys(planned).length>0||currentGame.fieldState?.manualRunnerOverride) && <span className="manual-runner-badge">Manual runners</span>}
                 </div>
               </div>
 
@@ -448,10 +463,13 @@ export default function LivePage({ ctx }) {
                 ))}
               </div>
 
+              <label className="v771-highlight">Optional play highlight<select value={playHighlight} onChange={e=>setPlayHighlight(e.target.value)}><option value="">None</option>{HIGHLIGHTS.map(h=><option key={h}>{h}</option>)}</select></label>
+              {Object.keys(planned).length>0&&<div className="v771-plan"><b>Planned · not yet scored</b><span>{Object.entries(planned).map(([a,b])=>`${a} → ${b}`).join(' · ')}</span><button type="button" onClick={()=>{setRunnerDraft({key:'',moves:{}});setPlanError('');}}>Clear plan</button></div>}
+              {planError&&<p role="alert" className="v771-plan-error">{planError}</p>}
               <button
                 type="button"
                 className="field-start-play-button"
-                onClick={() => startAnimatedFieldPlay(fieldPlayCategory, fieldPlayType)}
+                onClick={startPlanned}
               >
                 ▶ Start Play · {selectedFieldPlayLabel}
               </button>
