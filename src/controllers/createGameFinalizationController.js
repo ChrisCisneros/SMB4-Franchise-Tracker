@@ -1,3 +1,4 @@
+import {advanceHistory,finalSequence,nextFinalStamp} from '../utils/makingHistory';
 import {finalizeOperations} from '../utils/leagueOperations';
 import { defaultCurrentGame } from "../utils/gameState";
 import { getScheduledGameNight } from "../utils/gameNightUtils";
@@ -6,7 +7,7 @@ import {
   advancePlayoffWinner, getPlayoffSeries, getWinsNeededForSeries,
   makeSafePlayoffBracket, setPlayoffSeries
 } from "../utils/playoffUtils";
-import { captureRaceTransitions } from "../utils/v65LifeUtils";
+
 
 export default function createGameFinalizationController({
   data, setData, currentGame, winningPitcherId, losingPitcherId,
@@ -152,7 +153,8 @@ export default function createGameFinalizationController({
   seasonGameNumber,
   ...(seasonGameNumber?{scheduledFirstPitch:calendarGameMeta(data,seasonGameNumber).startTime,scheduledTimeType:calendarGameMeta(data,seasonGameNumber).timeType}:{}),
   promotion: promotionSnapshot ? { ...promotionSnapshot } : null,
-  finalizedAt: new Date().toISOString(),
+  finalizedAt: nextFinalStamp(data.games),
+  finalSequence: finalSequence(data.games), inningsKnown: true,
   winnerTeamId: awayWon ? currentGame.awayTeamId : homeWon ? currentGame.homeTeamId : "",
   loserTeamId: awayWon ? currentGame.homeTeamId : homeWon ? currentGame.awayTeamId : "",
   margin: Math.abs(Number(currentGame.awayScore || 0) - Number(currentGame.homeScore || 0)),
@@ -182,6 +184,8 @@ if (currentGame.gameType === "playoff") {
 if (!nextBracket) return;
 finishedGame.championshipClinched = currentGame.playoffSeriesId === "finals" && Boolean(nextBracket.finals?.winnerTeamId) && nextBracket.finals.winnerTeamId === finishedGame.winnerTeamId;
 
+finishedGame.seriesClinched=Boolean(getPlayoffSeries(nextBracket,currentGame.playoffSeriesId)?.winnerTeamId===finishedGame.winnerTeamId);
+finishedGame.leagueChampionshipClinched=finishedGame.seriesClinched&&/_lc$|championship/i.test(currentGame.playoffSeriesId)&&!finishedGame.championshipClinched;
 const resetGame = {
   ...defaultCurrentGame(),
   date: new Date().toISOString().slice(0, 10),
@@ -191,7 +195,10 @@ setData((prev) => {
     const resetPlayers = resetPlayersAndApplyDecision(prev.players);
 
     syncPlayersToFirebase(resetPlayers);
+const life=advanceHistory(prev,prev.teams||[],prev.teams||[],finishedGame);
+finishedGame.historyMilestones=life.events;
 const nextGames = [finishedGame, ...(prev.games || [])];
+syncLeagueExtrasToFirebase?.(life.extras);
 syncGamesToFirebase(nextGames);
 syncLastFinalGameToFirebase(finishedGame);
 syncPlayoffBracketToFirebase(nextBracket);
@@ -203,6 +210,7 @@ syncCurrentGameToFirebase(resetGame);
       players: resetPlayers,
       lastFinalGame: finishedGame,
       playoffBracket: nextBracket,
+      leagueExtras:life.extras,
       currentGame: resetGame,
     };
   });
@@ -245,6 +253,8 @@ runDiff:
         return team;
       });
 
+      const life=advanceHistory(prev,prev.teams||[],nextTeams,finishedGame);
+      finishedGame.historyMilestones=life.events;
       syncTeamsToFirebase(nextTeams);
       syncLastFinalGameToFirebase(finishedGame);
       syncCurrentGameToFirebase({
@@ -257,11 +267,8 @@ const resetPlayers = resetPlayersAndApplyDecision(prev.players);
 syncPlayersToFirebase(resetPlayers);
 const nextGames = [finishedGame, ...(prev.games || [])];
 syncGamesToFirebase(nextGames);
-let nextExtras=prev.leagueExtras||{};
-const raceEvents=captureRaceTransitions(prev,prev.teams||[],nextTeams);
-if(raceEvents.length){
-  nextExtras={...nextExtras,raceEvents:[...raceEvents,...(nextExtras.raceEvents||[])].slice(0,160)};
-}
+let nextExtras=life.extras;
+
 if(anchorGame&&seasonGameNumber){
   const nextIndex=nextCalendarIndexAfterGame(prev,prev.teams||[],seasonGameNumber);
   if(nextIndex!==null)nextExtras={...nextExtras,seasonDayIndex:nextIndex};

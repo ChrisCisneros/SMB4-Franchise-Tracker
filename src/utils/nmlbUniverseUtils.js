@@ -22,9 +22,9 @@ function playoffMarker(team,playoffPicture=[]){
 }
 
 export function buildNMLBPowerIndex(data={},teams=[],playoffPicture=[]){
-  const games=finalGames(data);
+  const games=finalGames(data).filter(g=>g.gameType!=='playoff'&&(!g.seasonName||g.seasonName===data.activeSeasonName)).sort((a,b)=>(Date.parse(b.finalizedAt||b.date)||0)-(Date.parse(a.finalizedAt||a.date)||0)||(Number(b.finalSequence)||0)-(Number(a.finalSequence)||0));
   const rows=teams.map(team=>{
-    const teamGames=games.filter(g=>g.awayTeamId===team.id||g.homeTeamId===team.id).slice(-8);
+    const teamGames=games.filter(g=>g.awayTeamId===team.id||g.homeTeamId===team.id).slice(0,8);
     const recentWins=teamGames.filter(g=>g.awayTeamId===team.id?n(g.awayScore)>n(g.homeScore):n(g.homeScore)>n(g.awayScore)).length;
     const recentPct=teamGames.length?recentWins/teamGames.length:pct(team);
     const rdPerGame=gp(team)?n(team.runDiff)/gp(team):0;
@@ -34,7 +34,7 @@ export function buildNMLBPowerIndex(data={},teams=[],playoffPicture=[]){
     const score=clamp(Math.round(pct(team)*48+recentPct*24+clamp(50+rdPerGame*11)*.18+clamp(50+streak*7)*.10+postseasonBoost));
     return {team,score,recentPct,rdPerGame,streak,marker,label:score>=86?'ELITE':score>=74?'CONTENDER':score>=62?'DANGEROUS':score>=50?'LIVE':score>=38?'SHAKY':'REBUILDING'};
   }).sort((a,b)=>b.score-a.score||pct(b.team)-pct(a.team));
-  return rows.map((x,i)=>({...x,rank:i+1,previousRank:Math.max(1,Math.min(rows.length,i+1+(hash(`${x.team.id}-${gp(x.team)-1}`)%5)-2)),movement:0})).map(x=>({...x,movement:x.previousRank-x.rank}));
+  return rows.map((x,i)=>({...x,rank:i+1,previousRank:i+1,movement:0}));
 }
 
 export function buildRecordChaseDrama(data={},teams=[]){

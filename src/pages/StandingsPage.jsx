@@ -1,4 +1,5 @@
-import React, { useMemo } from "react";
+import {PennantRace} from '../components/MakingHistoryDesk';
+import React, { useMemo, useState } from "react";
 import { WILD_CARD_TEAMS_PER_LEAGUE } from "../config/constants";
 import { getTeamColorsByAbbr } from "../config/teamColors";
 import { buildNMLBPowerIndex } from '../utils/nmlbUniverseUtils';
@@ -182,6 +183,7 @@ function PlayoffLeagueCard({ picture, recentlyUpdatedTeamId }) {
 
 export default function StandingsPage({ ctx }) {
   const { data, playoffPicture, standings, recentlyUpdatedTeamId } = ctx;
+  const [view,setView]=useState("traditional");
   const v4Metrics = useMemo(() => buildV4TeamMetrics(data, data.teams || [], playoffPicture), [data, playoffPicture]);
   const allTeams = data.teams || [];
   const gamesPlayed = allTeams.reduce((sum, team) => sum + Number(team.wins || 0) + Number(team.losses || 0), 0) / 2;
@@ -201,8 +203,11 @@ export default function StandingsPage({ ctx }) {
   const v65Ready=buildPostseasonReadiness(data,allTeams,playoffPicture);
   const divisionOut = playoffPicture.flatMap((picture) => (picture.leagueTeams || []).filter((team) => isDivisionEliminated(team, picture)).map((team) => ({ team, picture })));
   const postseasonOut = playoffPicture.flatMap((picture) => (picture.leagueTeams || []).filter((team) => getPlayoffMarker(team, picture) === "e").map((team) => ({ team, picture })));
+  const tabs=<div className="universe-tabs"><button aria-pressed={view==="traditional"} onClick={()=>setView("traditional")}>Traditional standings</button><button aria-pressed={view==="race"} onClick={()=>setView("race")}>Pennant Race</button><button aria-pressed={view==="power"} onClick={()=>setView("power")}>Power Rankings</button></div>;
+  if(view==="power")return <div>{tabs}<section className="card"><h2>NMLB Power Rankings</h2><p>Model based on actual current results, recent form, run differential and postseason status.</p>{nmlbPower.map(r=><div className="lw-rival" key={r.team.id}><b>#{r.rank} {r.team.abbr}</b><progress max="100" value={r.score}/><small>{r.score} · {r.label} · {r.team.wins}–{r.team.losses} · {r.team.streak||'—'}</small></div>)}</section></div>;
+  if(view==="race")return <div>{tabs}<PennantRace ctx={ctx}/></div>;
   return (
-    <div className="standings-v3-page standings-v4-page">
+    <div className="standings-v3-page standings-v4-page">{tabs}
       <section className="standings-hero card">
         <div>
           <div className="standings-hero-eyebrow">NMLB · V6.5 · FINAL WEEK RACE COMMAND</div>

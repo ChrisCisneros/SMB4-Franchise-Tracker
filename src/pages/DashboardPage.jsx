@@ -1,3 +1,4 @@
+import VisualBoundary from '../components/VisualBoundary';
 import OffDayPark from '../components/OffDayPark';
 import {seasonWatches} from "../utils/seasonRecords";
 import {stadiumSky} from '../utils/crowdExperience';
@@ -330,7 +331,7 @@ export default function DashboardPage({ ctx }) {
           {hasLiveMatchup && (<>
             <div className="bp76-view-picker" aria-label="Broadcast layout">{[['balanced','Balanced'],['field','Field focus'],['crowd','Crowd focus']].map(([value,label])=><button key={value} type="button" aria-pressed={ballparkView===value} onClick={()=>setBallparkView(value)}>{label}</button>)}</div>
             <div className={`dashboard-live-stage bp76-stage bp76-view-${ballparkView} ${gameDaySocial.phase!=='idle'?'has-social':''}`}>
-            <div className="bp751-dashboard-stands"><BallparkLive data={data} teams={teams} game={currentGame}/></div>
+            <div className="bp751-dashboard-stands"><VisualBoundary label="Ballpark"><BallparkLive data={data} teams={teams} game={currentGame}/></VisualBoundary></div>
               <div className="dashboard-field-column">
                 {seasonWatches(data).filter(w=>[homeTeam?.abbr,awayTeam?.abbr].includes(w.teamAbbr)).slice(0,2).map(w=><div className="v763-delay-banner" key={w.id}><strong>Season record watch · {w.holder}</strong><span>{w.label} · {w.value} / {w.target} · {w.state}</span></div>)}
                 {currentGame.status==='Delay'&&<div role="status" className="v763-delay-banner"><strong>{currentGame.delayReason||'Play paused'}</strong><span>Waiting for the operator to resume play</span></div>}
@@ -341,7 +342,7 @@ export default function DashboardPage({ ctx }) {
                   <div><small>ATMOSPHERE</small><strong>{atmosphereLabel}</strong><span>{attendanceForecast?.park?.tradition||'The crowd is settling in.'}</span></div>
                 </div>
                 <div className={`v3-dashboard-field-wrap bp751-sky-${stadiumSky(gameConditions?.startTime,gameConditions?.firstPitch==='Day game'?'day':gameConditions?.firstPitch==='Late afternoon'?'sunset':'night',currentGame)}`}>
-                  <LiveField
+                  <VisualBoundary label="GameCast"><LiveField
                     game={currentGame}
                     battingColors={battingBaseColors}
                     fieldingColors={currentGame.half==='Top'?homeColors:awayColors}
@@ -349,9 +350,9 @@ export default function DashboardPage({ ctx }) {
                     crowdHeat={gameDaySocial.chatterScore}
                     crowdFull={liveOps?Math.round(liveOps.occupancy*100):attendanceForecast?.pctFull||0}
                     compact
-                  />
+                  /></VisualBoundary>
                 </div>
-                {gameDaySocial.phase!=='idle' && <div className="dashboard-live-social-panel"><GameDaySocial social={gameDaySocial} compact paused={Boolean(activeCeremony)} onOpenFandom={()=>setPage?.('fandom')} /></div>}
+                {gameDaySocial.phase!=='idle' && <div className="dashboard-live-social-panel"><VisualBoundary label="Game-day social"><GameDaySocial social={gameDaySocial} compact paused={Boolean(activeCeremony)} onOpenFandom={()=>setPage?.('fandom')} /></VisualBoundary></div>}
               </div>
             </div>
           </>)}
@@ -363,9 +364,9 @@ export default function DashboardPage({ ctx }) {
           </div>}
         </div>
 
-        {!hasLiveMatchup&&!ctx.offseason&&offDayWorld.isOff&&offDayWorld.scheduledEvent&&calendarAnchorTeam&&<OffDayPark key={todaySlot?.slotIndex} data={data} home={calendarAnchorTeam} event={offDayWorld.scheduledEvent} slot={todaySlot?.slotIndex}/>}
-        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&(gameDaySocial.phase==='postgame'||(/firework/i.test(`${lastFinalGame.operations?.plan?.promoId||''} ${lastFinalGame.operations?.plan?.promoName||''}`)&&dashboardClock-Number(lastFinalGame.ballparkFinalAt)<270000))&&<BallparkLive data={data} teams={teams} game={lastFinalGame}/>}
-        {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<GameDaySocial social={gameDaySocial} compact onOpenFandom={()=>setPage?.('fandom')}/>}
+        {!hasLiveMatchup&&!ctx.offseason&&offDayWorld.isOff&&offDayWorld.scheduledEvent&&calendarAnchorTeam&&<VisualBoundary label="Off-day park"><OffDayPark key={todaySlot?.slotIndex} data={data} home={calendarAnchorTeam} event={offDayWorld.scheduledEvent} slot={todaySlot?.slotIndex}/></VisualBoundary>}
+        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&(gameDaySocial.phase==='postgame'||(/firework/i.test(`${lastFinalGame.operations?.plan?.promoId||''} ${lastFinalGame.operations?.plan?.promoName||''}`)&&dashboardClock-Number(lastFinalGame.ballparkFinalAt)<270000))&&<VisualBoundary label="Ballpark"><BallparkLive data={data} teams={teams} game={lastFinalGame}/></VisualBoundary>}
+        {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<VisualBoundary label="Game-day social"><GameDaySocial social={gameDaySocial} compact onOpenFandom={()=>setPage?.('fandom')}/></VisualBoundary>}
         {dashboardMerch.length>0 && <section className="dashboard-market-row">
           <div className="dashboard-market-label"><span>NMLB MARKET</span><strong>Fresh drops from around NMLB</strong><small>Simulated shop promos rotate while you browse.</small></div>
           {dashboardMerch.map((item,i)=>{const c=getTeamColorsByAbbr(item.team.abbr);return <button type="button" className="dashboard-market-ad v61-dashboard-merch" key={`${item.id}-${i}`} onClick={()=>setPage?.('fandom')} style={{'--ad-main':c.main,'--ad-alt':c.alt,'--ad-border':c.border,'--ad-text':c.text,'--shop-main':c.main,'--shop-alt':c.alt,'--shop-border':c.border,'--shop-text':c.text}}><MerchProductArt item={item} compact/><span>{item.tag}</span><b>{item.team.abbr}</b><strong>{item.name}</strong><small>${item.price||35} · SHOP DROP →</small></button>})}
@@ -417,7 +418,7 @@ export default function DashboardPage({ ctx }) {
     {clinchedTeams.length > 0 && <section className="v3-clinch-strip"><div className="v3-section-heading compact"><div><span>POSTSEASON TICKETS PUNCHED</span><h3>Clinched</h3></div></div><div className="v3-clinch-list">{clinchedTeams.map(({team,marker})=><div className="v3-clinch-card" key={team.id}><span>{clinchLabel(marker)}</span><strong>{team.abbr}</strong><small>{team.wins}-{team.losses}</small></div>)}</div></section>}
 
 
-    {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<GameDaySocial social={gameDaySocial} compact onOpenFandom={()=>setPage?.('fandom')}/>}
+    {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<VisualBoundary label="Game-day social"><GameDaySocial social={gameDaySocial} compact onOpenFandom={()=>setPage?.('fandom')}/></VisualBoundary>}
     <section className="dashboard-culture-strip">
       <div className="card dashboard-around-tonight"><div className="v3-section-heading compact"><div><span>AROUND THE LEAGUE TONIGHT</span><h3>What matters elsewhere</h3></div></div>{tonightBoard.map((x,i)=><div className="dashboard-tonight-row" key={`${x.type}-${i}`}><b>{x.icon}</b><span><strong>{x.title}</strong><small>{x.detail}</small></span></div>)}</div>
       <div className="card dashboard-talking-about"><div className="v3-section-heading compact"><div><span>FANS ARE TALKING ABOUT</span><h3>Conversation Board</h3></div></div>{talkingAbout.map((x,i)=><div className="dashboard-topic-row" key={`${x.label}-${i}`}><b>{x.icon}</b><span><strong>{x.label}</strong><small>{x.detail}</small></span></div>)}</div>

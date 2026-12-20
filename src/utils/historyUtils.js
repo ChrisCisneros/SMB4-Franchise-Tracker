@@ -12,7 +12,7 @@ export function normalizeGameHistory(games = []) {
     .sort((a, b) => {
       const bd = Date.parse(b.date || b.finalizedAt || '') || 0;
       const ad = Date.parse(a.date || a.finalizedAt || '') || 0;
-      return bd - ad;
+      return bd - ad || (Number(b.finalSequence)||0)-(Number(a.finalSequence)||0) || (Date.parse(b.finalizedAt)||0)-(Date.parse(a.finalizedAt)||0);
     });
 }
 
@@ -26,7 +26,7 @@ export function buildGameRecords(games = [], teams = [], history = []) {
     const homeScore = Number(g.homeScore || 0);
     const totalRuns = awayScore + homeScore;
     const margin = Math.abs(awayScore - homeScore);
-    const innings = Math.max(9, Number(g.inning || 9));
+    const innings = Math.max(1, Number(g.innings || g.inning || 9));
     const winnerTeamId = awayScore > homeScore ? g.awayTeamId : g.homeTeamId;
     return { ...g, away, home, awayScore, homeScore, totalRuns, margin, innings, winnerTeamId };
   });
@@ -39,7 +39,7 @@ export function buildGameRecords(games = [], teams = [], history = []) {
     games: enriched,
     biggestBlowout: by((a,b) => b.margin - a.margin || b.totalRuns - a.totalRuns),
     highestScoring: by((a,b) => b.totalRuns - a.totalRuns || b.margin - a.margin),
-    longestGame: by((a,b) => b.innings - a.innings || b.totalRuns - a.totalRuns),
+    longestGame: [...enriched].filter(g=>g.inningsKnown!==false).sort((a,b)=>b.innings-a.innings||b.totalRuns-a.totalRuns)[0]||null,
     mostHits: by((a,b) => (Number(b.awayHits||0)+Number(b.homeHits||0))-(Number(a.awayHits||0)+Number(a.homeHits||0))),
     highestTeamScore: singleTeamScoring[0] || null,
     postseasonGames: enriched.filter((g) => g.gameType === 'playoff'),
@@ -79,7 +79,7 @@ export function buildTeamGameProfile(teamId, games = []) {
   const chronological = [...list].sort((a,b) => {
     const at = Date.parse(a.finalizedAt || a.date || '') || 0;
     const bt = Date.parse(b.finalizedAt || b.date || '') || 0;
-    return at - bt;
+    return at - bt || (Number(a.finalSequence)||0)-(Number(b.finalSequence)||0);
   });
   let wins=0, losses=0, runsFor=0, runsAgainst=0, playoffWins=0, playoffLosses=0;
   let homeWins=0, homeLosses=0, awayWins=0, awayLosses=0;

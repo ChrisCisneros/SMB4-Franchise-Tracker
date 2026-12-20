@@ -449,7 +449,7 @@ useEffect(() => {
   } = createPlayoffController({
     data, teams, currentGame, setData, selectedPlayoffSeriesId, playoffAwayScore, playoffPictureOverride:memoPlayoffPicture,
     playoffHomeScore, setPlayoffAwayScore, setPlayoffHomeScore,
-    syncPlayoffBracketToFirebase, syncGamesToFirebase,
+    syncPlayoffBracketToFirebase, syncGamesToFirebase, syncLeagueExtrasToFirebase,
   });
 
   useEffect(() => {
@@ -614,7 +614,7 @@ useEffect(() => {
     if (field === "status" && value !== "Delay") nextGame.delayReason = "";
 
     if (['awayTeamId','homeTeamId'].includes(field) && prev.currentGame?.[field]!==value) {
-      nextGame.strikeoutWall=[]; nextGame.ballparkSessionId=crypto.randomUUID(); nextGame.ballparkGatesAt=Date.now(); nextGame.ballparkPlan=null; nextGame.ballparkStartedAt=0; nextGame.ballparkFinalAt=0; nextGame.ballparkDeparture=null; nextGame.ballparkPeak=0;
+      nextGame.specialRecognition=null; nextGame.strikeoutWall=[]; nextGame.ballparkSessionId=crypto.randomUUID(); nextGame.ballparkGatesAt=Date.now(); nextGame.ballparkPlan=null; nextGame.ballparkStartedAt=0; nextGame.ballparkFinalAt=0; nextGame.ballparkDeparture=null; nextGame.ballparkPeak=0;
     }
     if (nextGame.homeTeamId && nextGame.awayTeamId && nextGame.status!=='Not Started') nextGame=trackOperations(prev,nextGame);
     syncCurrentGameToFirebase(nextGame);
@@ -1837,7 +1837,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.7.2</span>
+    <span className="version-pill version-pill-v3">v7.8.1</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?(data.leagueExtras?.preparedSeason===data.activeSeasonName?" · PRESEASON PREPARATION":" · OFFSEASON"):data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1915,7 +1915,7 @@ const dashboardStories = [
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
       <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.7.2</span><span>Every game writes history.</span></footer>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.8.1</span><span>Every game writes history.</span></footer>
       {!awardsBroadcast.active&&!awardsBroadcast.offseason&&<OpeningDayWelcome opening={awardsBroadcast.opening}/> }
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>

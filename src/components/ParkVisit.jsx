@@ -1,14 +1,18 @@
-import React,{useEffect,useMemo,useRef} from 'react';
+import {HeritageExhibits} from './LivingWorldDesk';
+import {fanIdentity,clubExhibits} from '../utils/livingWorld';
+import {trophiesFor} from '../utils/plazaProfiles';
+import {visualBudget,smoothCost} from '../utils/visualBudget';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {crowdSeats} from '../utils/crowdExperience';
 import {parkBusinesses,visitActivity,teamDisplayColor,transactionStage} from '../utils/parkVisit';
 import {getTeamColorsByAbbr,TEAM_COLOR_BASE_MAP} from '../config/teamColors';
-const W=812,H=350;
+const W=812,H=420;
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
 const circle=(c,x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()};
 const line=(c,x,y,xx,yy,color,width=2)=>{c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(xx,yy);c.stroke()};
 const text=(c,t,x,y,size=12,color='#fff',weight=700)=>{c.font=`${weight} ${size}px system-ui`;c.textAlign='center';c.fillStyle=color;c.fillText(t,x,y)};
 const ease=t=>t*t*(3-2*t);
-function staticScene(plan,shops,color,gate,closed){const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const c=cv.getContext('2d');c.scale(2,2);rect(c,0,0,W,H,'#263342');rect(c,0,126,W,224,'#626a73');if(gate){rect(c,20,8,772,42,'#17202c');text(c,plan.parkName,406,34,19,teamDisplayColor(color));for(let i=0;i<4;i++){const x=20+i*198;rect(c,x,60,180,91,'#18232e');rect(c,x+20,87,140,64,closed?'#404650':'#101820');text(c,`GATE ${i+1}`,x+90,79,13);rect(c,x+145,99,10,30,'#9ba5ae');circle(c,x+150,103,3,closed?'#f47d77':'#79ee9f');line(c,x+48,154,x+48,310,'#aeb6b9',1);line(c,x+133,154,x+133,310,'#aeb6b9',1);}}else shops.forEach((s,i)=>{const x=12+i*200;rect(c,x,12,188,142,'#192330');rect(c,x,12,188,28,color);text(c,s.name,x+94,30,12);rect(c,x+9,49,170,70,'#c5b494');text(c,s.item,x+94,65,12,'#25272b');for(let j=0;j<4;j++){const px=x+22+j*40;if(s.kind==='store'){circle(c,px+8,80,8,color);rect(c,px+2,83,18,3,color);c.fillStyle='#263342';c.beginPath();c.moveTo(px,91);c.lineTo(px+25,98);c.lineTo(px,104);c.fill();}else {rect(c,px,79,15,22,s.kind==='drink'?'#af3d46':'#e7b75b');for(let k=0;k<3;k++)line(c,px+3+k*5,79,px+3+k*5,73,'#f4e2bd',2);}}circle(c,x+94,111,8,'#bd8c69');rect(c,x+82,119,24,21,'#d8a94a');rect(c,x+4,136,180,15,'#8b8070');});for(let i=0;i<4;i++)line(c,20+i*198,321,192+i*198,321,'#89939c',1);text(c,gate?(closed?'WAITING FOR GATES TO OPEN':'TICKET SCANNING · ENTRY'):'CONCESSIONS · TEAM STORE · SHARED GAME CLOCK',406,342,12);return cv;}
+function staticScene(plan,shops,color,gate,closed,trophies,records){const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const c=cv.getContext('2d');c.scale(2,2);rect(c,0,0,W,H,'#263342');rect(c,0,126,W,H-126,'#626a73');if(gate){rect(c,20,8,772,42,'#17202c');text(c,plan.parkName,406,34,19,teamDisplayColor(color));for(let i=0;i<4;i++){const x=20+i*198;rect(c,x,60,180,91,'#18232e');rect(c,x+20,87,140,64,closed?'#404650':'#101820');text(c,`GATE ${i+1}`,x+90,79,13);rect(c,x+145,99,10,30,'#9ba5ae');circle(c,x+150,103,3,closed?'#f47d77':'#79ee9f');line(c,x+48,154,x+48,310,'#aeb6b9',1);line(c,x+133,154,x+133,310,'#aeb6b9',1);}}else shops.forEach((s,i)=>{const x=12+i*200;c.save();c.translate(x+94,0);c.scale(.84,1);c.translate(-x-94,0);rect(c,x,12,188,142,'#192330');rect(c,x,12,188,28,color);text(c,s.name,x+94,30,12);rect(c,x+9,49,170,70,'#c5b494');text(c,s.item,x+94,65,12,'#25272b');for(let j=0;j<4;j++){const px=x+22+j*40;if(s.kind==='store'){circle(c,px+8,80,8,color);rect(c,px+2,83,18,3,color);c.fillStyle='#263342';c.beginPath();c.moveTo(px,91);c.lineTo(px+25,98);c.lineTo(px,104);c.fill();}else {rect(c,px,79,15,22,s.kind==='drink'?'#af3d46':'#e7b75b');for(let k=0;k<3;k++)line(c,px+3+k*5,79,px+3+k*5,73,'#f4e2bd',2);}}circle(c,x+94,111,8,'#bd8c69');rect(c,x+82,119,24,21,'#d8a94a');rect(c,x+4,136,180,15,'#8b8070');c.restore();});if(!gate){rect(c,245,350,322,66,'#26303c');text(c,'FRANCHISE HERITAGE',406,364,11,'#ecd19a');if(trophies.length){trophies.slice(-5).forEach((t,i)=>{const x=280+i*53;for(let j=0;j<7;j++)line(c,x+j*3,395,x-4+j*4,373+Math.abs(j-3)*2,t.gold?'#e5bb68':'#bfcbd9',1.5);text(c,t.season,x+9,409,9);});}else text(c,'TEAM MEMORIES',406,389,12);rect(c,12,350,220,66,'#222d38');text(c,'WALL OF LEGENDS',122,364,10,'#e9ca86');records.slice(0,2).forEach((r,i)=>{text(c,`${r.stat.toUpperCase()} · ${r.value}`,122,380+i*15,10);});rect(c,580,350,220,66,'#222d38');text(c,'FAN LOUNGE · GAME MONITOR',690,364,10,'#e9ca86');rect(c,662,371,56,28,'#47765b');line(c,690,374,690,396,'#dce5c5',1);}for(let i=0;i<4;i++)line(c,20+i*198,321,192+i*198,321,'#89939c',1);text(c,gate?(closed?'WAITING FOR GATES TO OPEN':'TICKET SCANNING · ENTRY'):'CONCESSIONS · TEAM STORE · SHARED GAME CLOCK',406,342,12);return cv;}
 function visitor(c,s,x,y,color,awayColor,stage,kind,t,gate,showGift,{child=false,reaction=false,companion=false}={}){
  const small=child||s.look%23===0,scale=small?.75:1,moving=!reaction&&(stage==='approach'||stage==='departure'),step=moving?Math.sin(t/130+s.i)*4:0,skin=['#d9a780','#95674b','#ecc9aa'][s.look%3];
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle='#30343b88';c.beginPath();c.ellipse(0,17,9,3,0,0,Math.PI*2);c.fill();
@@ -20,21 +24,23 @@ function visitor(c,s,x,y,color,awayColor,stage,kind,t,gate,showGift,{child=false
  c.restore();
 }
 function handover(c,x,y,color,kind,gate,stage,gift){if(stage.stage!=='service')return;const p=stage.progress;if(gate){circle(c,x+17,y-21,3.5,p>.35?'#7af1a5':'#f0d48a');if(gift&&p>.65)rect(c,x-6,y-23+12*p,8,11,'#edca91');return;}if(p<.55)return;const yy=y-27+20*(p-.55)/.45;line(c,x+10,y-26,x+5,yy,'#bc8c68',3);if(kind===2){circle(c,x+5,yy,5,color);rect(c,x+1,yy+2,12,3,color);}else rect(c,x+1,yy,8,10,kind===1?'#b54e46':'#e5bf77');}
-export default function ParkVisit({plan,game,ops,home,away,tab}){
- const ref=useRef(null),latest=useRef({game,ops,plan});latest.current={game,ops,plan};
+export default function ParkVisit({plan,game,ops,home,away,tab,quality,diagnostics=false,data={}}){
+ const [failure,setFailure]=useState(null);const meter=useRef(null),ref=useRef(null),latest=useRef({game,ops,plan,quality});latest.current={game,ops,plan,quality};
  const gate=tab==='tickets',abbr=home.abbr,color=TEAM_COLOR_BASE_MAP[abbr==='AZ'?'ARI':abbr==='ATH'?'OAK':abbr]?.primary||getTeamColorsByAbbr(abbr).main,awayColor=getTeamColorsByAbbr(away?.abbr).main;
+ const trophies=useMemo(()=>trophiesFor(data,home),[data.seasonHistory,home.id,home.abbr]);
+ const records=useMemo(()=>clubExhibits(data,home),[data.leagueExtras?.majorPlayerRecords,data.leagueExtras?.seasonRecordEntries,data.leagueExtras?.recordCategorySettings,home.id,home.abbr]);
  const shops=useMemo(()=>parkBusinesses(abbr),[abbr]);
  const sample=useMemo(()=>crowdSeats(plan).filter(s=>s.i%7===0),[plan.key,plan.homeShare,plan.awayShare,plan.neutralShare]);
  useEffect(()=>{
   const cv=ref.current,c=cv?.getContext('2d');if(!c)return;
-  let frame=0,last=0,bg=null,bgClosed=null,visible=true,disposed=false;const positions=new Map();const media=window.matchMedia('(prefers-reduced-motion: reduce)');
-  function wake(){if(!frame&&!disposed&&visible&&!document.hidden)frame=requestAnimationFrame(draw);}
+  let frame=0,last=0,bg=null,bgClosed=null,visible=true,disposed=false;const positions=new Map();const familiar=fanIdentity(home.id,0);const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let average=0,frames=0,sampleAt=0;function wake(){if(!frame&&!disposed&&visible&&!document.hidden)frame=requestAnimationFrame(t=>{const before=performance.now();try{draw(t);if(last===t){average=smoothCost(average,performance.now()-before);frames++;if(!sampleAt)sampleAt=t;if(t-sampleAt>=1000){if(meter.current)meter.current.textContent=`${Math.round(frames*1000/(t-sampleAt))} FPS · ${average.toFixed(1)} ms draw`;frames=0;sampleAt=t;}}}catch(error){disposed=true;cancelAnimationFrame(frame);frame=0;setFailure(error);}});}
   function visibility(){if(document.hidden||!visible){cancelAnimationFrame(frame);frame=0;}else{last=0;wake();}}
   const observer=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(es=>{visible=es[0]?.isIntersecting??true;visibility();}):null;observer?.observe(cv);document.addEventListener('visibilitychange',visibility);
-  function draw(t){frame=0;if(disposed||!visible||document.hidden)return;wake();if(t-last<(media.matches?200:33))return;const dt=last?Math.min(100,t-last):33;last=t;
+  function draw(t){frame=0;if(disposed||!visible||document.hidden)return;wake();const budget=visualBudget(latest.current.quality,media.matches,average);if(t-last<budget.interval-1)return;const dt=last?Math.min(100,t-last):33;last=t;
    const now=Date.now(),{game,ops,plan}=latest.current;const age=Math.max(0,now-Number(game.ballparkGatesAt||game.ballparkStartedAt||now)),closed=gate&&['Warmup','Not Started'].includes(game.status)&&Boolean(game.ballparkGatesAt)&&age<60000;
-   if(!bg||bgClosed!==closed){bg=staticScene(plan,shops,color,gate,closed);bgClosed=closed;}
-   const dpr=Math.min(2,Math.max(1,(window.devicePixelRatio||1)*cv.clientWidth/W));const w=Math.round(W*dpr),h=Math.round(H*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+   if(!bg||bgClosed!==closed){bg=staticScene(plan,shops,color,gate,closed,trophies,records);bgClosed=closed;}
+   const dpr=Math.min(budget.dpr,Math.max(1,(window.devicePixelRatio||1)*cv.clientWidth/W));const w=Math.round(W*dpr),h=Math.round(H*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
    c.setTransform(w/W,0,0,h/H,0,0);c.drawImage(bg,0,0,W,H);
    const visitors=[];
    if(gate){const count=Math.min(32,Math.max(0,Math.ceil((closed?plan.tickets*.04*Math.min(1,.15+age/60000):ops.gateQueue||0)/50)));for(let i=0;i<count;i++){const s=sample[i%sample.length],lane=i%4,rank=Math.floor(i/4),cycle=closed?0:((age/1000-60-rank*4.5-lane*.7)%36+36)%36;if(!closed&&cycle>=18)continue;visitors.push({s,lane,rank,cycle,kind:0,stage:transactionStage(cycle,closed)});}}
@@ -55,10 +61,11 @@ export default function ParkVisit({plan,game,ops,home,away,tab}){
     if(s.look%13===0){visitor(c,s,point.x-19,point.y+6,color,awayColor,stage.stage,kind,media.matches?0:t,gate,false,{child:true,companion:true,reaction});}
    }
    // A staff restock route is independent of customer lines and never affects modeled purchases.
-   if(!gate&&!media.matches&&!cheer&&t%44000<8500){const x=32+(t%44000)/8500*748;visitor(c,{i:1,look:9,side:'neutral'},x,307,'#d1a658','#d1a658','departure',0,t,false,false);rect(c,x+10,307,12,9,'#bda177');}
-   if(cheer)text(c,'THE CROWD IS CHEERING!',406,326,11,teamDisplayColor(color));
+   if(budget.detail&&!gate&&!media.matches&&!cheer&&game.status!=='Final'&&t%44000<8500){const x=32+(t%44000)/8500*748;visitor(c,{i:1,look:9,side:'neutral'},x,307,'#d1a658','#d1a658','departure',0,t,false,false);rect(c,x+10,307,12,9,'#bda177');}
+   if(!gate&&budget.detail&&!media.matches&&ops.concourse>0){const x=285+(Math.floor(t/6500)%5)*49;visitor(c,{i:81,look:5,side:'home'},x-85,378,color,awayColor,'queue',0,t,false,false);rect(c,x-73,363,8,6,'#18202d');if(t%6500<120)rect(c,x-75,359,14,12,'#fff3c7');const f=familiar;visitor(c,{i:90,look:f.look,side:'home'},x-100,380,color,awayColor,'queue',0,t,false,false,{companion:true});visitor(c,{i:92,look:13,side:'home'},x-115,386,color,awayColor,'queue',0,t,false,false,{child:true,companion:true});visitor(c,{i:93,look:7,side:'home'},x+10,390,color,awayColor,'queue',0,t,false,false);line(c,x+20,392,x+4,372,'#d9a780',3);rect(c,x,369,8,5,'#18202d');}if(!gate&&game.status==='Final'&&game.ballparkFinalAt&&now-Number(game.ballparkFinalAt)>(/firework/i.test(`${plan.promoId||''} ${plan.promoName||''}`)?270000:150000)){rect(c,0,0,W,155,'#15202ba8');text(c,'CONCOURSE CLOSED · CLEANUP CREW',406,342,12,'#e9ca86');if(budget.detail){const x=media.matches?220:70+(t%22000)/22000*660;visitor(c,{i:2,look:9,side:'neutral'},x,300,'#d1a658','#d1a658','approach',0,t,false,false);line(c,x+8,305,x+16,324,'#d4b284',3);rect(c,x+12,321,13,5,'#9a795c');}}if(cheer)text(c,'THE CROWD IS CHEERING!',406,326,11,teamDisplayColor(color));
   }
   wake();return()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();document.removeEventListener('visibilitychange',visibility);};
- },[gate,shops,color,awayColor,sample]);
- return <div className="v77-visit"><canvas className="v771-visit-canvas" ref={ref} width={W} height={H} role="img" aria-label={gate?'Animated ticket entrance':'Animated concession and team store'}/><small>{plan.sponsorName?`Ballpark partner · ${plan.sponsorName} · `:''}Representative animated visitors · {gate?`${ops.scanned.toLocaleString()} scanned`:`${ops.concourse.toLocaleString()} in concourse`}</small></div>;
+ },[gate,shops,color,awayColor,sample,trophies,records]);
+ if(failure)throw failure;
+ return <div className="v77-visit"><canvas className="v771-visit-canvas" ref={ref} width={W} height={H} role="img" aria-label={gate?'Animated ticket entrance':'Animated concession and team store'}/>{diagnostics&&<small ref={meter}>Waiting for visible frames…</small>}<small>{plan.sponsorName?`Ballpark partner · ${plan.sponsorName} · `:''}Representative animated visitors · {gate?`${ops.scanned.toLocaleString()} scanned`:`${ops.concourse.toLocaleString()} in concourse`}</small>{!gate&&<details><summary>Explore the heritage gallery</summary><HeritageExhibits data={data} team={home}/></details>}</div>;
 }

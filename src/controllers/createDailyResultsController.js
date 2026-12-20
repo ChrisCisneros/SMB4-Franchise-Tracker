@@ -1,3 +1,4 @@
+import {advanceHistory,finalSequence,nextFinalStamp} from '../utils/makingHistory';
 import {anchorRegularFinals,isCalendarAnchorGame,nextCalendarIndexAfterGame,calendarGameMeta} from '../utils/seasonCalendarUtils';
 import {getScheduledGameNight} from '../utils/gameNightUtils';
 import {finalizeOperations} from '../utils/leagueOperations';
@@ -8,7 +9,7 @@ export default function createDailyResultsController({
   teamNumberLookup, teamAbbrLookup, teams, syncTeamsToFirebase, syncGamesToFirebase, syncLeagueExtrasToFirebase,
 }) {
   function updateDailyRow(rowId, field, value) {
-    setData((prev) => ({ ...prev, dailyResultsRows: prev.dailyResultsRows.map((row) => row.id === rowId ? { ...row, [field]: value, applied: false } : row) }));
+    setData((prev) => ({ ...prev, dailyResultsRows: prev.dailyResultsRows.map((row) => row.id === rowId ? { ...row, [field]: value, ...(field==="innings"?{inningsKnown:value!==""}:{}), applied: false } : row) }));
   }
 
   function clearDailyRow(rowId) {
@@ -27,12 +28,14 @@ export default function createDailyResultsController({
     const parsedRows = [];
     lines.forEach((line, index) => {
       const parts = line.split(/\s+/).filter(Boolean);
-      if (parts.length < 4 || parts.length > 5) {
+      if (parts.length < 4 || parts.length > 6) {
         warnings.push(`Line ${index + 1} skipped: use "away score home score" or add innings as a fifth value.`);
         return;
       }
 
-      const [awayToken, awayScoreRaw, homeToken, homeScoreRaw, inningsRaw] = parts;
+      const [awayToken, awayScoreRaw, homeToken, homeScoreRaw, detail, flag] = parts;
+      const inningsRaw = detail?.toUpperCase() === "WO" ? undefined : detail;
+      const walkoff = detail?.toUpperCase() === "WO" || flag?.toUpperCase() === "WO";
       const awayKey = awayToken.toUpperCase();
       const homeKey = homeToken.toUpperCase();
       const awayTeamId = teamNumberLookup[awayToken] || teamAbbrLookup[awayKey];
@@ -41,6 +44,8 @@ export default function createDailyResultsController({
       const homeScore = Number(homeScoreRaw);
       const innings = inningsRaw === undefined ? 9 : Number(inningsRaw);
 
+      if (flag && (flag.toUpperCase()!=="WO" || detail?.toUpperCase()==="WO")) { warnings.push(`Line ${index + 1} skipped: optional final flag must be WO.`); return; }
+      if (walkoff && homeScore <= awayScore) { warnings.push(`Line ${index + 1} skipped: a walk-off must be a home win.`); return; }
       if (!awayTeamId || !homeTeamId) {
         warnings.push(`Line ${index + 1} skipped: team not recognized.`);
         return;
@@ -49,7 +54,7 @@ export default function createDailyResultsController({
         warnings.push(`Line ${index + 1} skipped: same team used twice.`);
         return;
       }
-      if (Number.isNaN(awayScore) || Number.isNaN(homeScore)) {
+      if (!Number.isInteger(awayScore) || !Number.isInteger(homeScore) || awayScore < 0 || homeScore < 0) {
         warnings.push(`Line ${index + 1} skipped: scores must be numbers.`);
         return;
       }
@@ -68,7 +73,8 @@ export default function createDailyResultsController({
         awayScore: String(awayScore),
         homeScore: String(homeScore),
         innings: String(innings),
-        walkoff: false,
+        inningsKnown: inningsRaw !== undefined,
+        walkoff,
         note: "",
         applied: false,
       });
@@ -110,6 +116,7 @@ export default function createDailyResultsController({
     if (row.awayScore !== "" && row.homeScore !== "" && Number(row.awayScore) === Number(row.homeScore)) return "tie";
     if (!row.awayTeamId || !row.homeTeamId || row.awayScore === "" || row.homeScore === "") return row.applied ? "applied" : "incomplete";
     if (row.applied) return "applied";
+    if (![row.awayScore,row.homeScore].every(v=>Number.isInteger(Number(v))&&Number(v)>=0) || (row.innings!==""&&(!Number.isInteger(Number(row.innings||9))||Number(row.innings||9)<1||Number(row.innings||9)>30)) || (row.walkoff&&Number(row.awayScore)>=Number(row.homeScore))) return "invalid-detail";
     return "ready";
   }
 
@@ -182,8 +189,10 @@ function nextStreak(result, current = "") {
           awayScore, homeScore, status: "Final", quickEntry: true,
           gameType: "regular", inning: Number(row.innings || 9), innings: Number(row.innings || 9),
           extraInnings: Number(row.innings || 9) > 9, walkoff: Boolean(row.walkoff),
+          winnerTeamId: awayWon?row.awayTeamId:row.homeTeamId, loserTeamId:awayWon?row.homeTeamId:row.awayTeamId, margin:Math.abs(margin), totalRuns:awayScore+homeScore,
           gameNote: row.note || "", source: "simulation", seasonName: prev.activeSeasonName || "Season 4",
-          finalizedAt: new Date().toISOString()
+          inningsKnown: Boolean(row.inningsKnown || Number(row.innings)>9), walkoffVerified: Boolean(row.walkoff),
+          finalSequence: finalSequence(newGames), finalizedAt: nextFinalStamp(newGames)
         };
         const gameContext={...prev,games:newGames,leagueExtras:nextExtras};
         if(isCalendarAnchorGame(finished,gameContext,prev.teams)){
@@ -191,6 +200,8 @@ function nextStreak(result, current = "") {
           if(n<=40){const meta=calendarGameMeta(gameContext,n);finished.seasonGameNumber=n;finished.scheduledFirstPitch=meta.startTime;finished.scheduledTimeType=meta.timeType;finished.promotion=getScheduledGameNight(gameContext,n)||null;const nextIndex=nextCalendarIndexAfterGame(gameContext,prev.teams,n);if(nextIndex!==null)nextExtras={...nextExtras,seasonDayIndex:nextIndex};}
         }
         finished.operations=finalizeOperations(gameContext,finished,beforeTeams,finished.promotion);
+        const life=advanceHistory({...gameContext,leagueExtras:nextExtras},beforeTeams,updatedTeams,finished);
+        nextExtras=life.extras;finished.historyMilestones=life.events;
         newGames.unshift(finished);
       });
 

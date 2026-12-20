@@ -8,6 +8,7 @@ export const emptyDailyRow = () => ({
   awayScore: "",
   homeScore: "",
   innings: "9",
+  inningsKnown: false,
   walkoff: false,
   note: "",
   applied: false,

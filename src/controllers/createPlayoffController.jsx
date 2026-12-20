@@ -1,3 +1,4 @@
+import {advanceHistory,finalSequence,nextFinalStamp} from '../utils/makingHistory';
 import {finalizeOperations} from '../utils/leagueOperations';
 import React from "react";
 import { WILD_CARD_TEAMS_PER_LEAGUE } from "../config/constants";
@@ -12,7 +13,7 @@ export default function createPlayoffController({
   data, teams, currentGame, setData, playoffPictureOverride,
   selectedPlayoffSeriesId, playoffAwayScore, playoffHomeScore,
   setPlayoffAwayScore, setPlayoffHomeScore,
-  syncPlayoffBracketToFirebase, syncGamesToFirebase,
+  syncPlayoffBracketToFirebase, syncGamesToFirebase, syncLeagueExtrasToFirebase,
 }) {
   const playoffPicture = playoffPictureOverride || buildPlayoffPictureFromTeams(data, teams);
 
@@ -351,6 +352,7 @@ function resetSelectedPlayoffSeries() {
     ...prev,
     playoffBracket: nextBracket,
     games: nextGames,
+    leagueExtras:life.extras,
   }));
 
   setPlayoffAwayScore("");
@@ -429,7 +431,8 @@ function addPlayoffGameResult() {
     seasonName,
     status:"Final",
     date:new Date().toISOString().slice(0,10),
-    finalizedAt:new Date().toISOString(),
+    finalizedAt:nextFinalStamp(data.games), finalSequence:finalSequence(data.games), inningsKnown:false,
+    seriesClinched: Boolean(nextSeries.winnerTeamId), championshipClinched:Boolean(nextSeries.winnerTeamId)&&selectedPlayoffSeriesId==="finals", leagueChampionshipClinched:Boolean(nextSeries.winnerTeamId)&&/_lc$/.test(selectedPlayoffSeriesId),
     awayTeamId:series.awayTeamId,
     homeTeamId:series.homeTeamId,
     awayScore,
@@ -440,7 +443,9 @@ function addPlayoffGameResult() {
     totalRuns:awayScore+homeScore,
   };
   finalGame.operations=finalizeOperations(data,finalGame,teams);
-  const nextGames=[...(data.games||[]),finalGame];
+  const life=advanceHistory(data,teams,teams,finalGame);finalGame.historyMilestones=life.events;
+  const nextGames=[finalGame,...(data.games||[])];
+  syncLeagueExtrasToFirebase?.(life.extras);
   syncGamesToFirebase?.(nextGames);
 
   setData((prev) => ({

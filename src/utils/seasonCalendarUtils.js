@@ -94,7 +94,7 @@ export function buildSeasonCalendar(data={},teams=[]){
   // total order of every streamed league game. This also repairs older games that
   // may have inherited a global seasonGameNumber in pre-4.13 builds.
   [...regularFinals].reverse()
-    .sort((a,b)=>(Date.parse(a.finalizedAt||a.date||'')||0)-(Date.parse(b.finalizedAt||b.date||'')||0))
+    .sort((a,b)=>(Date.parse(a.finalizedAt||a.date||'')||0)-(Date.parse(b.finalizedAt||b.date||'')||0)||(Number(a.finalSequence)||0)-(Number(b.finalSequence)||0))
     .slice(0,SEASON_GAMES)
     .forEach((g,i)=>resultByNumber.set(i+1,g));
   return Array.from({length:SEASON_SLOTS},(_,slotIndex)=>{

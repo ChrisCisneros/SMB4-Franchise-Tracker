@@ -731,5 +731,6 @@ export function buildNewsFeed(data, teams, playoffPicture = []) {
   }
 
   const intelligence=buildLeagueInsights(data,activeTeams,playoffPicture).slice(0,5).map(x=>({id:`intel-${x.id}`,category:x.kind==='promotion'?'Schedule Spotlight':x.kind==='expectation'?'Preseason Outlook':x.kind==='recap'?'Game Analysis':'The Diamond Desk',tone:x.kind==='promotion'?'culture':'record',dateLabel:x.label,kind:'analysis',priority:Math.round(x.priority),headline:x.headline,dek:x.detail,teams:[x.team.abbr,x.opponent?.abbr].filter(Boolean)}));
-  return [...intelligence,...stories];
+  const life=(data.leagueExtras?.makingHistory?.events||[]).filter(e=>e.season===data.activeSeasonName).slice(0,8).map(e=>({id:`life-${e.id}`,kind:'league-life',category:e.kind==='manager'?'Managerial Desk':'Making History',tone:'record',dateLabel:e.date,badge:e.kind==='manager'?'SIMULATED TRANSACTION':'MILESTONE',headline:e.label+' · '+e.teamAbbr,dek:e.detail,teams:[e.teamAbbr],priority:98}));
+  return [...life,...intelligence,...stories];
 }

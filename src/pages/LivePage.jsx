@@ -1,3 +1,4 @@
+import VisualBoundary from '../components/VisualBoundary';
 import {draftKey,projectRunners,HIGHLIGHTS,BASES} from '../utils/playChoreography';
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
@@ -25,6 +26,7 @@ export default function LivePage({ ctx }) {
   }
   function planAdvance(){if(currentGame.status==='Delay')return;const moves={};BASES.forEach((b,i)=>{if(currentGame.bases?.[b])moves[b]=BASES[i+1]||'home';});setRunnerDraft({key,moves});setPlanError('');}
   function startPlanned(){if(currentGame.status==='Delay')return;const error=startAnimatedFieldPlay(fieldPlayCategory,fieldPlayType,planned,playHighlight);if(error){setPlanError(error);return;}setRunnerDraft({key:'',moves:{}});setPlayHighlight('');setPlanError('');}
+  const setRecognition=value=>setData(prev=>{const next={...prev.currentGame,specialRecognition:value};ctx.syncCurrentGameToFirebase(next);return {...prev,currentGame:next};});
   const activePark = useMemo(()=>buildBallparkProfile(ctx.data||{}, homeTeam),[homeTeam,ctx.data?.leagueExtras?.ballparks]);
 
   const fieldPlayGroups = {
@@ -80,7 +82,7 @@ export default function LivePage({ ctx }) {
     </div>
           </div>
 
-          <div className="live-operator-bar">
+          <details className="card"><summary>Special Recognition · optional</summary><div className="inline-buttons">{["Returning player","Standing ovation","Player milestone","Retirement","Custom announcement"].map(label=><button key={label} disabled={!homeTeam||!awayTeam} onClick={()=>{const name=window.prompt("Name or announcement:");if(name?.trim())setRecognition({label,name:name.trim().slice(0,80),at:Date.now()});}}>{label}</button>)}<button onClick={()=>setRecognition(null)}>Clear</button></div></details><div className="live-operator-bar">
             <div className="live-operator-matchup">
               <span className={`operator-status-dot status-${String(currentGame.status || "not-started").toLowerCase().replace(/\s+/g, "-")}`}></span>
               <strong>{awayTeam?.abbr || "AWY"} {currentGame.awayScore} – {currentGame.homeScore} {homeTeam?.abbr || "HME"}</strong>
@@ -402,7 +404,7 @@ export default function LivePage({ ctx }) {
           <div className={showFieldMode?"bp76-operator-layout":""}>
           {showFieldMode && (
             <div className="field-command-layout">
-              <LiveField
+              <VisualBoundary label="GameCast"><LiveField
               game={currentGame}
               battingColors={battingBaseColors}
               fieldingColors={currentGame.half==='Top'?homeColors:awayColors}
@@ -417,7 +419,7 @@ export default function LivePage({ ctx }) {
               onToggleBase={updateBases}
               onClearBall={clearFieldBall}
               onAdvanceAll={planAdvance}
-              />
+              /></VisualBoundary>
 
               
               <div className="field-play-console">

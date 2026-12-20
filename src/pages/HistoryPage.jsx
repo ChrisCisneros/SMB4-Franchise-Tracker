@@ -19,6 +19,7 @@ export default function HistoryPage({ ctx }) {
     (extras.awards||[]).filter(a=>a?.winner).forEach(a=>rows.push({id:`award-${a.id}`,type:'Awards',teamAbbr:a.teamAbbr||'',season:a.season||'',title:`${a.winner} · ${a.award}`,detail:a.note||a.category||'',date:a.createdAt||''}));
     (extras.ceremonies||[]).filter(c=>c.status==='completed').forEach(c=>rows.push({id:`cer-${c.id}`,type:'Ceremonies',teamAbbr:c.teamAbbr||'',season:c.seasonName||'',title:c.title||'Ceremony',detail:c.detail||'',date:c.completedAt||c.createdAt||''}));
     (extras.worldMoments||[]).forEach(w=>rows.push({id:`world-${w.id}`,type:'Cultural Moments',teamAbbr:w.teamAbbr||'',season:w.season||data.activeSeasonName||'',title:w.title||w.label||'World Moment',detail:w.detail||w.note||'',date:w.createdAt||''}));
+    (extras.makingHistory?.events||[]).forEach(e=>rows.push({id:e.id,type:e.kind==='advance'?'Championships':'Cultural Moments',teamAbbr:e.teamAbbr,season:e.season,title:e.label,detail:e.detail,date:e.date}));
     chronicleSnapshots(data).forEach(c=>rows.push({id:`snap-${c.id}`,type:'Snapshots',teamAbbr:'',season:c.season||'',title:c.label,detail:`${c.status==='locked'?'Locked':'Draft'} · ${c.checkpoint||'Weekly checkpoint'}`,date:c.createdAt||''}));
     return rows.sort((a,b)=>(Date.parse(b.date||'')||0)-(Date.parse(a.date||'')||0));
   },[data,teamById]);

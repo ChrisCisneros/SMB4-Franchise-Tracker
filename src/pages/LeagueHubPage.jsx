@@ -1,3 +1,4 @@
+import {FranchiseLife} from '../components/MakingHistoryDesk';
 import React, { useEffect, useMemo, useState } from 'react';
 import { buildLeagueRecords, formatPct } from '../utils/recordsUtils';
 import {
@@ -18,7 +19,7 @@ import { isNmlbPostseason, buildPostseasonChatter } from '../utils/nmlbPostseaso
 import { getTeamColorsByAbbr } from '../config/teamColors';
 
 const TABS = [
-  ['profiles','Team Profiles'],['scrapbook','Season Scrapbook'],['living-lore','Living Lore'],['culture','Culture & Lore'],['power','Power Rankings'],['games','Game Archive'],['careers','Player Careers'],
+  ['profiles','Team Profiles'],['franchise-life','Franchise HQ'],['scrapbook','Season Scrapbook'],['living-lore','Living Lore'],['culture','Culture & Lore'],['power','Power Rankings'],['games','Game Archive'],['careers','Player Careers'],
   ['awards','Awards'],['timeline','Timeline'],['dynasty','Dynasties & Trophies'],['rivalries','Rivalries'],
   ['hall','Hall of Fame'],['operations','League Operations'],['compare','Season Compare'],
   ['season','Season Preview / Recap'],['today','On This Day']
@@ -169,6 +170,7 @@ export default function LeagueHubPage({ ctx }) {
       <div className="universe-hero-stats"><Pill>{records.summary.seasonsArchived} archived seasons</Pill><Pill>{gameRecords.games.length} permanent games</Pill><Pill>{records.summary.teamsTracked} franchises</Pill><Pill>{careerBoard.length} tracked players</Pill></div>
     </div>
     <div className="universe-tabs v3-tab-rail">{TABS.map(([id,label])=><button key={id} className={tab===id?'active-tab':''} onClick={()=>setTab(id)}>{label}</button>)}</div>
+    {tab==='franchise-life'&&<FranchiseLife ctx={ctx}/>}
     <section className="v65-almanac-life card"><div><small>{isPostseason?'POSTSEASON PULSE':'LEAGUE PULSE'}</small><strong>{isPostseason?postseasonChatter[0]?.headline:v65Pulse.leagueMood}</strong><span>{isPostseason?postseasonChatter[0]?.detail:v65Pulse.hottestStory}</span></div>{(isPostseason?postseasonChatter.slice(1,4):v65Rituals.slice(0,3)).map((x,i)=><div key={x.id||x.label||i}><small>{x.icon||x.label}</small><strong>{x.headline||x.value}</strong><span>{x.detail}</span></div>)}</section>
 
     {tab==='profiles' && <div className="universe-section">
