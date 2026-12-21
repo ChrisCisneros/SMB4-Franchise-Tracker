@@ -43,6 +43,26 @@ function board(c,a,x,y,w,h){rr(c,x,y,w,h,3,a?.brandBase||'#58388a');fitted(c,(a?
 function background(plan,game,ads){const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const c=cv.getContext('2d');c.scale(2,2);const sky=plan.sky==='day'?['#91c8e6','#d7e5e5']:plan.sky==='sunset'?['#754c78','#e9a17b']:['#141a32','#354560'];const gr=c.createLinearGradient(0,0,0,110);gr.addColorStop(0,sky[0]);gr.addColorStop(1,sky[1]);c.fillStyle=gr;c.fillRect(0,0,W,H);if(plan.sky!=='night')circle(c,710,plan.sky==='day'?24:64,19,'#ffdfab');
  const joined=venueProfile(plan.homeAbbr).mountains;c.save();if(joined)c.translate(0,-SKY_PAD);
  for(const sh of landscapeShapes(plan.homeAbbr,plan.sky,W,joined?SKY_PAD+102:102)){c.fillStyle=sh.fill;if(sh.type==='rect')c.fillRect(sh.x,sh.y,sh.w,sh.h);else if(sh.type==='circle')circle(c,sh.x,sh.y,sh.r,sh.fill);else{c.beginPath();sh.points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}}c.restore();
+ const project=plan.market?.state?.construction;
+ const deck=plan.market?.state?.capacityIncrease||0;
+ if(deck){
+  const active=plan.market.working;
+  [[47,221],[544,221]].forEach(([x,w])=>{
+   rr(c,x,48,w,38,4,'#263247');
+   for(let i=0;i<3;i++){
+    const y=55+i*9;
+    rr(c,x+5,y,w-10,6,2,active?'#68626c':(i%2?'#63537c':'#78698c'));
+    for(let j=0;j<16;j++){
+     const px=x+12+j*(w-22)/15;
+     if(active)line(c,px,y-3,px,y+7,'#efbd58',1);
+     else {circle(c,px,y,1.5,'#dac9d9');line(c,px,y+2,px,y+5,'#a78cbc',2);}
+    }
+   }
+   line(c,x+5,84,x+w-5,84,active?'#edb145':'#dac1ef',2);
+   if(active)for(let j=0;j<9;j++)line(c,x+7+j*23,86,x+16+j*23,78,'#edb145',1.5);
+  });
+  if(project&&plan.market.working)fitted(c,'UPPER DECK · CONSTRUCTION',161,94,194,6,'#fff2c2');
+ }
  for(const x of [24,788]){line(c,x,94,x,10,'#8a9aa6',3);rr(c,x-18,9,36,13,3,plan.sky==='day'?'#bec8cd':'#fff1c2')}
  const layout=seatingLayout(plan),profile=venueProfile(plan.homeAbbr),arch=venueArchitecture(plan.homeAbbr);rr(c,8,96,W-16,249,9,'#252e39');for(const tier of layout.tiers){rr(c,20,tier.top,W-40,tier.bottom-tier.top,4,tier.name==='CLUB BOXES'?'#665947':'#3d4858');for(const section of layout.sections){rr(c,section.left+8,tier.top+2,section.width-16,tier.bottom-tier.top-4,3,tier.name==='CLUB BOXES'?'#4c4845':'#343f4e');if(tier.name==='CLUB BOXES'){line(c,section.left+10,tier.top+2,section.right-10,tier.top+2,'#ddbe83',2);line(c,section.left+section.width/2,tier.top+3,section.left+section.width/2,tier.bottom-2,'#aa9578',1);}}txt(c,tier.name,406,tier.top-2,7,'#f3e4c5');}
  // Venue-specific architectural fascia, above seating and outside the animated aisle paths.
@@ -55,7 +75,17 @@ function background(plan,game,ads){const cv=document.createElement('canvas');cv.
  for(let i=0;i<3;i++)board(c,plan.deals?[ads[0],ads[2],ads[4]][i]:ads[i+1],26+i*254,82,249,19);
  return cv;}
 export default function StadiumCrowd(props){const {plan,home,away}=props;const canvas=useRef(null),latest=useRef(props),syncActive=useRef(null),diagnostics=useRef(null);const [inspection,setInspection]=useState(null);const [failure,setFailure]=useState(null);latest.current=props;const seats=useMemo(()=>crowdSeats(plan),[plan.key,plan.homeShare,plan.awayShare,plan.neutralShare,plan.previewAwayGroup]);const residents=useMemo(()=>regulars(props.data,home,away,seats),[seats,props.data?.games,props.data?.seasonHistory,props.data?.activeSeasonName,props.data?.leagueExtras?.nmlbAutonomy,home.id,away.id]);
- latest.current={...props,residents}
+ const archiveMoment=useMemo(()=>{
+  const date=String(props.game?.date||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
+  for(const season of props.data?.seasonHistory||[]){
+   const match=(season.games||[]).find(g=>g.status==='Final'&&g.date?.slice(5)===date.slice(5)&&
+    [g.awayTeamId,g.homeTeamId].includes(home.id)&&(g.championshipClinched||g.seriesClinched||g.walkoffVerified&&g.walkoff));
+   if(match)return `ON THIS DAY · ${season.seasonName||season.name} · ${match.championshipClinched?'CHAMPIONSHIP CLINCHER':match.seriesClinched?'SERIES CLINCHER':'WALK-OFF FINAL'}`;
+  }
+  return '';
+ },[props.game?.date,props.data?.seasonHistory,home.id]);
+ latest.current={...props,residents,archiveMoment}
  const watched=residents.get(inspection?.i)
  const seatedRegulars=seats.filter(s=>residents.has(s.i)&&seatedTarget(s,plan,props.ops)&&!visitActivity(s,props.game,props.now||Date.now()).shopping)
  useEffect(()=>setInspection(null),[plan.key])
@@ -134,7 +164,7 @@ export default function StadiumCrowd(props){const {plan,home,away}=props;const c
  const featured=effects&&!activeEvent&&!anticipation&&/CAM|LUCKY SEAT|BEST SIGN/.test(program)?occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i)&&s.i!==raffleSeat?.i):[];const nextCameraKey=featured.length?breakKey+program:'';if(nextCameraKey!==cameraKey){cameraKey=nextCameraKey;cameraSeat=featured.length?featured[crowdHash(plan.key+cameraKey)%featured.length]:null;}const featuredSeat=featured.find(s=>s.i===cameraSeat?.i)||null;
  const legacyRibbon=['◆ NMLB LEGACY DAY ◆','PURPLE • GOLD • ONE LEAGUE',...(flags.length?[`${home.abbr} · ${flags.length} ARCHIVED CHAMPIONSHIP BANNERS`]:[]),'FIREWORKS AFTER THE FINAL OUT'];
  const holidayText=plan.founders?legacyRibbon[Math.floor(clock/15000)%legacyRibbon.length]:plan.national?'NMLB • GAME OF THE WEEK':'';
- const ribbon23=final&&plan.farewell&&clock%24000<8000?'ONE LAST SALUTE • '+home.abbr:!final&&!recognition&&!anticipation&&clock%30000<7500?(plan.stakes||holidayText):'';
+ const ribbon23=final&&plan.farewell&&clock%24000<8000?'ONE LAST SALUTE • '+home.abbr:!final&&!recognition&&!anticipation&&clock%30000<7500?(plan.stakes||holidayText||latest.current.archiveMoment):'';
  const text=(paused?String(game.delayReason||'PLAY PAUSED').toUpperCase():'')||boardEvent?.label||(raffleBoard?`50/50 WINNER ${raffle.winning}`:'')||ribbon23||(final?parkGreeting(plan,game,wallNow||Date.now(),latest.current.nextPitch):program||`${away.abbr} ${game.awayScore||0}  —  ${game.homeScore||0} ${home.abbr}`);
  fitted(c,text,406,46,290,17,/WORLD SERIES CHAMPIONS/.test(text)?'#eac06d':/LEAGUE CHAMPIONS/.test(text)?'#d2dfef':'#fff2d0');txt(c,final?parkGreeting(plan,game,wallNow||Date.now(),latest.current.nextPitch):program&&!activeEvent?`PRESENTED BY ${lineup[1]?.name?.toUpperCase()||'NMLB'}`:`${game.inningStatus||`${game.half||'Top'} ${game.inning||1}`}  ·  ${ops.stage||'GAME DAY'}`,406,65,9,'#c8b9e4');
  const signQueue=[],bubbleQueue=[];

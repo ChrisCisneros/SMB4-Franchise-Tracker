@@ -31,15 +31,26 @@ export function advanceSponsorships(business, team, game, season) {
   const fill = Math.min(1, game.operations.attendance / game.operations.plan.capacity);
   const prestige = game.operations.plan.homePrestige || 50;
   const news = [];
+  const withdrawals=new Set();
   const nowActive = deal => deal.tier === 'major' ? deal.expiresSeason >= year : deal.season === season && deal.expiresAfter > homeDates;
   const contracts = (prior?.contracts || []).map(deal => {
-    if (deal.status !== 'active' || nowActive(deal)) return deal;
+    if (deal.status !== 'active') return deal;
+    if (nowActive(deal)){
+      if(game.gameType==='playoff'||deal.tier!=='major')return deal;
+      const weakDates=fill*100<Math.max(30,deal.expectedOccupancy-16)?(deal.weakDates||0)+1:0;
+      if(weakDates<8)return {...deal,weakDates};
+      const name=sponsorCompany(deal.companyId)?.name||deal.companyId;
+      news.push({id:deal.id+':terminated',title:name+' ends its agreement',
+        detail:team.abbr+' did not meet the attendance target for eight consecutive home dates.'});
+      withdrawals.add(deal.companyId);
+      return {...deal,weakDates,status:'terminated'};
+    }
     const name = sponsorCompany(deal.companyId)?.name || deal.companyId;
     news.push({id:deal.id + ':ended', title:name + ' agreement expires', detail:team.abbr + ' has reopened the placement for bids.'});
     return {...deal, status:'expired'};
   });
   const current = contracts.filter(deal => deal.status === 'active');
-  const excluded = new Set(current.map(deal => deal.companyId));
+  const excluded = new Set([...current.map(deal => deal.companyId),...withdrawals]);
   const placements = [
     ['major','Outfield wall'], ['major','Stadium entrance'], ['major','Concourse'],
     ['minor','Jumbotron'], ['minor','Jumbotron'], ['minor','Application'],

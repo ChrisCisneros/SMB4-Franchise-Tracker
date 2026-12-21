@@ -49,7 +49,7 @@ export default function SponsorRegistry({data,teams}) {
       <small>{business.shops?.map(shop=>shop.name).join(' · ')}</small>
     </div>)}
     <details><summary>Contract history</summary>
-      {portfolio.filter(deal=>!activeIds.has(deal.id)).map(deal=><p key={deal.id}>{deal.season} · {deal.team.abbr} · {sponsorCompany(deal.companyId)?.name} · {deal.placement} · {formatMoney(deal.value)} · Expired</p>)}
+      {portfolio.filter(deal=>!activeIds.has(deal.id)).map(deal=><p key={deal.id}>{deal.season} · {deal.team.abbr} · {sponsorCompany(deal.companyId)?.name} · {deal.placement} · {formatMoney(deal.value)} · {deal.status==='terminated'?'Terminated':'Expired'}</p>)}
     </details>
     <details><summary>Sponsorship revenue rankings</summary>
       {leaders.map(({team,revenue})=><div className="bp73-record" key={team.id}><span>{team.abbr}</span><strong>{formatMoney(revenue)}</strong></div>)}

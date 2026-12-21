@@ -1,3 +1,4 @@
+import {finalizedOrganizationAwards} from '../utils/organizationalAwards';
 import {getAutonomyState} from '../utils/autonomyEngine';
 import { DAILY_ROWS } from "../config/constants";
 import { defaultCurrentGame, defaultData, emptyDailyRow } from "../utils/gameState";
@@ -68,6 +69,7 @@ export default function createSeasonActions({
       careerStrikeouts: Number(player.careerStrikeouts || 0), careerHBP: Number(player.careerHBP || 0),
       careerPitchingWins: Number(player.careerPitchingWins || 0), careerPitchingLosses: Number(player.careerPitchingLosses || 0),
     })),
+    organizationalAwards: finalizedOrganizationAwards(data),
     awards: (data.leagueExtras?.awards || []).filter((a) => a?.winner && (!a.season || a.season === (data.activeSeasonName || "Season 4"))).map((a)=>({...a})),
     postseasonAwards: (data.leagueExtras?.postseasonAwards || []).filter(a => a?.winner && (!a.season || a.season === (data.activeSeasonName || "Season 4"))).map(a=>({...a})),
     awardsAddress: (data.leagueExtras?.awardsAddresses || []).find(a=>a.season === (data.activeSeasonName || "Season 4")) || null,

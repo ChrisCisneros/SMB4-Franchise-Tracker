@@ -1,3 +1,4 @@
+import {winterDecisions} from './offseasonDecisions';
 import {storageKey} from './sponsorships';
 export const offseasonLength = 14;
 const topics = [
@@ -8,7 +9,7 @@ const topics = [
 ];
 const n = value => Number(value) || 0;
 
-export function offseasonEdition(data, season, day) {
+export function offseasonEdition(data, season, day, run) {
   const archive = (data.seasonHistory || []).find(s => (s.seasonName || s.name) === season);
   const world = archive?.leagueWorld || data.leagueExtras?.nmlbAutonomy;
   const businesses = Object.values(world?.businesses || {});
@@ -35,7 +36,8 @@ export function offseasonEdition(data, season, day) {
     () => `${games.length?Math.round(total('attendance')/games.length).toLocaleString()+' average attendance across tracked home dates.':'Attendance projections are awaiting a recorded home date.'}`,
     () => `${data.activeSeasonName!==season?`${data.activeSeasonName} is in preparation.`:'The commissioner can prepare the next season from NMLB Official.'}`,
   ];
-  return {day,season,title:topics[day-1],detail:details[day-1]?.() || ''};
+  const work=winterDecisions(data,season,day,run);
+  return {day,season,title:topics[day-1],detail:details[day-1]?.() || '',...work};
 }
 
 export function advanceOffseason(current, season, expectedDay, edition) {
@@ -44,5 +46,20 @@ export function advanceOffseason(current, season, expectedDay, edition) {
   const saved = current.offseasonRuns?.[key] || {season,day:0,entries:{}};
   if (saved.day !== expectedDay || saved.day >= offseasonLength || edition.day!==saved.day+1 || edition.season!==season) return undefined;
   const day = saved.day + 1;
-  return {...current,offseasonSeason:season,offseasonRuns:{...current.offseasonRuns,[key]:{...saved,day,entries:{...saved.entries,['day-'+day]:edition}}}};
+  const {decisions,target,migrated,...entry}=edition;
+  const base=migrated?.day===expectedDay&&migrated.season===season&&!saved.decisions?migrated:saved;
+  return {...current,offseasonSeason:season,offseasonRuns:{...current.offseasonRuns,[key]:{...base,day,target:base.target||target||season,decisions:{...base.decisions,...decisions},entries:{...base.entries,['day-'+day]:entry}}}};
+}
+
+export function upgradeOffseasonRun(data,run){
+  if(!run?.day||run.decisions)return run;
+  let migrated={season:run.season,day:0,entries:{}};
+  for(let day=1;day<=run.day;day++){
+    const edition=offseasonEdition(data,run.season,day,migrated);
+    const old=run.entries?.['day-'+day];
+    const entry=old?{...edition,title:old.title,detail:old.detail}:edition;
+    const next=advanceOffseason({phase:'offseason',offseasonRuns:{[storageKey(run.season)]:migrated}},run.season,day-1,entry);
+    migrated=next.offseasonRuns[storageKey(run.season)];
+  }
+  return migrated;
 }

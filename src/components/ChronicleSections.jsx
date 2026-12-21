@@ -37,9 +37,10 @@ function compile(data,teams,offseasonRuns) {
     id:'stats:'+g.id,season:g.seasonName,date:g.date,title:`${short(g.homeTeamId)} draws ${g.operations.attendance.toLocaleString()}`,
     detail:`${(g.operations.peakViewers||0).toLocaleString()} peak viewers · ${formatMoney(g.operations.net)} game-day net.`,section:'Inside the Numbers',
   }));
-  const winter=Object.values(offseasonRuns||{}).flatMap(run=>Object.values(run.entries||{}).filter(Boolean).map(e=>({
-    ...e,id:`${e.season}:winter:${e.day}`,section:'Offseason Wire',
-  }))).reverse();
+  const winter=Object.values(offseasonRuns||{}).flatMap(run=>Object.values(run.entries||{}).filter(Boolean).flatMap(e=>[
+    {...e,stories:undefined,id:`${e.season}:winter:${e.day}`,section:'Offseason Wire'},
+    ...(e.stories||[]).map(story=>({...story,day:e.day,season:e.season})),
+  ])).sort((a,b)=>b.day-a.day);
   return [...new Map([...winter,...reporting,...recorded,...special,...books,...stats].map(e=>[e.id,e])).values()];
 }
 
@@ -60,8 +61,9 @@ export default function ChronicleSections({ctx}) {
     <nav className="net72-tabs" aria-label="Chronicle editorial desks">{sections.map(name=><button key={name} type="button" aria-pressed={name===section} onClick={()=>setSection(name)}>{name}</button>)}</nav>
     {['Headlines','From the Archives'].includes(section)&&anniversary.length>0&&<article className="net72-story"><h3>On this day in NMLB history</h3>{anniversary.map(story=><p key={story.id}>{story.season} · {story.title}</p>)}</article>}
     {selection.slice(0,20).map(story=><article key={story.id} className="net72-story">
-      <small>{story.section} · {story.season}{story.day?` · Day ${story.day}`:story.date?` · ${story.date}`:''}</small>
+      <small>{story.section} · {story.season}{story.day?` · Day ${story.day}`:story.date?` · ${story.date}`:''}{story.stage==='developing'?' · Developing':story.stage==='confirmed'?' · Confirmed':''}</small>
       <h3>{story.title}</h3><p>{story.detail}</p>
+      {story.thread&&scope.some(prior=>prior.thread===story.thread&&prior.day<story.day)&&<details><summary>Earlier developments</summary>{scope.filter(prior=>prior.thread===story.thread&&prior.day<story.day).map(prior=><p key={prior.id}>Day {prior.day} · {prior.title}</p>)}</details>}
     </article>)}
     {!selection.length&&<p>No articles for this desk in the selected season.</p>}
   </section>;

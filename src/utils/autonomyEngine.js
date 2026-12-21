@@ -21,7 +21,7 @@ function expectation(d,t,owner){
 }
 function hire(t,season,reason,exp){
  const id='mgr-'+t.id+'-'+reason,h=hash(id);
- return {...fields,id,name:first[h%30]+' '+last[Math.floor(h/31)%30],style:styles[h%5],careerWins:0,careerLosses:0,titles:0,seatHeat:30,seatStatus:'NEW HIRE',expectedPct:exp,approval:60,hiredSeason:season,term:2+h%2};
+ return {...fields,id,name:first[h%30]+' '+last[Math.floor(h/31)%30],style:styles[h%5],careerWins:0,careerLosses:0,titles:0,playoffAppearances:0,seatHeat:30,seatStatus:'NEW HIRE',expectedPct:exp,approval:60,hiredSeason:season,term:2+h%2};
 }
 function announce(s,t,key,title,detail,type='district'){
  const e={id:[key,t.id,type].join(':'),gameId:key,season:s.season,teamId:t.id,teamAbbr:t.abbr,type,title,detail};
@@ -37,7 +37,7 @@ function replace(s,t,key,reason,name){
  const candidate=!name&&s.pool.find(x=>x.from!==t.id&&x.released!==key);
  const next=hire(t,s.season,key,old.expectedPct);
  if(candidate){
-   for(const k of ['id','name','style','careerWins','careerLosses','titles'])next[k]=candidate[k]??next[k];
+   for(const k of ['id','name','style','careerWins','careerLosses','titles','playoffAppearances'])next[k]=candidate[k]??next[k];
    s.pool=s.pool.filter(x=>x.id!==candidate.id);
  }else if(name)next.name=name;
  const departed={...old,from:t.id,released:key,departedSeason:s.season,departure:reason,finalStatus:reason};
@@ -107,6 +107,7 @@ function setup(d,teams){
 function record(x,g,t,owner){
  const won=g.homeTeamId===t.id?+g.homeScore>+g.awayScore:+g.awayScore>+g.homeScore;
  if(g.gameType==='playoff'){
+  if(!x.playoffGames)x.playoffAppearances=num(x.playoffAppearances)+1;
   x.playoffGames++;x[won?'playoffWins':'playoffLosses']++;
   if(won&&g.championshipClinched)x.titles++;
   return;
@@ -135,7 +136,7 @@ function trade(s,t,g){
  let gross=0,net=0,units=0;
  const big=win&&(g.walkoff||g.seriesClinched);
  const rare=hash(key+t.id)%57;
- if(!b.rights||b.rights.expires<year(s.season)){
+ if((!b.rights||b.rights.expires<year(s.season))&&b.homeGames>num(b.rightsRetryAfter)){
    const majors=sponsorCatalog.filter(brand=>brand.tier==='major');
    const start=hash('park'+t.id+s.season)
    const bids=[0,1,2].map(i=>{
@@ -263,6 +264,7 @@ function apply(s,d,teams,g){
   const m=s.managers[t.id],x=m.current,prior=x.seatStatus;
   record(x,g,t,s.ownership[t.id].current);
   if(g.gameType==='playoff')continue;
+  if(x.seatStatus==='UNDER WATCH'&&prior!==x.seatStatus&&x.regularGames>=10)announce(s,t,g.id,x.name+' receives a performance review',t.abbr+' is '+x.wins+'–'+x.losses+' against a '+Math.round(x.expectedPct*40)+'-win target.','manager-review');
   if(x.seatStatus==='HOT SEAT'&&prior!==x.seatStatus)announce(s,t,g.id,x.name+' faces questions',t.abbr+' is '+x.wins+'–'+x.losses+'. “We have to give our fans a better start tomorrow.”','pressure');
   if(prior==='HOT SEAT'&&x.seatStatus!=='HOT SEAT')announce(s,t,g.id,x.name+' eases the pressure',t.abbr+' improves to '+x.wins+'–'+x.losses+'.','recovery');
   if(policy(d,t)||m.changed===s.season||x.regularGames<20)continue;

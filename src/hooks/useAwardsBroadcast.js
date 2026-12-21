@@ -1,5 +1,6 @@
+import {installWinterDecisions} from '../utils/offseasonDecisions';
 import {storageKey} from '../utils/sponsorships';
-import {advanceOffseason,offseasonEdition,offseasonLength} from '../utils/offseason';
+import {advanceOffseason,offseasonEdition,offseasonLength,upgradeOffseasonRun} from '../utils/offseason';
 import {useEffect,useRef,useState} from 'react';
 import {onValue,ref,runTransaction} from 'firebase/database';
 import {db} from '../firebase';
@@ -23,7 +24,8 @@ export default function useAwardsBroadcast({data,controlsUnlocked,setData,syncLe
   const offseasonRun=shared?.offseasonRuns?.[storageKey(offseasonSeason)];
   const nextOffseasonDay=()=>{
     const day=offseasonRun?.day||0;
-    const edition=offseasonEdition(data,offseasonSeason,day+1);
+    const migrated=upgradeOffseasonRun(data,offseasonRun);
+    const edition={...offseasonEdition(data,offseasonSeason,day+1,migrated),...(migrated!==offseasonRun?{migrated}:{})};
     return mutate(current=>advanceOffseason(current,offseasonSeason,day,edition));
   };
   const canControl=Boolean(controlsUnlocked&&active&&session.owner===operator.current);
@@ -57,12 +59,13 @@ export default function useAwardsBroadcast({data,controlsUnlocked,setData,syncLe
       setError('Advance the offseason through Day 14 in League Life before starting Opening Day.');
       return false;
     }
+    if(phase==='regular'&&shared?.phase==='offseason'&&data.activeSeasonName===offseasonSeason){setError('Prepare the next season before starting Opening Day.');return false;}
     if(phase==='regular'&&(data.currentGame?.gameType==='playoff'||(data.games||[]).some(g=>g?.gameType==='playoff'&&g?.seasonName===data.activeSeasonName))){window.alert('Archive the finished season, reset season stats and rename the new season before beginning its regular-season presentation.');return;}
     if(!controlsUnlocked||!ready)return;
     if(phase==='regular'){
       const season=data.activeSeasonName||'Season 4';
       const hasGames=(data.games||[]).some(g=>g?.seasonName===season)||(data.teams||[]).some(t=>Number(t.wins||0)+Number(t.losses||0)>0);
-      const patch={seasonPhase:'regular',postseasonStartedAt:'',...(!hasGames?{seasonDayIndex:null}:{})};
+      const patch={...installWinterDecisions(data,upgradeOffseasonRun(data,offseasonRun)),seasonPhase:'regular',postseasonStartedAt:'',...(!hasGames?{seasonDayIndex:null}:{})};
       const next={...data.leagueExtras,...patch};
       if(!(await syncLeagueExtrasToFirebase?.(next))){setError('Could not prepare regular-season settings. The offseason is still active.');return false;}
       setData(prev=>({...prev,leagueExtras:{...prev.leagueExtras,...patch}}));

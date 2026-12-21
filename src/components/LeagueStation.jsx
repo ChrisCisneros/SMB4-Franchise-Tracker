@@ -1,10 +1,11 @@
+import OrganizationalHonors from './OrganizationalHonors';
 import {MemoryDesk,ClubMarket,ManagerRoom} from './MemoryDesk'
 import LeagueCalendar from './LeagueCalendar';
 import {Fans} from './SupporterCard';
 import React,{useMemo,useState} from 'react';
 import {getAutonomyState,appointManager} from '../utils/autonomyEngine';
 import {fanBook} from '../utils/supporterLife';
-import {worldFinals,ownerProfile,rivalryRows,worldHash} from '../utils/livingWorld';
+import {worldFinals,franchiseOwner,rivalryRows,worldHash} from '../utils/livingWorld';
 import {getTeamColorsByAbbr} from '../config/teamColors';
 import {trophiesFor} from '../utils/plazaProfiles';
 import {HeritageExhibits} from './LivingWorldDesk';
@@ -50,7 +51,7 @@ function Market({s,t,teams}){
  <Wire teams={teams} events={s.events.filter(e=>e.teamId===t.id&&!e.type?.startsWith('manager')).slice(0,4)}/></>;
 }
 function Office({ctx,s,t,choose}){
- const {teams,data}=ctx,m=s.managers[t.id],x=m.current,o=ownerProfile(t);
+ const {teams,data}=ctx,m=s.managers[t.id],x=m.current,o=franchiseOwner(data,t);
  const [name,setName]=useState(''),[message,report]=useState('');
  async function save(){
   if(!name.trim()||!ctx.controlsUnlocked||!m.manual)return;
@@ -65,6 +66,8 @@ function Office({ctx,s,t,choose}){
  {m.manual&&ctx.controlsUnlocked&&<div><input value={name} placeholder="New manager name" maxLength={50} onChange={e=>setName(e.target.value)}/><button disabled={!name.trim()||message==='Saving…'} onClick={save}>Appoint manager</button> {message}</div>}
  <p>{data.leagueExtras?.makingHistory?.autoManagers===false?'Automatic changes paused in Franchises.':'Automatic changes enabled outside the calendar club.'}</p>
  <h3>Pressure around the league</h3>{[...teams].sort((a,b)=>s.managers[b.id].current.seatHeat-s.managers[a.id].current.seatHeat).map(team=>{const r=s.managers[team.id];return <button key={team.id} onClick={()=>choose(team.id)}>{team.abbr} {r.manual?'Manual':r.current.seatHeat+'%'}</button>})}
+ <details><summary>Manager career leaders</summary>
+ {[...new Map(Object.values(s.managers).flatMap(office=>[...office.history,office.current]).sort((a,b)=>a.careerWins-b.careerWins).map(manager=>[manager.id,manager])).values()].sort((a,b)=>b.careerWins-a.careerWins).slice(0,20).map(manager=><p key={manager.id}>{manager.name} · {manager.careerWins}–{manager.careerLosses} · {manager.titles} titles</p>)}</details>
  <h3>Transactions</h3><Wire events={s.moves.slice(0,6)} teams={teams}/></>;
 }
 function Heritage({t,s,data,teams,finals}){
@@ -93,10 +96,11 @@ function Archive({data,teams}){
  return <><select value={i} onChange={e=>set(+e.target.value)}>{data.seasonHistory.map((v,j)=><option key={j} value={j}>{v.name||v.seasonName}</option>)}</select>
  <h2>{a.name} • {a.championAbbr||'—'} champions</h2>
  <div className="ls-grid"><article><small>FINAL STANDINGS • WINS</small>{[...(a.teams||[])].sort((x,y)=>y.wins-x.wins).map(x=><p className="ls-row" key={x.id}>{x.abbr} <b>{x.wins}–{x.losses}</b></p>)}</article>
- <article><small>AWARDS NIGHT</small>{[...(a.awards||[]),...(a.postseasonAwards||[])].map((x,j)=><p key={j}>{x.award||x.category} • {x.winner}</p>)}
+ <article><small>AWARDS NIGHT</small>{[...(a.awards||[]),...(a.postseasonAwards||[]),...(a.organizationalAwards||[])].map((x,j)=><p key={j}>{x.award||x.category} • {x.winner}</p>)}
  <h3>Headlines</h3>{(a.leagueWorld?.events||[]).slice(0,8).map(x=><p key={x.id}>{x.title}</p>)}
+ {(a.leagueWorld?.archiveEvents||[]).filter(e=>/manager|commercial|rights|construction/.test(e.type)).slice(0,8).map(e=><p key={e.id}>{e.title}</p>)}
  {(data.leagueExtras?.makingHistory?.events||[]).filter(e=>e.season===a.seasonName).slice(0,6).map(e=><p key={e.id}>{e.label} • {e.teamAbbr}</p>)}</article>
- <article><small>RESULTS</small><div className="ls-scroll">{(a.games||[]).filter(g=>g.status==='Final').map((g,j)=><p key={j}>{score(g,a.teams||teams)} {g.walkoff?'• Walk-off':''}</p>)}</div></article></div>
+ <article><small>RESULTS</small><div className="ls-scroll">{(a.games||[]).filter(g=>g.status==='Final').sort((x,y)=>Number(y.gameType==='playoff')-Number(x.gameType==='playoff')).map((g,j)=><p key={j}>{score(g,a.teams||teams)} {g.walkoff?'• Walk-off':''}</p>)}</div></article></div>
  {a.leagueWorld&&<details><summary>Season economy</summary>{Object.values(a.leagueWorld.businesses||{}).map(b=><p key={b.teamId}>{teams.find(t=>t.id===b.teamId)?.abbr} • {money(b.localNet)} net</p>)}</details>}</>;
 }
 function CommunityStage({rows,season}){
@@ -166,6 +170,6 @@ export default function LeagueStation({ctx}){
  {tab==='Supporters'&&<Fans key={t.id} {...{data,t,teams,s}}/>}
  {tab==='Heritage'&&<Heritage {...{t,s,data,teams,finals}}/>}
  {tab==='Time Machine'&&<Archive {...{data,teams}}/>}
- {tab==='Honors'&&<Honors {...{s,teams,data}}/>}
+ {tab==='Honors'&&<><OrganizationalHonors ctx={ctx}/><Honors {...{s,teams,data}}/></>}
  </section>;
 }

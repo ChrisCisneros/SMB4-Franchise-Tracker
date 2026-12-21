@@ -1,3 +1,4 @@
+import {finalizedOrganizationAwards} from '../utils/organizationalAwards';
 import React,{useEffect} from 'react';
 import {createPortal} from 'react-dom';
 
@@ -13,7 +14,7 @@ export function buildAwardsAddress(data){
   ];
   if(leader)paragraphs.push(`We recognize ${leader.name||leader.abbr} for setting the pace with ${Number(leader.wins||0)} regular-season wins and a ${Number(leader.losses||0)}-loss record.${champion?` Congratulations also to ${champion.name||champion.abbr}, our World Series champions.`:''}`);
   else if(champion)paragraphs.push(`Congratulations to ${champion.name||champion.abbr}, our World Series champions.`);
-  paragraphs.push('Every comeback, every close game, and every milestone has added to our shared history. Congratulations to all our players and clubs. Tonight, we recognize those whose individual achievements have earned special honors. Let the awards begin.');
+  paragraphs.push('Every comeback, every close game, and every milestone has added to our shared history. Congratulations to all our players and clubs. Tonight, we recognize those whose achievements on the field and around the league have earned special honors. Let the awards begin.');
   return paragraphs;
 }
 
@@ -22,7 +23,7 @@ export function buildAwardsBroadcast(data){
   const current=x=>x?.winner&&(!x.season||x.season===season);
   const regular=(data.leagueExtras?.awards||[]).filter(current).map(x=>({...x,scope:x.scope||'REGULAR SEASON'}));
   const postseason=(data.leagueExtras?.postseasonAwards||[]).filter(current).map(x=>({...x,scope:'POSTSEASON'}));
-  const awards=[...regular,...postseason].map(x=>({name:x.award||'Season Honor',person:x.winner,scope:x.scope,category:x.category||'',icon:x.icon||'🏆',teamAbbr:x.teamAbbr||'NMLB',note:x.note||x.stat||''}));
+  const awards=[...regular,...postseason,...finalizedOrganizationAwards(data,season)].map(x=>({name:x.award||'Season Honor',person:x.winner,scope:x.scope,category:x.category||'',icon:x.icon||'🏆',teamAbbr:x.teamAbbr||'NMLB',note:x.note||x.stat||''}));
   const saved=(data.leagueExtras?.awardsAddresses||[]).find(x=>x.season===season);
   const address=Array.isArray(saved?.paragraphs)&&saved.paragraphs.length?saved:{season,paragraphs:buildAwardsAddress(data)};
   return {season,awards,address};
