@@ -1,0 +1,129 @@
+.connected-dashboard-stage {
+  display: block;
+}
+.is-connected-park {
+  width: 100%;
+  max-width: none;
+}
+.connected-park-stage {
+  position: relative;
+  aspect-ratio: var(--park-aspect);
+  isolation: isolate;
+  border-radius: 12px;
+  background: #242d37;
+}
+.connected-park-backdrop {
+  position: absolute;
+  inset: 0;
+}
+.connected-park-backdrop .nmlb74-crowd {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 12px;
+  display: block;
+}
+.connected-park-backdrop .meet713,
+.connected-park-backdrop .v77-inspect,
+.connected-park-backdrop > small {
+  position: absolute;
+  z-index: 5;
+  left: 1%;
+  bottom: 1%;
+  width: fit-content;
+}
+.connected-park-backdrop .v77-inspect { bottom: 7%; }
+.connected-park-backdrop > small { right: 1%; left: auto; }
+.live-field-shell.is-connected-park .connected-park-stage > .live-field {
+  position: absolute;
+  left: var(--field-left);
+  top: var(--field-top);
+  width: var(--field-width);
+  height: var(--field-height);
+  max-width: none;
+  aspect-ratio: auto;
+  overflow: visible;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent !important;
+}
+.is-connected-park .live-field::before,
+.is-connected-park .live-field::after,
+.is-connected-park .lb-field-brand,
+.is-connected-park .net72-crowd,
+.is-connected-park .v77-field-mark,
+.is-connected-park .field-infield-dirt,
+.is-connected-park .field-grass-diamond {
+  display: none;
+}
+.is-connected-park.is-broadcast .live-field { pointer-events: none; }
+.is-connected-park .field-play-trail { overflow: visible; }
+.connected-park-operator .live-field-shell { margin-inline: 0; }
+.live-field-shell.is-connected-park.has-park-geometry .field-base {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  font-size: 8px;
+}
+.live-field-shell.is-connected-park.has-park-geometry .field-base-home {
+  width: 26px;
+  height: 21px;
+  min-height: 21px;
+}
+.live-field-shell.is-connected-park.is-interactive .field-base::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+@media (max-width: 650px) {
+  .live-field-shell.is-connected-park.has-park-geometry .field-base {
+    width: 17px;
+    min-height: 17px;
+    height: 17px;
+    font-size: 6px;
+  }
+  .live-field-shell.is-connected-park.has-park-geometry .field-base-home {
+    width: 20px;
+    height: 16px;
+    min-height: 16px;
+  }
+  .live-field-shell.is-connected-park .field-runner,
+  .live-field-shell.is-connected-park .lb-fielder {
+    scale: .72;
+  }
+}
+
+.bp751-stand-viewport.is-zoomed .connected-park-stage { min-width: 1200px; }
+.bp751-stand-viewport.is-zoomed .connected-park-backdrop canvas { min-width: 0; }
+
+.connected-seating-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  list-style: none;
+  padding: 0 .75rem;
+  color: #d5deee;
+  font-size: .75rem;
+}
+.connected-seating-key li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+.connected-seating-key i {
+  width: .72rem;
+  height: .5rem;
+  border-radius: 2px;
+}
+@media (min-width: 1150px) {
+  .dashboard-v3-home > .v3-dashboard-main-grid.connected-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 22%, 340px) !important;
+  }
+  .connected-dashboard-grid > .v3-dashboard-rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

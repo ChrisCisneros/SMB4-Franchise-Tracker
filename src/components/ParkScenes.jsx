@@ -25,11 +25,11 @@ export function FieldCrew({game:g,inningBreak}){
 function Pedestrian({x,y,shirt,child=false}){
  return <g transform={'translate('+x+' '+y+') scale('+(child?.75:1)+')'}><path d="M-3 5l-2 11M3 5l3 11" stroke="#192638" strokeWidth="4"/><rect x="-6" y="-3" width="12" height="12" rx="3" fill={shirt}/><circle cy="-8" r="5" fill="#ba805d"/><path d="M-6 -10q6 -10 12 0h4" fill={shirt} stroke={shirt} strokeWidth="2"/></g>
 }
-export function StreetScene({final,color,rain,night,won}){
+export function StreetScene({final,color,rain,night,won,performer=false}){
  return <g className="street713">
  {rain&&[120,370,630].map(x=><ellipse key={x} cx={x} cy="288" rx="44" ry="4" fill="#92c5d977"/>)}
  {[0,1,2].map(i=><g key={i} className="car713" style={{animationDelay:-i*7+'s'}}><path d="M0 324v-13l16-3 10-10h33l13 11 14 4v11Z" fill={['#c75444','#dbb34b','#5887b4'][i]}/><path d="M21 308l8-8h27l10 8" fill="#14203b"/><circle cx="18" cy="324" r="6"/><circle cx="70" cy="324" r="6"/>{night&&<path d="M85 315l48 12h-48" fill="#fff19870"/>}</g>)}
- <Pedestrian x={66} y={267} shirt="#cea055"/><path d="M70 270l19-16" stroke="#553a29" strokeWidth="5"/><ellipse cx="68" cy="271" rx="9" ry="6" fill="#ca7242"/><text x="82" y="248" fontSize="17" fill="white" className="note713">♫</text>
+ {performer&&<><Pedestrian x={66} y={267} shirt="#cea055"/><path d="M70 270l19-16" stroke="#553a29" strokeWidth="5"/><ellipse cx="68" cy="271" rx="9" ry="6" fill="#ca7242"/><text x="82" y="248" fontSize="17" fill="white" className="note713">♫</text></>}
  <Pedestrian x={735} y={264} shirt="#3c6889"/><rect x="706" y="264" width="62" height="17" fill={color}/><text x="737" y="276" fontSize="10" textAnchor="middle" fill="white" stroke="black" strokeWidth=".4">CLUB CAPS</text>
  <Pedestrian x={696} y={268} shirt={color}/><Pedestrian x={684} y={269} shirt="#bb8643" child/>
  {final&&won&&Array.from({length:20},(_,i)=><rect key={i} x={180+i*21} y={284+i%6} width="4" height="2" fill={i%2?color:'#f6d784'}/>)}

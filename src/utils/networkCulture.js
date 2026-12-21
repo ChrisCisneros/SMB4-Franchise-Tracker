@@ -50,7 +50,19 @@ export function networkFinals(data){const seen=new Set();return [...(data.games|
 // The playlist is stable for a given pool, and each sponsor appears once per cycle.
 export function commercialPlaylist(ads=[],random=Math.random,previousCategory=''){
  const unique=[...new Map(ads.map(a=>[a.id,a])).values()];const groups=new Map();const category=a=>a.category==='finance'||a.category==='insurance'?'money':a.category==='travel'||a.category==='airlines'||a.category==='hotels'?'travel':a.category||a.theme||'house';
- const promos=unique.filter(a=>a.campaign);for(const ad of unique.filter(a=>!a.campaign)){const c=category(ad);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(ad);}
- for(const row of groups.values())for(let i=row.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[row[i],row[j]]=[row[j],row[i]];}
- const ordered=[];let last=previousCategory;while(groups.size){const choices=[...groups.keys()].filter(c=>c!==last);const eligible=choices.length?choices:[...groups.keys()];eligible.sort((a,b)=>groups.get(b).length-groups.get(a).length);const best=groups.get(eligible[0]).length;const tied=eligible.filter(c=>groups.get(c).length===best);const c=tied[Math.floor(random()*tied.length)];const row=groups.get(c);ordered.push(row.pop());if(!row.length)groups.delete(c);last=c;}if(!promos.length)return ordered;const result=[];for(let i=0;i<ordered.length;i++){if(i%7===0)result.push(promos[Math.floor(i/7)%promos.length]);result.push(ordered[i]);}for(const p of promos)if(!result.some(a=>a.id===p.id))result.push(p);return result.length?result:promos;
+ const promos=unique.filter(a=>a.campaign||a.cta==='EVENT GUIDE'||a.id==='founders23');
+ const shuffle=row=>{for(let i=row.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[row[i],row[j]]=[row[j],row[i]];}return row;};
+ shuffle(promos);
+ // Avoid repeating the same giveaway in adjacent promotion slots where possible.
+ const promoKind=a=>String(a.campaign?.promo?.giveaway||a.campaign?.promo?.merch||a.title||'').toLowerCase().replace(/founders/g,'legacy');
+ const spread=[];while(promos.length){const prev=spread.length?promoKind(spread[spread.length-1]):'';const i=promos.findIndex(a=>promoKind(a)!==prev);spread.push(promos.splice(i<0?0:i,1)[0]);}
+ const promoIds=new Set(spread.map(a=>a.id));
+ for(const ad of unique.filter(a=>!promoIds.has(a.id))){const c=category(ad);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(ad);}
+ for(const row of groups.values())shuffle(row);
+ const ordered=[];let last=previousCategory;while(groups.size){const choices=[...groups.keys()].filter(c=>c!==last);const eligible=choices.length?choices:[...groups.keys()];eligible.sort((a,b)=>groups.get(b).length-groups.get(a).length);const best=groups.get(eligible[0]).length;const tied=eligible.filter(c=>groups.get(c).length===best);const c=tied[Math.floor(random()*tied.length)];const row=groups.get(c);ordered.push(row.pop());if(!row.length)groups.delete(c);last=c;}
+ if(!spread.length)return ordered;if(!ordered.length)return spread;
+ // Distribute each promotion exactly once across the entire reel, rather than appending a promotional block.
+ const slots=Array.from({length:ordered.length+1},()=>[]);
+ const phase=random();spread.forEach((ad,i)=>slots[Math.min(ordered.length,Math.floor((i+phase)*(ordered.length+1)/spread.length))].push(ad));
+ return slots.flatMap((row,i)=>i<ordered.length?[...row,ordered[i]]:row);
 }

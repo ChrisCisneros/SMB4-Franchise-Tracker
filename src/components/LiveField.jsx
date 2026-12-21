@@ -1,3 +1,4 @@
+import {sceneStyle} from '../utils/ballparkScene';
 import {FieldCrew} from './ParkScenes'
 import {foulLineEnd} from '../utils/ballparkDay';
 import {breakToss} from '../utils/ballparkPresentation';
@@ -172,6 +173,8 @@ export default function LiveField({
   onAdvanceAll = undefined,
   compact = false,
   plannedRunners = {},
+  ballparkBackdrop = null,
+  homeRunDestination,
 }) {
   const fieldRef = useRef(null);
   const [drag, setDrag] = useState(null);
@@ -202,7 +205,7 @@ export default function LiveField({
   const parkGeometry = park?.geometry || null;
   const parkPoints = parkGeometry?.points || '';
   const hasParkGeometry = Boolean(parkPoints);
-  const pregameScene=!interactive&&["Warmup","Not Started"].includes(game?.status)?pregameProgram(game):null;
+  const pregameScene=(!interactive||ballparkBackdrop)&&["Warmup","Not Started"].includes(game?.status)?pregameProgram(game):null;
 
   useEffect(() => {
     if (!freshFieldEvent(runnerEvent)) {setRunnerAnimationId(null);return undefined;}
@@ -315,16 +318,18 @@ export default function LiveField({
     ? playMoves.flatMap((move) => [move.from, !move.out && move.to !== "home" ? move.to : null]).filter((base) => ["first", "second", "third"].includes(base))
     : []);
 
+  const homeRunTarget=playEvent?.type==='homerun'?homeRunDestination?.(playEvent):null;
   const playBallPosition = (() => {
     if (!playEvent || ["idle", "settle"].includes(playPhase)) return null;
     if (playEvent.kind === "runner" || playEvent.kind === "log-only") return null;
     if (playPhase === "pitch") return POSITIONS.pitcher;
     if (playPhase === "contact") return POSITIONS.home;
+    if(homeRunTarget)return homeRunTarget;
     return { x: playEvent.targetX ?? ball.x ?? 50, y: playEvent.targetY ?? ball.y ?? 30 };
   })();
   const playMotion = ballMotion(playEvent?.type);
-  const targetX = Number(playEvent?.targetX ?? ball.x ?? 50);
-  const targetY = Number(playEvent?.targetY ?? ball.y ?? 30);
+  const targetX = Number(homeRunTarget?.x ?? playEvent?.targetX ?? ball.x ?? 50);
+  const targetY = Number(homeRunTarget?.y ?? playEvent?.targetY ?? ball.y ?? 30);
   const startPoint = playEvent?.kind==='pickoff'?POSITIONS.pitcher:POSITIONS.home;
   const midX = (50 + targetX) / 2;
   const naturalMidY = (startPoint.y + targetY) / 2;
@@ -360,10 +365,10 @@ export default function LiveField({
   const inningBreak=!pregameScene&&game?.status==='Live'&&/^(mid|end)/i.test(game.inningStatus||'')&&['idle','settle'].includes(playPhase);
 
   return (
-    <div className={`live-field-shell ${compact ? "is-compact" : ""} ${interactive ? "is-interactive" : "is-broadcast"} ${hasParkGeometry ? "has-park-geometry" : ""} ${playEvent?.type?`play-${playEvent.type}`:''}`} style={fieldVars}>
+    <div className={`live-field-shell ${ballparkBackdrop?'is-connected-park':''} ${compact ? "is-compact" : ""} ${interactive ? "is-interactive" : "is-broadcast"} ${hasParkGeometry ? "has-park-geometry" : ""} ${playEvent?.type?`play-${playEvent.type}`:''}`} style={fieldVars}>
       <div className="live-field-header">
         <div>
-          <span className="live-field-kicker">NMLB GAMECAST · LIVE FIELD</span>
+          <span className="live-field-kicker">{ballparkBackdrop?"NMLB GAMECAST · LIVE BALLPARK":"NMLB GAMECAST · LIVE FIELD"}</span>
           <strong>{interactive ? "GameCast operator field" : "Animated broadcast view"}</strong>
           {park?.name && <small className="live-field-venue">{park.name}</small>}
         </div>
@@ -413,6 +418,8 @@ export default function LiveField({
         </>
       )}
 
+      <div className={ballparkBackdrop?'connected-park-stage':'field-only-stage'} style={ballparkBackdrop?sceneStyle:undefined}>
+        {ballparkBackdrop&&<div className="connected-park-backdrop">{ballparkBackdrop}</div>}
       <div
         ref={fieldRef}
         className={`live-field play-phase-${playPhase} ${crowdHeat>=75?"crowd-electric":""}`}
@@ -420,14 +427,14 @@ export default function LiveField({
         onPointerUp={finishDrag}
         onPointerCancel={() => setDrag(null)}
       >
-        {hasParkGeometry && (
+        {hasParkGeometry && !ballparkBackdrop && (
           <svg className="field-park-geometry" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <defs><pattern id={`v77-mow-${interactive?'operator':'broadcast'}`} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(27)"><rect width="12" height="12" fill="#17653a"/><rect width="6" height="12" fill="#ffffff" opacity=".035"/></pattern></defs><polygon className="field-park-turf" points={parkPoints} style={{fill:`url(#v77-mow-${interactive?'operator':'broadcast'})`}} />
             <polygon className="field-park-warning" points={parkPoints} />
             <polygon className="field-park-wall" points={parkPoints} />{[POSITIONS.third,POSITIONS.first].map((base,i)=>{const end=foulLineEnd(parkPoints,POSITIONS.home,base);return <line key={i} x1={POSITIONS.home.x} y1={POSITIONS.home.y} x2={end.x} y2={end.y} stroke="#f4ead5" strokeWidth=".35"/>})}
           </svg>
         )}
-        {!interactive&&<FieldCrew game={game||{}} inningBreak={inningBreak}/>}<div className="field-warning-track" />
+        {!interactive&&!ballparkBackdrop&&<FieldCrew game={game||{}} inningBreak={inningBreak}/>}<div className="field-warning-track" />
         <div className="field-outfield-arc" />
         <div className="field-infield-dirt" />
         <div className="field-grass-diamond" />
@@ -437,7 +444,7 @@ export default function LiveField({
         <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>{crowdFull>0&&<div className="net72-crowd" aria-label={`Simulated crowd: ${crowdFull}% full`}><span>◉ {crowdHeat>=75?"ELECTRIC":"CROWD"}</span><i style={{width:`${Math.min(100,Math.max(0,crowdFull))}%`}}/></div>}
         {!pregameScene&&fielderPositions().map(spot=>{const moving=chase===spot.id;const receiver=throwBack&&spot.id===throwBack.receiver;const p=receiver?throwBack.to:spot.id==='C'?(moving?{x:targetX,y:targetY}:{x:spot.x,y:spot.y}):legalFielderPoint(moving?targetX:spot.x,moving?targetY:spot.y,parkPoints);return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''} ${receiver?'v771-glove':''} ${moving&&playPhase==='runners'&&playEvent?.highlight?/Diving|Sliding/.test(playEvent.highlight)?'v771-dive':/Robbed|Wall/.test(playEvent.highlight)?'v771-leap':'v771-glove':''} ${playPhase==='idle'&&game?.status!=='Delay'?'v771-idle-player':''}`} style={{left:`${p.x}%`,top:`${p.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`,'--idle-delay':`${spot.x*.07}s`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
 
-        {pregameScene&&<div className="bp76-pregame-scene" aria-label={pregameScene}><b>{pregameScene}</b>{(pregameScene==='AUTOGRAPH SESSION'?[[32,79],[38,84],[65,79],[70,82]]:pregameScene==='FIELD PREPARATION'?[[39,69],[61,69],[50,53]]:['GATES OPEN','GATES CLOSED'].includes(pregameScene)?[]:[[50,70],[53,84],[35,44],[65,44],[50,32]]).map(([x,y],i)=><div key={i} className="bp76-pregame-person" style={{left:`${x}%`,top:`${y}%`,'--delay':`${i*.35}s`,'--uniform':pregameScene==='FIELD PREPARATION'?'#d0a54c':fieldingColors?.main,'--uniform-border':fieldingColors?.border||'#172130'}}><PlayerGlyph runner/>{pregameScene==='AUTOGRAPH SESSION'&&<span>✎</span>}{pregameScene==='FIELD PREPARATION'&&<span>▰</span>}</div>)}</div>}
+        {pregameScene&&<div className="bp76-pregame-scene" aria-label={pregameScene}>{!ballparkBackdrop&&<b>{pregameScene}</b>}{(pregameScene==='AUTOGRAPH SESSION'?[[32,79],[38,84],[65,79],[70,82]]:pregameScene==='FIELD PREPARATION'?[[39,69],[61,69],[50,53]]:['GATES OPEN','GATES CLOSED'].includes(pregameScene)?[]:[[50,70],[53,84],[35,44],[65,44],[50,32]]).map(([x,y],i)=><div key={i} className="bp76-pregame-person" style={{left:`${x}%`,top:`${y}%`,'--delay':`${i*.35}s`,'--uniform':pregameScene==='FIELD PREPARATION'?'#d0a54c':fieldingColors?.main,'--uniform-border':fieldingColors?.border||'#172130'}}><PlayerGlyph runner/>{pregameScene==='AUTOGRAPH SESSION'&&<span>✎</span>}{pregameScene==='FIELD PREPARATION'&&<span>▰</span>}</div>)}</div>}
         {interactive&&!playingRunners&&Object.keys(plannedRunners).length>0&&<svg className="v771-run-plan" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{Object.entries(plannedRunners).map(([origin,destination])=>{const target=destination==='out'?({first:'second',second:'third',third:'home'}[origin]):destination;const points=runnerRoute(origin==='batter'?'home':origin,target);return points.length>1?<g key={origin}><polyline points={points.map(p=>`${p.x},${p.y}`).join(' ')} fill="none" stroke="#ffe09a" strokeWidth=".8" strokeDasharray="2 2"/><circle cx={POSITIONS[target].x} cy={POSITIONS[target].y} r="3" fill="none" stroke="#ffe09a" strokeWidth=".7"/></g>:null;})}</svg>}
         {inningBreak&&!interactive&&<>{toss&&Date.now()-toss.at<5000&&<div key={toss.id} className="v771-souvenir-toss" aria-label="Player tosses a souvenir baseball into the stands"/>}<div className="v771-groundkeeper" aria-hidden="true"><PlayerGlyph runner/><span>▰</span></div><div className="v771-warmup-throw warmup-a"/><div className="v771-warmup-throw warmup-b"/><div className="v771-warmup-throw warmup-c"/></>}
         {showTrail && (
@@ -558,6 +565,7 @@ export default function LiveField({
         </div>
       </div>
 
+      </div>
       <div className="live-field-footer">
         {interactive ? (
           <><span>Drag the ball and plan runners, then use Start Play beside the field.</span><span>The ball resets automatically after 7 seconds.</span></>

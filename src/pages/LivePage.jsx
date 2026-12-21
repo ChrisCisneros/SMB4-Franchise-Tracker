@@ -3,7 +3,7 @@ import {draftKey,projectRunners,HIGHLIGHTS,BASES} from '../utils/playChoreograph
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
 import { renderInningCell } from "../utils/gameDisplay";
-import LiveField from "../components/LiveField";
+import BallparkLive from "../components/BallparkLive";
 import { buildBallparkProfile } from "../utils/ballparkLifeUtils";
 
 export default function LivePage({ ctx }) {
@@ -404,21 +404,20 @@ export default function LivePage({ ctx }) {
           <div className={showFieldMode?"bp76-operator-layout":""}>
           {showFieldMode && (
             <div className="field-command-layout">
-              <VisualBoundary label="GameCast"><LiveField
-              game={currentGame}
-              battingColors={battingBaseColors}
-              fieldingColors={currentGame.half==='Top'?homeColors:awayColors}
-              park={activePark}
-              interactive
-              onRunnerMove={planRunner}
-              plannedRunners={planned}
-              onRunnerRemove={base=>planRunner(base,"out")}
-              onRunnerSteal={stealFieldRunner}
-              onBallDrop={dropFieldBall}
-              onBallResult={updateFieldBallResult}
-              onToggleBase={updateBases}
-              onClearBall={clearFieldBall}
-              onAdvanceAll={planAdvance}
+              <VisualBoundary label="Ballpark"><BallparkLive data={ctx.data} teams={ctx.teams} game={currentGame} fieldProps={{
+              battingColors:battingBaseColors,
+              fieldingColors:currentGame.half==='Top'?homeColors:awayColors,
+              park:activePark,
+              interactive:true,
+              onRunnerMove:planRunner,
+              plannedRunners:planned,
+              onRunnerRemove:base=>planRunner(base,"out"),
+              onRunnerSteal:stealFieldRunner,
+              onBallDrop:dropFieldBall,
+              onBallResult:updateFieldBallResult,
+              onToggleBase:updateBases,
+              onClearBall:clearFieldBall,
+              onAdvanceAll:planAdvance}}
               /></VisualBoundary>
 
               

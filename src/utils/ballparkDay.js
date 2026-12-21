@@ -17,6 +17,7 @@ export function fanWardrobe(fan,visits,team){const count=Math.max(0,Number(visit
 
 export function lockRaffle(plan,game,seats=[]){if(game.dayRaffle?.winning)return game.dayRaffle;const raffle=raffleFor(plan,game);if(!raffle?.winning)return null;const winner=seats.length?seats[raffle.seed%seats.length]:null;return {...raffle,winnerSeat:winner?.i??null,winnerSide:winner?.side??null};}
 
+export const raffleDeparture = 30000;
 export const raffleArrival = 46000;
 export const raffleEnd = 53000;
 const raffleStages = [
@@ -25,12 +26,12 @@ const raffleStages = [
   [11000, 'The winner reads their number'],
   [17000, 'It’s a match!'],
   [22000, 'Their section cheers'],
-  [30000, 'Winner heads to the plaza'],
+  [raffleDeparture, 'Winner heads to the plaza'],
   [raffleArrival, 'Prize claimed at the plaza'],
 ];
 
-export function raffleStage(elapsed) {
-  return raffleStages.findLast(([start]) => elapsed >= start)?.[1] || '';
+export function raffleStage(elapsed, arrival=raffleArrival) {
+  return raffleStages.findLast(([start]) => elapsed >= (start===raffleArrival?arrival:start))?.[1] || '';
 }
 
 export function raffleProgress(key) {
@@ -41,9 +42,9 @@ export function raffleProgress(key) {
   }
 }
 
-export function saveRaffleProgress(key, elapsed, seat) {
+export function saveRaffleProgress(key, elapsed, seat, arrival=raffleArrival) {
   try {
-    sessionStorage.setItem('nmlb-raffle:' + key, JSON.stringify({elapsed, seat}));
+    sessionStorage.setItem('nmlb-raffle:' + key, JSON.stringify({elapsed, seat, arrival}));
   } catch {
     // The live presentation still works with storage disabled.
   }

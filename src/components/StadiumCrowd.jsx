@@ -1,7 +1,10 @@
+import {activeSponsorships} from '../utils/sponsorships';
+import {sceneWidth,sceneHeight,sceneWalkDuration,sceneTripAt,arrivalItinerary,itineraryDuration} from '../utils/ballparkScene';
+import {drawBallparkScene,paintPark} from './drawBallparkScene';
 import {regulars} from '../utils/regulars'
 import {HOMER_REVEAL_MS,homerAnticipation,eventDecor} from '../utils/ballparkRefinement';
 import {seatingLayout,venueProfile,landscapeShapes,traditionPose,mosaicGroup,venueArchitecture} from '../utils/venueLayout';
-import {raffleFor,gameClockSummary,raffleStage,raffleProgress,saveRaffleProgress,raffleArrival,raffleEnd} from '../utils/ballparkDay';
+import {raffleFor,gameClockSummary,raffleStage,raffleProgress,saveRaffleProgress,raffleArrival,raffleEnd,raffleDeparture} from '../utils/ballparkDay';
 import {mosaicEligible,mosaicPixel} from '../utils/parkAtmosphere';
 import {visualBudget,smoothCost} from '../utils/visualBudget';
 import {presentationDuration,homeBoardEvent,tossRecipient,mascotProfile,franchiseCheers} from '../utils/ballparkPresentation';
@@ -18,7 +21,7 @@ const circle=(c,x,y,r,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(x,y,r,0,Math.
 function line(c,x,y,a,b,color,width=1){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke()}
 function txt(c,str,x,y,size=12,color='#fff',weight=700){c.font=`${weight} ${size}px system-ui,sans-serif`;c.fillStyle=color;c.textAlign='center';c.fillText(String(str??'').replace(/\b(?:undefined|null)\b/gi,'').trim()||'NMLB',x,y)}
 function fitted(c,str,x,y,max,size=11,color='#fff'){c.font=`800 ${size}px system-ui`;while(c.measureText(str).width>max&&size>5){size--;c.font=`800 ${size}px system-ui`;}txt(c,str,x,y,size,color,800)}
-function person(c,s,x,y,palette,{stand=0,arms=0,sway=0,walk=0,carrying=false,flag=false,towel=false,phone=false,sad=false,ball=false,alpha=1,shirtOverride=null,merch=-1,number=null,prop=null,talk=false,sleepy=false,eating=false,umbrella=false,coat=false,clap=null,wide=false,rippleCard=null}={}){
+function person(c,s,x,y,palette,{stand=0,arms=0,sway=0,walk=0,carrying=false,flag=false,towel=false,phone=false,sad=false,ball=false,alpha=1,shirtOverride=null,merch=-1,number=null,prop=null,talk=false,sleepy=false,eating=false,umbrella=false,coat=false,clap=null,wide=false,rippleCard=null,shoppingBag=false,foodKind=0,mealFraction=1}={}){
  const color=shirtOverride||(s.side==='neutral'?neutral[s.look%neutral.length]:(s.side==='away'?[palette.main,'#a7a9ad',palette.alt,'#c9cace',palette.main]:[palette.main,palette.main,palette.alt,'#e9e4da',palette.alt,palette.main,'#81858a'])[s.look%(s.side==='away'?5:7)]),skin=skins[s.look%skins.length];
  c.save();c.globalAlpha=alpha;c.translate(x+sway,y-stand);c.rotate(sway*.015);const child=s.look%23===0;c.scale(child?.74:1,child?.78:1);if(s.look%13===0&&!child)c.scale(1.12,1.04);
  c.fillStyle='#0a102650';c.beginPath();c.ellipse(0,8+stand,6,2,0,0,Math.PI*2);c.fill();
@@ -29,7 +32,13 @@ function person(c,s,x,y,palette,{stand=0,arms=0,sway=0,walk=0,carrying=false,fla
  if(merch===2){rr(c,-4.6,-2,9.2,10,2,palette.main);txt(c,String(number??(1+s.look%99)),0,5,5.4,contrastInk(palette.main),900)}
  const raise=sad?7:arms;
  line(c,-3.5,0,clap!==null?-1-5*clap:wide?-10:-6,5-raise,skin,1.7);line(c,3.5,0,clap!==null?1+5*clap:wide?10:6,5-raise,skin,1.7);
- if(carrying){const fy=eating?-6:1;rr(c,4,fy,5.5,7,1,'#e8cb91');rr(c,4,fy+2,5.5,1.8,0,'#af4c37');if(eating)line(c,3,0,4,-5,skin,1.8)}
+ if(carrying){const fy=eating?-6:1;const size=Math.max(.35,Math.min(1,mealFraction));
+  line(c,3,0,6,fy+3,skin,1.8);
+  if(foodKind===1){rr(c,4,fy,5.5,8,1,'#f3eee1');rr(c,4,fy+2,5.5,3,0,palette.main);line(c,7,fy,8,fy-4,'#f5e9b6',1);}
+  else if(foodKind===2){rr(c,3,fy+1,7,7,1,'#d94c42');for(let k=0;k<4;k++)circle(c,4+k*1.6,fy+1,1.7*size,'#fff0ac');}
+  else{rr(c,3,fy,8*size,4.5,2,'#e8cb91');rr(c,4,fy+1,6*size,2,1,'#af4c37');}
+ }
+ if(shoppingBag){rr(c,-11,2,7,9,1,'#e9d9b7');line(c,-9,2,-9,-1,'#e9d9b7',1);line(c,-9,-1,-6,2,'#e9d9b7',1);}
  if(phone)rr(c,4,-3,3.5,5,1,'#b6e1ff');if(!carrying&&!phone&&!flag&&!towel&&!prop&&s.look%31===0){rr(c,-7,-7,3.5,5,1,'#252934');rr(c,-3,-7,3.5,5,1,'#252934');line(c,-5,-5,-2,-5,'#89919d');}if(!carrying&&!phone&&!flag&&!towel&&!prop&&s.look%47===0){rr(c,5,-8,4,9,1,'#f6db9e');line(c,7,-8,7,-14,'#f6db9e',2);}if(!phone&&!carrying&&!flag&&!towel&&s.look%29===0){rr(c,-7,2,6,5,1,'#e9dfbc');line(c,-4,2,-4,7,'#8f897b',.7);}if(s.look%37===0&&!phone&&!flag&&!towel){rr(c,-4,-7,8,3,1,'#252c35');line(c,-1,-7,-1,-4,'#9da4a8',.6);}
  if(flag){line(c,6,5-raise,6,-17,palette.alt||'#fff',1.2);c.fillStyle=palette.main;c.beginPath();c.moveTo(6,-17);c.quadraticCurveTo(12,-20+sway,18,-15);c.lineTo(18,-8);c.quadraticCurveTo(12,-12-sway,6,-10);c.fill();txt(c,palette.abbr||'',12,-12,4.5,palette.text||'#fff',800)}
  if(rippleCard){rr(c,-6,-13,12,10,1,rippleCard);line(c,-4,0,-5,-4,skin,1.5);line(c,4,0,5,-4,skin,1.5);}
@@ -74,7 +83,7 @@ function background(plan,game,ads){const cv=document.createElement('canvas');cv.
  board(c,ads[0],45,18,200,28);board(c,ads[4],567,18,200,28);
  for(let i=0;i<3;i++)board(c,plan.deals?[ads[0],ads[2],ads[4]][i]:ads[i+1],26+i*254,82,249,19);
  return cv;}
-export default function StadiumCrowd(props){const {plan,home,away}=props;const canvas=useRef(null),latest=useRef(props),syncActive=useRef(null),diagnostics=useRef(null);const [inspection,setInspection]=useState(null);const [failure,setFailure]=useState(null);latest.current=props;const seats=useMemo(()=>crowdSeats(plan),[plan.key,plan.homeShare,plan.awayShare,plan.neutralShare,plan.previewAwayGroup]);const residents=useMemo(()=>regulars(props.data,home,away,seats),[seats,props.data?.games,props.data?.seasonHistory,props.data?.activeSeasonName,props.data?.leagueExtras?.nmlbAutonomy,home.id,away.id]);
+export default function StadiumCrowd(props){const {plan,home,away,unified}=props;const canvas=useRef(null),latest=useRef(props),syncActive=useRef(null),diagnostics=useRef(null);const [inspection,setInspection]=useState(null);const [failure,setFailure]=useState(null);latest.current=props;const seats=useMemo(()=>{const base=crowdSeats(plan);if(!unified)return base;const wings=[];for(const wing of ['left','right'])for(let r=0;r<7;r++)for(let c=0;c<20;c++){const t=(c+.5)/20;if(Math.abs(t-.29)<.035||Math.abs(t-.65)<.035)continue;const i=400+wings.length,source=base[(i*17+31)%400];wings.push({...source,i,r,c,wing,section:wing==='left'?4:5,look:crowdHash(plan.key+':wing:'+i),regular:false});}return [...base,...wings];},[Boolean(unified),plan.key,plan.homeShare,plan.awayShare,plan.neutralShare,plan.previewAwayGroup]);const residents=useMemo(()=>regulars(props.data,home,away,seats),[seats,props.data?.games,props.data?.seasonHistory,props.data?.activeSeasonName,props.data?.leagueExtras?.nmlbAutonomy,home.id,away.id]);
  const archiveMoment=useMemo(()=>{
   const date=String(props.game?.date||'');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
@@ -90,7 +99,7 @@ export default function StadiumCrowd(props){const {plan,home,away}=props;const c
  const seatedRegulars=seats.filter(s=>residents.has(s.i)&&seatedTarget(s,plan,props.ops)&&!visitActivity(s,props.game,props.now||Date.now()).shopping)
  useEffect(()=>setInspection(null),[plan.key])
  const palette=useMemo(()=>({home:brandPalette(home.abbr),away:brandPalette(away.abbr),neutral:{main:'#aab5be',alt:'#eee',abbr:'NMLB'}}),[home.abbr,away.abbr]);
- useEffect(()=>{const cv=canvas.current,c=cv?.getContext('2d');if(!c)return;const motion=window.matchMedia('(prefers-reduced-motion: reduce)');let frame=0,visible=true,stopped=false,lastDraw=0,last=performance.now(),clock=0,nextTrip=800,breakKey='',breakAt=0,eventKey='',eventAt=0,souvenir=null,adsKey='',adsOld=null,adsNew=null,adAt=0,staticBg=null,staticHorizon=null,lastSky='',lastStatus='',finalAt=0;let vendorSeat=null,vendorRound=-1;const bags=new Set(),trips=new Map(),visibility=new Map(),carry=new Set(),departed=new Set(),poseMemory=new Map();const mosaicStoreKey='nmlb-card-stunt:'+plan.key;let mosaicAt=-Infinity,mosaicPlayed=false,mosaicCards=[],mosaicMode='',mosaicSide='home',mosaicAttempt=-Infinity,lastMosaicPreview=null;try{mosaicPlayed=sessionStorage.getItem(mosaicStoreKey)==='1';}catch{}let serial=0,lastProgram='',cameraKey='',cameraSeat=null;const meals=new Map(),souvenirOwners=new Set(),momentsSeen=new Set();let tossScene=null,tossKey="",heldEvent=null,raffleAge=-1,raffleSeat=null,rafflePhase='',raffleSaved=-1;const mascot=mascotProfile(home.abbr);const emitMoment=(id,text,game)=>{if(momentsSeen.has(id))return;momentsSeen.add(id);latest.current.onMoment?.({id,phase:game.inningStatus||`${game.half||"Top"} ${game.inning||1}`,text,simulated:true});};
+ useEffect(()=>{const cv=canvas.current,c=cv?.getContext('2d');if(!c)return;const motion=window.matchMedia('(prefers-reduced-motion: reduce)');let frame=0,visible=true,stopped=false,lastDraw=0,last=performance.now(),clock=0,nextTrip=800,breakKey='',breakAt=0,eventKey='',eventAt=0,souvenir=null,adsKey='',adsOld=null,adsNew=null,adAt=0,staticBg=null,staticHorizon=null,lastSky='',lastStatus='',finalAt=0;let vendorSeat=null,vendorRound=-1,unifiedLayer=null,unifiedKey='';const bags=new Set(),trips=new Map(),visibility=new Map(),carry=new Set(),departed=new Set(),poseMemory=new Map(),present=new Set();let crowdInitialized=false,nextFlow=0;const mosaicStoreKey='nmlb-card-stunt:'+plan.key;let mosaicAt=-Infinity,mosaicPlayed=false,mosaicCards=[],mosaicMode='',mosaicSide='home',mosaicAttempt=-Infinity,lastMosaicPreview=null;try{mosaicPlayed=sessionStorage.getItem(mosaicStoreKey)==='1';}catch{}let serial=0,lastProgram='',cameraKey='',cameraSeat=null;const meals=new Map(),souvenirOwners=new Set(),momentsSeen=new Set();let tossScene=null,tossKey="",heldEvent=null,raffleAge=-1,raffleSeat=null,rafflePhase='',raffleSaved=-1,raffleFinish=raffleArrival,raffleRoute=null,unifiedMosaicStart=0;const mascot=mascotProfile(home.abbr);const emitMoment=(id,text,game)=>{if(momentsSeen.has(id))return;momentsSeen.add(id);latest.current.onMoment?.({id,phase:game.inningStatus||`${game.half||"Top"} ${game.inning||1}`,text,simulated:true});};
  const observe=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;if(visible){last=performance.now();wake();}else{cancelAnimationFrame(frame);frame=0;}}):null;
  if(observe)observe.observe(cv);
  let average=0,frames=0,sampleAt=0;function wake(){if(!stopped&&!frame&&visible&&!document.hidden&&latest.current.active!==false)frame=requestAnimationFrame(t=>{const before=performance.now();try{draw(t);if(lastDraw===t){average=smoothCost(average,performance.now()-before);frames++;if(!sampleAt)sampleAt=t;if(t-sampleAt>=1000){if(diagnostics.current)diagnostics.current.textContent=`${Math.round(frames*1000/(t-sampleAt))} FPS · ${average.toFixed(1)} ms draw · Grandstand`;frames=0;sampleAt=t;}}}catch(error){stopped=true;cancelAnimationFrame(frame);frame=0;setFailure(error);}})}
@@ -98,7 +107,7 @@ export default function StadiumCrowd(props){const {plan,home,away}=props;const c
  function draw(now){frame=0;if(stopped||document.hidden||!visible||latest.current.active===false)return;wake();const reduced=motion.matches;const budget=visualBudget(latest.current.quality,reduced,average);if(now-lastDraw<budget.interval-1)return;const dt=Math.min(100,now-last);last=now;lastDraw=now;clock+=dt;
  const {plan,ops,game,signs,effects,celebration,sky,atmosphere,flags=[],scores=[],culture={},strikeouts=[],pregame,fireworksShow,now:wallNow}=latest.current;const actualSky=sky||plan.sky;const rainy=game.status==='Delay'&&/rain|weather/i.test(game.delayReason||'');const temp=Number(String(plan.weather||'').match(/\d+/)?.[0])||65;const breaking=crowdBreak(game),stretch=stretchActive(game),final=game.status==='Final',winner=winningSide(game);const k=breaking?game.inningStatus:'';if(k!==breakKey){breakKey=k;breakAt=clock;}
  if(lastStatus!==game.status){if(final)finalAt=clock;lastStatus=game.status;}
- const block=sponsorBlock(game);const lineup=adsNew&&adsKey===String(block)?adsNew:sponsorLineup(plan,game,sponsorCatalog),key=String(block);if(key!==adsKey||actualSky!==lastSky){adsOld=staticBg;adsNew=lineup;adsKey=key;adAt=clock;staticBg=background({...plan,sky:actualSky,teamColor:palette.home.main,homeAbbr:home.abbr},game,lineup);if(actualSky!==lastSky||!staticHorizon){staticHorizon=document.createElement('canvas');staticHorizon.width=W;staticHorizon.height=SKY_PAD;const hc=staticHorizon.getContext('2d');if(venueProfile(home.abbr).mountains){for(const sh of landscapeShapes(home.abbr,actualSky,W,SKY_PAD+102).filter(s=>s.type==='polygon')){hc.fillStyle=sh.fill;hc.beginPath();sh.points.forEach(([x,y],i)=>i?hc.lineTo(x,y):hc.moveTo(x,y));hc.closePath();hc.fill();}}}lastSky=actualSky;}
+ const block=sponsorBlock(game);const deals=latest.current.data?activeSponsorships(latest.current.data,home.id,game.seasonName||latest.current.data.activeSeasonName):plan.deals;const key=JSON.stringify([home.id,block,deals?.map(d=>[d.companyId,d.placement])]);const lineup=adsNew&&adsKey===key?adsNew:sponsorLineup({...plan,deals},game,sponsorCatalog);if(key!==adsKey||actualSky!==lastSky){adsOld=staticBg;adsNew=lineup;adsKey=key;adAt=clock;if(!unified){staticBg=background({...plan,sky:actualSky,teamColor:palette.home.main,homeAbbr:home.abbr},game,lineup);if(actualSky!==lastSky||!staticHorizon){staticHorizon=document.createElement('canvas');staticHorizon.width=W;staticHorizon.height=SKY_PAD;const hc=staticHorizon.getContext('2d');if(venueProfile(home.abbr).mountains){for(const sh of landscapeShapes(home.abbr,actualSky,W,SKY_PAD+102).filter(s=>s.type==='polygon')){hc.fillStyle=sh.fill;hc.beginPath();sh.points.forEach(([x,y],i)=>i?hc.lineTo(x,y):hc.moveTo(x,y));hc.closePath();hc.fill();}}}}lastSky=actualSky;}
  if(celebration?.id&&String(celebration.id)!==eventKey){eventKey=String(celebration.id);eventAt=clock;heldEvent=celebration;souvenir=effects?souvenirEvent(plan,game,ops):null;}
  const currentId=String(game.fieldState?.socialEvent?.id||''),cueId=String(game.fieldState?.cueEvent?.id||'');if(!celebration&&heldEvent&&!final&&clock-eventAt>=presentationDuration(heldEvent)&&eventKey!==currentId&&eventKey!==cueId){heldEvent=null;souvenir=null;}
  if(final&&!celebration&&heldEvent&&eventKey!==String(game.ballparkFinalAt)){heldEvent=null;souvenir=null;}
@@ -108,34 +117,107 @@ export default function StadiumCrowd(props){const {plan,home,away}=props;const c
  const tossAge=tossScene?Date.now()-tossScene.at:Infinity;if(tossScene&&tossAge>=1700&&tossAge<7000){souvenirOwners.add(tossScene.seatId);emitMoment(tossScene.id,'A spectator caught an inning-end souvenir baseball.',game);}
 
  // Small bounded sample of pedestrians; rows are reserved while a trip is active.
- for(const [id,t] of trips){if(tripPose(t,clock).done){trips.delete(id);if(t.kind==='food'){carry.add(id);meals.set(id,clock);}if(t.kind==='store')bags.add(id);if(t.oneWay)departed.add(id);}}
- const occupied=seats.filter(s=>seatedTarget(s,plan,ops));
+ for(const [id,t] of trips){if(t.route?!sceneTripAt(t,clock):tripPose(t,clock).done){trips.delete(id);if(t.kind==='food'){carry.add(id);meals.set(id,clock);}if(t.kind==='store')bags.add(id);if(t.kind==='arrival'){present.add(id);departed.delete(id);if(t.stopKind==='food'){carry.add(id);meals.set(id,clock);}if(t.stopKind==='store')bags.add(id);}else if(t.oneWay){departed.add(id);present.delete(id);}}}
+ const desired=seats.filter(s=>seatedTarget(s,plan,unified?{...ops,seated:ops.inside}:ops));
+ const desiredIds=new Set(desired.map(s=>s.i));
+ if(unified){
+  const warming=['Warmup','Not Started'].includes(game.status);
+  if(!crowdInitialized){crowdInitialized=true;if(!warming&&!final)for(const s of desired)present.add(s.i);if(final&&game.ballparkFinalAt&&Date.now()-Number(game.ballparkFinalAt)<(fireworksShow?270000:150000)){for(const s of desired)present.add(s.i);}}
+  if(clock>=nextFlow){
+   const flowSeed=plan.key+":flow:"+serial++;
+   nextFlow=clock+(warming?100:220)+chance(flowSeed)* (warming?240:480);
+   const layout=latest.current.unified;
+   const activeFlow=Array.from(trips.values()).filter(t=>t.oneWay).length;
+   const candidates=seats.filter(s=>!trips.has(s.i)&&s.i!==raffleSeat?.i&&(final?present.has(s.i)&&(!fireworksShow)&&clock-finalAt> (s.side===winner?18000+(game.walkoff?15000:0):7000)+(personality(s)==='Diehard'?12000:0)+chance(plan.key+':linger:'+s.i)*16000:present.has(s.i)?!desiredIds.has(s.i):desiredIds.has(s.i)));
+   // Interleave sections so arrivals and exits are distributed across the park.
+   const groupRank=s=>crowdHash(plan.key+':flow:'+s.section+':'+s.r+':'+Math.floor(s.c/4));
+   candidates.sort((a,b)=>groupRank(a)-groupRank(b)||a.c-b.c);
+   let batchIndex=0;
+   for(const seat of candidates.slice(0,Math.max(0,Math.min(warming?10+Math.floor(chance(flowSeed+'burst')*17):3+Math.floor(chance(flowSeed+'burst')*8),(warming?240:96)-activeFlow)))){
+    const arriving=!present.has(seat.i),route=layout.path(seat,'exit');
+    if(!route||route.length<2)continue;
+    const path=arriving?[...route].reverse():route;
+    departed.delete(seat.i);
+    const identity=plan.key+':journey:'+seat.i;
+    const speed=.83+chance(identity+':speed')*.34;
+    const preference=personality(seat),roll=chance(identity+':stop');
+    const explore=warming&&pregame!=='STARTING LINEUPS'&&arriving;
+    let stopKind='seat';
+    if(explore){
+     if(preference==='Photographer'&&roll<.65)stopKind='photo';
+     else if(preference==='Foodie'&&roll<.7)stopKind='food';
+     else if(preference==='Collector'&&roll<.6)stopKind='store';
+     else if(roll<.12)stopKind='plaza';else if(roll<.26)stopKind='food';else if(roll<.34)stopKind='restroom';else if(roll<.41)stopKind='store';else if(roll<.47)stopKind='photo';
+    }
+    const legs=arriving&&stopKind!=='seat'?arrivalItinerary(layout,seat,path,stopKind,speed):null;
+    const groupDelay=Math.floor(batchIndex++/4)*190+chance(identity+':delay')*280;
+    trips.set(seat.i,{seat,route:path,legs,stopKind,kind:arriving?'arrival':'exit',started:clock+groupDelay,duration:legs?itineraryDuration(legs):sceneWalkDuration(path)/speed,hold:0,oneWay:true,laneOffset:(chance(identity+':lane')-.5)*9,gateX:layout.gate.x});
+   }
+  }
+ }
+ const occupied=unified?seats.filter(s=>present.has(s.i)):desired;
+ for(const [id,at] of meals)if(clock-at>(unified?90000:25000)){meals.delete(id);carry.delete(id);}
  const raffle=raffleFor(plan,game);
  if(!raffle?.winning&&latest.current.diagnostics){raffleAge=-1;raffleSeat=null;rafflePhase='';}
  if(raffle?.winning&&raffleAge<0&&(!final||game.dayRaffle?.winning)){
   const saved=latest.current.diagnostics?null:raffleProgress(plan.key);
-  const eligible=occupied.length?occupied:seats;
+  const availableRaffle=occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i));const eligible=availableRaffle.length?availableRaffle:occupied.length?occupied:seats;
   raffleSeat=seats.find(s=>s.i===(game.dayRaffle?.winnerSeat??saved?.seat))||eligible[raffle.seed%eligible.length];
+  raffleRoute=unified?latest.current.unified.path(raffleSeat,'raffle'):null;
+  raffleFinish=raffleRoute?raffleDeparture+sceneWalkDuration(raffleRoute):raffleArrival;
   raffleAge=saved?.elapsed??0;
+  if(saved&&raffleAge>raffleDeparture){
+   const priorArrival=saved.arrival||raffleArrival;
+   const travel=raffleAge>=priorArrival?1:(raffleAge-raffleDeparture)/Math.max(1,priorArrival-raffleDeparture);
+   raffleAge=raffleDeparture+travel*(raffleFinish-raffleDeparture)+Math.max(0,raffleAge-priorArrival);
+  }
   trips.delete(raffleSeat.i);
   departed.delete(raffleSeat.i);
   emitMoment(`raffle:${plan.key}`,`Winning ticket ${raffle.winning} · $${raffle.prize.toLocaleString()} simulated prize.`,game);
  }
  if(raffleSeat&&raffleAge>=0){
-  if(game.status!=='Delay')raffleAge=Math.min(raffleEnd,raffleAge+dt);
-  const phase=raffleStage(raffleAge);
+  if(game.status!=='Delay')raffleAge=Math.min(raffleFinish+raffleEnd-raffleArrival,raffleAge+dt);
+  const phase=raffleStage(raffleAge,raffleFinish);
   if(phase!==rafflePhase){
    rafflePhase=phase;
-   latest.current.onRafflePhase?.({key:plan.key,phase,winning:raffle.winning,section:101+raffleSeat.section,claimed:raffleAge>=raffleArrival});
+   latest.current.onRafflePhase?.({key:plan.key,phase,winning:raffle.winning,section:101+raffleSeat.section,claimed:raffleAge>=raffleFinish});
   }
-  if(raffleAge<raffleArrival&&!departed.has(raffleSeat.i)&&raffleAge>=30000)departed.add(raffleSeat.i);
-  if(raffleAge>=raffleArrival)emitMoment(`raffle-claim:${plan.key}`,`Ticket ${raffle.winning} reached the plaza prize desk and claimed $${raffle.prize.toLocaleString()}. Congratulations!`,game);
+  if(raffleAge<raffleFinish&&!departed.has(raffleSeat.i)&&raffleAge>=30000){departed.add(raffleSeat.i);present.delete(raffleSeat.i);}
+  if(raffleAge>=raffleFinish)emitMoment(`raffle-claim:${plan.key}`,`Ticket ${raffle.winning} reached the plaza prize desk and claimed $${raffle.prize.toLocaleString()}. Congratulations!`,game);
   const second=Math.floor(raffleAge/1000);
-  if(!latest.current.diagnostics&&second!==raffleSaved){raffleSaved=second;saveRaffleProgress(plan.key,raffleAge,raffleSeat.i);}
+  if(!latest.current.diagnostics&&second!==raffleSaved){raffleSaved=second;saveRaffleProgress(plan.key,raffleAge,raffleSeat.i,raffleFinish);}
  }
- const raffleBoard=raffleAge>=0&&raffleAge<raffleEnd;
+ const raffleBoard=raffleAge>=0&&raffleAge<raffleFinish+raffleEnd-raffleArrival;
  const occupiedIds=new Set(occupied.map(s=>s.i));const visitNow=wallNow||Date.now();
- if(!latest.current.previewMosaic&&!latest.current.previewTradition&&!reduced&&(!activeEvent&&!anticipation)&&clock>=nextTrip&&clock-mosaicAt>=26000&&!stretch&&!celebrating&&game.status!=='Delay'){const max=breaking?7:3;const candidates=occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i)&&s.i!==cameraSeat?.i&&s.i!==raffleSeat?.i&&!Array.from(trips.values()).some(t=>t.seat.r===s.r&&t.seat.section===s.section)&&(s.style!==0||final)&&(!final||personality(s)!=='Diehard'||clock-finalAt>26000)&&(!final||!fireworksShow)&&(!final||s.side!==winner||clock-finalAt>18000));if(trips.size<max&&candidates.length){const s=candidates[crowdHash(plan.key+serial++)%candidates.length];const path=tripPath(s);const kind=final?'exit':['food','restroom','store'][s.look%3];trips.set(s.i,{seat:s,path,kind,started:clock,duration:Math.max(2100,pathLength(path)*15),hold:3200+(s.look%3500),oneWay:final});}nextTrip=clock+(breaking?950:2800)+chance(plan.key+serial+'wait')*2400;}
+ if((!unified||!final&&!['Warmup','Not Started'].includes(game.status))&&!latest.current.previewMosaic&&!latest.current.previewTradition&&!reduced&&(!activeEvent&&!anticipation)&&clock>=nextTrip&&clock-mosaicAt>=26000&&!stretch&&!celebrating&&game.status!=='Delay'){const max=unified?(breaking?14:10):(breaking?7:3);const candidates=occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i)&&s.i!==cameraSeat?.i&&s.i!==raffleSeat?.i&&!Array.from(trips.values()).some(t=>t.seat.r===s.r&&t.seat.section===s.section)&&(s.style!==0||final)&&(!final||personality(s)!=='Diehard'||clock-finalAt>26000)&&(!final||!fireworksShow)&&(!final||s.side!==winner||clock-finalAt>18000));if(trips.size<max&&candidates.length){const s=candidates[crowdHash(plan.key+serial++)%candidates.length];const path=tripPath(s);const kind=final?'exit':carry.has(s.i)?['restroom','store','plaza'][serial%3]:['food','food','restroom','store','plaza'][serial%5];const route=unified?latest.current.unified.path(s,kind):null;trips.set(s.i,{seat:s,path,route,kind,started:clock,duration:route?sceneWalkDuration(route):Math.max(2100,pathLength(path)*15),hold:kind==='food'||kind==='store'?6500+(s.look%5500):3200+(s.look%3500),oneWay:final});}nextTrip=clock+(breaking?950:2800)+chance(plan.key+serial+'wait')*2400;}
+ if(unified){
+  const layout=latest.current.unified;
+  const cacheKey=[actualSky,layout.field,plan.market?.working,plan.market?.state?.capacityIncrease].join(':');
+  if(unifiedKey!==cacheKey||!unifiedLayer){unifiedKey=cacheKey;unifiedLayer=paintPark(layout,plan,actualSky,home,palette.home);}
+  const ratio=Math.min(budget.dpr,Math.max(1,(window.devicePixelRatio||1)*cv.clientWidth/sceneWidth));
+  const width=Math.round(sceneWidth*ratio),height=Math.round(sceneHeight*ratio);
+  if(cv.width!==width||cv.height!==height){cv.width=width;cv.height=height;}
+  c.setTransform(width/sceneWidth,0,0,height/sceneHeight,0,0);
+  const beforeGame=['Warmup','Not Started'].includes(game.status)?pregame:'';
+  const recognition=game.specialRecognition&&Date.now()-game.specialRecognition.at<30000?game.specialRecognition.label:'';
+  const preview=latest.current.previewTradition;
+  const mosaicMode=latest.current.previewMosaic;
+  if(!mosaicPlayed&&effects&&!activeEvent&&breaking&&clock-breakAt>11500&&mosaicEligible(plan,game)){
+   mosaicAt=clock;mosaicPlayed=true;
+   try{sessionStorage.setItem(mosaicStoreKey,'1');}catch{}
+  }
+  if(mosaicMode!==lastMosaicPreview){lastMosaicPreview=mosaicMode;unifiedMosaicStart=clock;}
+  const mosaic=mosaicMode||(clock-mosaicAt<22000?'full':false);
+  const mosaicAge=clock-(mosaicMode?unifiedMosaicStart:mosaicAt);
+  const beat=clock-breakAt;
+  const traditions=culture.traditions||[];
+  const tradition=preview|| (effects&&!activeEvent&&!mosaic&&breaking&&beat>4500&&beat<16500&&traditions.length
+   &&crowdHash(plan.key+':'+breakKey)%3===0?traditions[crowdHash(breakKey)%traditions.length]:null);
+  const program=recognition||beforeGame|| (breaking?(game.ceremonyMessage||breakProgram(plan,game,beat)):'');
+  drawBallparkScene(c,{layout,base:unifiedLayer,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,eventAge,
+   raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,pregame:beforeGame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,archival:latest.current.archiveMoment,plazaName:latest.current.plazaName,lineup,budget,fireworksShow,drawPerson:person,emitMoment,poseMemory,dt});
+  return;
+ }
  // Draw static venue, then blend its digital ribbon boards at inning changes.
  const dpr=Math.min(budget.dpr,Math.max(1,(window.devicePixelRatio||1)*cv.clientWidth/W));const bw=Math.round(W*dpr),bh=Math.round((H+SKY_PAD)*dpr);if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}c.setTransform(bw/W,0,0,bh/(H+SKY_PAD),0,0);c.clearRect(0,0,W,H+SKY_PAD);const upper=c.createLinearGradient(0,0,0,SKY_PAD);upper.addColorStop(0,actualSky==='night'?'#0e162c':actualSky==='sunset'?'#453252':'#75b5db');upper.addColorStop(1,actualSky==='night'?'#141a32':actualSky==='sunset'?'#754c78':'#91c8e6');c.fillStyle=upper;c.fillRect(0,0,W,SKY_PAD);if(actualSky==='night'){for(let j=0;j<28;j++)circle(c,(j*83)%W,4+(j*19)%55,.65+(j%3)*.25,'#cfd8ea');circle(c,710,25,10,'#f2ebd1');}else{for(let j=0;j<3;j++){const x=((clock/160+j*300)%900)-45;c.globalAlpha=.42;circle(c,x,18+j*12,13,'#eef0ee');circle(c,x+16,14+j*12,19,'#eef0ee');circle(c,x+34,20+j*12,12,'#eef0ee');c.globalAlpha=1;}}if(staticHorizon)c.drawImage(staticHorizon,0,0);if(budget.detail&&!reduced&&!fireworksShow&&clock%42000<14000){const x=(clock%42000)/14000*(W+60)-30;c.save();c.translate(x,38);c.fillStyle='#e8e9ef';c.beginPath();c.moveTo(16,0);c.quadraticCurveTo(14,-3,7,-3);c.lineTo(1,-3);c.lineTo(-8,-11);c.lineTo(-12,-11);c.lineTo(-5,-3);c.lineTo(-12,-2);c.lineTo(-17,-6);c.lineTo(-19,-6);c.lineTo(-16,0);c.lineTo(-19,6);c.lineTo(-17,6);c.lineTo(-12,2);c.lineTo(-5,3);c.lineTo(-12,11);c.lineTo(-8,11);c.lineTo(1,3);c.lineTo(7,3);c.quadraticCurveTo(14,3,16,0);c.fill();c.restore();}c.translate(0,SKY_PAD);if(adsOld&&clock-adAt<850&&!reduced){c.drawImage(adsOld,0,0,W,H);c.globalAlpha=ease((clock-adAt)/850);c.drawImage(staticBg,0,0,W,H);c.globalAlpha=1;}else c.drawImage(staticBg,0,0,W,H);
  if(budget.detail&&!reduced){
@@ -308,5 +390,5 @@ export default function StadiumCrowd(props){const {plan,home,away}=props;const c
  },[plan.key,seats,palette,home.abbr,away.abbr]);
  useEffect(()=>{syncActive.current?.();},[props.active]);
  if(failure)throw failure;
- return <><canvas onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*(H+SKY_PAD)/b.height-SKY_PAD;const s=seats.find(s=>Math.abs(s.x-x)<8&&Math.abs(s.y-y)<12&&seatedTarget(s,props.plan,props.ops)&&!visitActivity(s,props.game,props.now||Date.now()).shopping);setInspection(s||null)}} ref={canvas} className="nmlb74-crowd" width={W} height={H+SKY_PAD} role="img" aria-label={`Simulated mixed stadium crowd, ${props.ops.seated.toLocaleString()} fans seated. ${props.game.inningStatus||props.game.status}.`}/>{seatedRegulars.length>0&&<button className="meet713" onClick={()=>setInspection(seatedRegulars[(seatedRegulars.findIndex(s=>s.i===inspection?.i)+1)%seatedRegulars.length])}>{watched?'Meet another fan':'Meet the regulars'} · {seatedRegulars.length} in the stands</button>}{props.diagnostics&&<small ref={diagnostics}>Waiting for visible frames…</small>}{inspection&&<div className="v77-inspect">{watched&&<><b>{watched.name} · {watched.level}</b><span>{watched.visits.length} prior visits · {watched.role} · {watched.items.at(-1)||'No club gear yet'}{watched.child?' · Family outing':''}</span><span>{watched.memory}</span></>}<b>{personality(inspection)} · {inspection.side==='home'?home.abbr:inspection.side==='away'?away.abbr:'Neutral'}</b><span>Section {inspection.section+1} · Row {inspection.r+1} · Seat {inspection.c%10+1} · {visitActivity(inspection,props.game,props.now||Date.now()).owned?'Purchased a souvenir or snack':'Watching the game'}</span><button onClick={()=>setInspection(null)}>Close</button></div>}</>;
+ return <><canvas onClick={e=>{const b=e.currentTarget.getBoundingClientRect(),x=(e.clientX-b.left)*(unified?sceneWidth:W)/b.width,y=(e.clientY-b.top)*(unified?sceneHeight:H+SKY_PAD)/b.height-(unified?0:SKY_PAD);const s=seats.find(s=>{const point=unified?unified.position(s):s;return Math.abs(point.x-x)<8&&Math.abs(point.y-y)<12&&seatedTarget(s,props.plan,props.ops)&&!visitActivity(s,props.game,props.now||Date.now()).shopping});setInspection(s||null)}} ref={canvas} className="nmlb74-crowd" width={unified?sceneWidth:W} height={unified?sceneHeight:H+SKY_PAD} role="img" aria-label={`${unified?'Connected ballpark':'Simulated mixed stadium crowd'}, ${props.ops.seated.toLocaleString()} fans seated. ${props.game.inningStatus||props.game.status}.`}/>{seatedRegulars.length>0&&<button className="meet713" onClick={()=>setInspection(seatedRegulars[(seatedRegulars.findIndex(s=>s.i===inspection?.i)+1)%seatedRegulars.length])}>{watched?'Meet another fan':'Meet the regulars'} · {seatedRegulars.length} in the stands</button>}{props.diagnostics&&<small ref={diagnostics}>Waiting for visible frames…</small>}{inspection&&<div className="v77-inspect">{watched&&<><b>{watched.name} · {watched.level}</b><span>{watched.visits.length} prior visits · {watched.role} · {watched.items.at(-1)||'No club gear yet'}{watched.child?' · Family outing':''}</span><span>{watched.memory}</span></>}<b>{personality(inspection)} · {inspection.side==='home'?home.abbr:inspection.side==='away'?away.abbr:'Neutral'}</b><span>Section {101+inspection.section} · Row {inspection.r+1} · Seat {inspection.c%10+1} · {visitActivity(inspection,props.game,props.now||Date.now()).owned?'Purchased a souvenir or snack':'Watching the game'}</span><button onClick={()=>setInspection(null)}>Close</button></div>}</>;
 }
