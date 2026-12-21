@@ -1,3 +1,4 @@
+import {activeFinals} from './leaguePulse';
 import { SEASON_LENGTH, WILD_CARD_TEAMS_PER_LEAGUE } from '../config/constants';
 import { buildGameRecords, buildHeadToHead, buildTeamGameProfile } from './historyUtils';
 import { buildLeagueRecords } from './recordsUtils';
@@ -11,9 +12,9 @@ const fmtPct=(n)=>Number.isFinite(n)?n.toFixed(3).replace(/^0/,''):'.000';
 const hash=(text='')=>[...String(text)].reduce((n,c)=>((n*31)+c.charCodeAt(0))>>>0,7);
 
 export function buildV4TeamMetrics(data={}, teams=[], playoffPicture=[]) {
-  const games=(data.games||[]).filter(g=>g?.status==='Final');
+  const games=activeFinals(data).filter(g=>g.gameType!=='playoff');
   const teamMap=new Map(teams.map(t=>[t.id,t]));
-  const h2h=buildHeadToHead(games,teams,data.seasonHistory||[]);
+  const h2h=buildHeadToHead((data.games||[]).filter(g=>g?.status==='Final'),teams,data.seasonHistory||[]);
   const latestSnapshots=[...(data.leagueExtras?.standingsSnapshots||[])].sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
   const prior=latestSnapshots[0];
   const priorRanks=new Map((prior?.teams||[]).map((t,i)=>[t.teamId,t.rank??i+1]));
@@ -34,7 +35,7 @@ export function buildV4TeamMetrics(data={}, teams=[], playoffPicture=[]) {
     recent.forEach(g=>{const away=g.awayTeamId===team.id;const rf=Number(away?g.awayScore:g.homeScore)||0;const ra=Number(away?g.homeScore:g.awayScore)||0;recentRF+=rf;recentRA+=ra;if(rf>ra)recentWins++;});
     const streak=String(team.streak||'');
     const streakValue=(streak.startsWith('W')?1:streak.startsWith('L')?-1:0)*Number(streak.slice(1)||0);
-    const momentum=clamp(50+(recentWins-2.5)*10+streakValue*4+(recentRF-recentRA)*1.2);
+    const momentum=clamp(50+(recentWins-recent.length/2)*10+streakValue*4+(recentRF-recentRA)*1.2);
     const picture=playoffPicture.find(p=>p.league===team.league);
     const divisionLeader=picture?.divisionLeaders?.find(t=>t.division===team.division);
     const firstOut=picture?.wildcardTeams?.[WILD_CARD_TEAMS_PER_LEAGUE];

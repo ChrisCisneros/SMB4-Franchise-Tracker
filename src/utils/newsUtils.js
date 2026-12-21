@@ -1,3 +1,4 @@
+import {activeFinals,currentRaceEvents,editorialPhase,finalHeadline} from './leaguePulse';
 import {buildLeagueInsights} from './leagueIntelligence';
 import { makeSafePlayoffBracket } from "./playoffUtils";
 import { buildLeagueRecords, formatPct } from "./recordsUtils";
@@ -63,13 +64,14 @@ function getSeasonPlayoffStats(season) {
 
 export function buildNewsFeed(data, teams, playoffPicture = []) {
   const stories = [];
+  const currentIds=new Set(activeFinals(data).map(g=>g.id));
   const activeTeams = Array.isArray(teams) ? teams : [];
   const seasonHistory = Array.isArray(data?.seasonHistory) ? data.seasonHistory : [];
   const teamById = (id) => activeTeams.find((team) => team.id === id);
 
   // V6.6 simulation review: only games deliberately promoted from Daily Results
   // become persistent newsroom assignments, keeping routine simulation finals quiet.
-  (data?.leagueExtras?.simulationHighlights || []).slice(0, 24).forEach((highlight, index) => stories.push({
+  (data?.leagueExtras?.simulationHighlights || []).filter(h=>currentIds.has(h.gameId)).slice(0, 24).forEach((highlight, index) => stories.push({
     id: `simulation-highlight-${highlight.id || index}`,
     kind: 'simulation-highlight',
     category: highlight.category || 'Simulation Classic',
@@ -99,7 +101,7 @@ export function buildNewsFeed(data, teams, playoffPicture = []) {
 
   // V6.5 race-event ledger: finalized clinches/eliminations are preserved as actual league events,
   // so a major moment cannot disappear simply because a later render reorders the inferred story pool.
-  (data?.leagueExtras?.raceEvents || []).slice(0, 24).forEach((event, index) => {
+  currentRaceEvents(data,activeTeams).slice(0, 24).forEach((event, index) => {
     const category = ['z','y','x','w'].includes(event.marker) ? 'Clinched' : event.marker === 'e' ? 'Eliminated' : 'Division Race';
     stories.push({
       id: `race-event-${event.id || index}`,
@@ -188,7 +190,7 @@ export function buildNewsFeed(data, teams, playoffPicture = []) {
     teams:[alert.away?.abbr,alert.home?.abbr].filter(Boolean),
   }));
 
-  const lastFinal = data?.lastFinalGame;
+  const lastFinal = activeFinals(data)[0];
   if (lastFinal?.awayTeamId && lastFinal?.homeTeamId) {
     const away = teamById(lastFinal.awayTeamId);
     const home = teamById(lastFinal.homeTeamId);

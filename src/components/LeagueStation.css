@@ -1,0 +1,19 @@
+.ls711{background:linear-gradient(125deg,#211436,#131323 65%);color:#f7f5ff;border:1px solid #75588f;border-radius:16px;padding:clamp(12px,2vw,26px);margin:14px auto;min-width:0;overflow-wrap:anywhere;--gold:#ffda91}
+.ls711>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:20px;background:linear-gradient(105deg,#37186a,#32195d88),repeating-linear-gradient(-45deg,transparent 0 14px,#fff1 14px 15px);border-radius:12px;border-left:6px solid var(--club)}
+.ls711 :is(h1,h2,h3,p){color:#faf6ff;margin:9px 0;line-height:1.3}
+.ls711 h1{font-size:clamp(26px,4vw,44px);letter-spacing:-.04em}
+.ls711 small{color:var(--gold);font-size:11px;letter-spacing:.08em;font-weight:bold;text-transform:uppercase}
+.ls711 p{font-size:14px;color:#dbd5e7;line-height:1.5}
+.ls711 nav{margin:14px 0;display:flex;gap:4px;flex-wrap:wrap}
+.ls711 :is(select,input,button):where(:not(.season-calendar-cell)){color:#faf7ff!important;background:#302441!important;box-shadow:none!important;border:1px solid #725888!important;border-radius:8px;max-width:100%;padding:10px;margin:3px;font-size:13px}
+.ls711 button:where(:not(.season-calendar-cell)):is([aria-pressed=true],:hover){background:var(--gold)!important;color:#281a32!important}
+.ls711 summary{cursor:pointer;padding:10px;color:var(--gold)}
+.ls-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;margin:15px 0}
+.ls-grid>article{background:linear-gradient(155deg,#332249,#1b192b);padding:16px;border-radius:12px;border:1px solid #ffffff26;min-width:0}
+.ls711 progress{width:100%;accent-color:#a983ff}
+.ls-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-bottom:1px solid #ffffff26;padding:6px}
+.ls-bars{display:flex;align-items:flex-end;height:44px;gap:4px;margin:10px 0}
+.ls-bars i{flex:1;max-width:24px;border-radius:3px}
+.ls-jersey{float:right;display:grid;place-items:center;color:var(--ink,white);background:var(--club,#6a4898);width:85px;height:82px;font-size:27px;clip-path:polygon(0 15%,35% 0,50% 12%,65% 0,100% 15%,91% 44%,80% 39%,80% 100%,20% 100%,20% 39%,9% 44%)}
+.ls-grid .ls-ticket{border-left:7px solid var(--club);border-right:2px dashed var(--gold)}
+.ls-scroll{max-height:460px;overflow:auto}

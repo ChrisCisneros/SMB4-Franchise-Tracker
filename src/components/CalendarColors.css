@@ -1,0 +1,32 @@
+.season-calendar-shell .season-calendar-legend .home i{background:var(--club-fill)!important;border:1px solid #ffffff70}
+.season-calendar-shell .season-calendar-legend .away i{background:#fff!important;border:1px solid #ffffff70}
+:is(.season-calendar-grid,.season23 .lc-grid) button.is-home{
+ --tile:var(--club-fill);--ink:var(--club-ink);--trim:var(--club-trim)
+}
+:is(.season-calendar-grid,.season23 .lc-grid) button.is-away{
+ --tile:#fff;--ink:var(--road-ink);--trim:var(--club-fill)
+}
+.season-calendar-shell .season-calendar-grid button:is(.is-home,.is-away),
+.ls711 .season23 .lc-grid button:is(.is-home,.is-away){
+ background:var(--tile)!important;color:var(--ink)!important;
+ box-shadow:inset 0 4px var(--trim)!important;border-color:#10142673!important;
+ padding-top:10px;print-color-adjust:exact;-webkit-print-color-adjust:exact
+}
+.season-calendar-grid button:is(.is-home,.is-away)::before{display:none}
+.season-calendar-grid button:is(.is-home,.is-away) :is(.season-cal-top,.season-cal-top span,.season-cal-top b,.season-cal-matchup,.season-cal-extra-game strong,.season-cal-doubleheader,.season-cal-watch),
+.ls711 .season23 .lc-grid button:is(.is-home,.is-away) :is(small,span,b){color:var(--ink)!important}
+.season-calendar-grid button:is(.is-home,.is-away) :is(.season-cal-promo,.season-cal-ceremony,.season-cal-daynum,.season-cal-flags span,.season-cal-location,.season-cal-extra-game){
+ color:var(--ink)!important;background:color-mix(in srgb,var(--ink) 8%,transparent)!important;border-color:currentColor
+}
+.season-calendar-grid button:is(.is-home,.is-away) .season-cal-location{
+ background:var(--ink)!important;color:var(--tile)!important;padding:3px 6px;border-radius:4px
+}
+.season-calendar-grid button.is-away .season-cal-location{background:var(--club-fill)!important;color:var(--club-ink)!important}
+.season-calendar-grid button.is-game .season-cal-result{background:#07101f;border-radius:5px;padding:4px 6px;align-self:stretch}
+.season-calendar-grid button.is-game .season-cal-result span{color:#fff!important}
+.season-calendar-grid button.is-game .season-cal-result.win b{color:#80f4bf!important}
+.season-calendar-grid button.is-game .season-cal-result.loss b{color:#ffa8b5!important}
+.season-calendar-grid button.is-game:is(.is-selected,:focus-visible),.ls711 .season23 .lc-grid button[aria-pressed=true]{outline:3px solid #58bfff!important;outline-offset:-4px}
+.season-calendar-grid button.is-current{outline:3px solid #ffd147!important;outline-offset:-4px}
+.season-calendar-grid button.is-current:after{background:#19122f!important;color:#ffe37d!important}
+.season-calendar-grid button.is-game:hover{filter:brightness(.94)}

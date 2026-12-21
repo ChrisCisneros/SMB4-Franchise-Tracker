@@ -1,8 +1,8 @@
 export const NMLB_BRAND = Object.freeze({
   shortName: 'NMLB',
   name: "Nicky's Major League Baseball",
-  version: '7.8.1',
-  release: 'Making History: The Living World',
+  version: '7.13.0',
+  release: 'A League With a Memory',
   colors: {
     purple: '#1f0554',
     white: '#ffffff',

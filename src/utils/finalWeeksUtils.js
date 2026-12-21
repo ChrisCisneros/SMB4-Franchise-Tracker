@@ -1,3 +1,4 @@
+import {editorialPhase} from './leaguePulse';
 import { divisionEliminationNumber, getPostseasonStatus, wildCardEliminationNumber } from './standingsUtils';
 
 const n=v=>Number(v||0);
@@ -5,7 +6,8 @@ const gp=t=>n(t?.wins)+n(t?.losses);
 
 export function stretchRunPhase(data={},teams=[]){
   const avg=teams.length?teams.reduce((s,t)=>s+gp(t),0)/teams.length:0;
-  const playoffStarted=(data.games||[]).some(g=>g?.gameType==='playoff') || Boolean(data.playoffBracket?.al?.qf1?.awayTeamId||data.playoffBracket?.nl?.qf1?.awayTeamId||data.playoffBracket?.finals?.awayTeamId);
+  const playoffStarted=editorialPhase(data,teams).post;
+  if(data.presentationOffseason)return {id:'regular',label:'OFFSEASON',tag:'A NEW CHAPTER',detail:'Preparing the next season.',week:8};
   const seasonComplete=teams.length>0&&teams.every(t=>gp(t)>=40);
   if(playoffStarted)return {id:'postseason',label:'NMLB POSTSEASON',tag:'NO TOMORROW',detail:'Every score moves the road to the Commissioner’s Trophy.',week:8};
   if(seasonComplete)return {id:'selection',label:'SELECTION SHOW',tag:'THE FIELD IS SET',detail:'The regular season is complete. Seeds, matchups and locked predictions take center stage.',week:8};

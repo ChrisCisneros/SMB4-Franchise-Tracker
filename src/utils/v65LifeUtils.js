@@ -1,3 +1,4 @@
+import {activeFinals,currentRaceEvents,editorialPhase,finalHeadline} from './leaguePulse';
 import { SEASON_LENGTH, WILD_CARD_TEAMS_PER_LEAGUE } from '../config/constants';
 import { buildFanUniverse, buildMerch, getSeasonPulse } from './fandomUtils';
 import { buildV4TeamMetrics } from './v4Utils';
@@ -96,8 +97,8 @@ export function buildFinalWeekCommand(data={},teams=[],playoffPicture=[]){
   const totalSpots=Math.min(16,(playoffPicture||[]).reduce((s,p)=>s+Math.min(8,(p.leagueTeams||[]).length),0));
   const unresolved=Math.max(0,totalSpots-claimed);
   const pressure=[...rows].filter(r=>['danger','pressure'].includes(r.tone)).sort((a,b)=>Math.min(typeof a.divE==='number'?a.divE:99,typeof a.wcE==='number'?a.wcE:99)-Math.min(typeof b.divE==='number'?b.divE:99,typeof b.wcE==='number'?b.wcE:99));
-  let events=(data.leagueExtras?.raceEvents||[]).slice(0,12);
-  if(!events.length&&data.lastFinalGame?.winnerTeamId){
+  let events=currentRaceEvents(data,teams).slice(0,12);
+  if(!events.length&&editorialPhase(data,teams).race&&data.lastFinalGame?.winnerTeamId&&(!data.lastFinalGame.seasonName||data.lastFinalGame.seasonName===data.activeSeasonName)){
     const winnerRow=rows.find(r=>r.team.id===data.lastFinalGame.winnerTeamId);
     if(winnerRow){
       const derived=[];
@@ -135,7 +136,7 @@ export function buildLeaguePulse65(data={},teams=[],playoffPicture=[]){
   const rivalry=fans.rivalries?.[0];
   return {
     leagueMood:fans.leagueMood,
-    hottestStory:command.events[0]?.headline||(ready[0]?`${ready[0].team.abbr} is setting the October pace`:'The league is waiting for its next defining moment'),
+    hottestStory:command.events[0]?.headline||(ready[0]?`${ready[0].team.abbr} ${editorialPhase(data,teams).race?'is setting the October pace':'is setting the early season pace'}`:'The league is waiting for its next defining moment'),
     loudest:loud,
     pressure:command.pressure[0]||null,
     underdog,
@@ -150,9 +151,9 @@ const FAN_PERSONAS=[
 ];
 export function buildFanInteractions65(data={},teams=[],playoffPicture=[]){
   const {teamStates}=buildFanUniverse(data,teams,playoffPicture);
-  const latest=(data.games||[]).filter(g=>g?.status==='Final')[0]||data.lastFinalGame||null;
-  const winner=latest?teams.find(t=>t.id===latest.winnerTeamId):null;
-  const loser=latest?teams.find(t=>t.id===latest.loserTeamId):null;
+  const latest=activeFinals(data)[0]||null;
+  const winner=latest?teams.find(t=>t.id===(latest.winnerTeamId||(Number(latest.awayScore)>Number(latest.homeScore)?latest.awayTeamId:latest.homeTeamId))):null;
+  const loser=latest?teams.find(t=>t.id===(latest.loserTeamId||(Number(latest.awayScore)>Number(latest.homeScore)?latest.homeTeamId:latest.awayTeamId))):null;
   const personas=FAN_PERSONAS.map((p,i)=>{
     const state=teamStates[(i+(winner?teams.findIndex(t=>t.id===winner.id):0)+teamStates.length)%Math.max(1,teamStates.length)]||teamStates[0];
     const team=state?.team;
@@ -160,8 +161,9 @@ export function buildFanInteractions65(data={},teams=[],playoffPicture=[]){
     return {id:`persona-${i}`,name:p[0],handle:p[1],role:p[2],team,text:lines[(i+n(team?.wins))%lines.length]};
   });
   const calls=[];
-  if(winner) calls.push({caller:'Marty from the upper deck',team:winner,text:`I do not care how it looked. ${winner.abbr} got the win and I am printing the playoff bracket.`});
-  if(loser) calls.push({caller:'Jess on Line 2',team:loser,text:`Somebody explain why ${loser.abbr} keeps making every game feel like a dental procedure.`});
+  const pick=(arr,offset=0)=>arr[(Math.abs([...String(latest?.id||'')].reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0),0))+offset)%arr.length];
+  if(winner) calls.push({caller:pick(['Marty in the upper deck','Riley on the ride home','Jo from the supporters club','Alex by the gates','Morgan with the scorebook']),team:winner,text:pick([`That ${finalHeadline(latest,teams).score} final is going in my scrapbook.`,`The ${winner.abbr} result made my whole evening.`,`I want to see ${winner.abbr} keep building on this.`,`Can we talk about that run differential?`,`I am wearing my ${winner.abbr} cap tomorrow.`]),response:`Host: One game at a time. ${winner.abbr} is ${winner.wins||0}–${winner.losses||0} now.`});
+  if(loser) calls.push({caller:pick(['Jess on Line 2','Casey outside the park','Taylor from the local cafe','Sam on the bus','Jordan from the cheap seats'],2),team:loser,text:pick([`That one stings. Back at it next game.`,`I still believe in ${loser.abbr}, but we need a better result next time.`,`I am keeping my ticket stub even after that loss.`,`No panic yet. There is more baseball to play.`,`I want to hear what the manager says after this.`],3),response:`Host: ${loser.abbr} has ${loser.wins||0} wins and ${loser.losses||0} losses. Thanks for calling.`});
   const pressure=buildFinalWeekCommand(data,teams,playoffPicture).pressure[0];
   if(pressure) calls.push({caller:'Anonymous nervous season-ticket holder',team:pressure.team,text:`Do not tell me the odds. Just tell me what ${pressure.team.abbr} has to do tonight.`});
   return {personas,calls,reactions:[
@@ -174,22 +176,22 @@ export function buildFanInteractions65(data={},teams=[],playoffPicture=[]){
 
 export function buildWeeklyRituals65(data={},teams=[],playoffPicture=[]){
   const fans=buildFanUniverse(data,teams,playoffPicture);
-  const finals=(data.games||[]).filter(g=>g?.status==='Final').slice(0,20);
+  const finals=activeFinals(data).slice(0,Math.max(20,teams.length*5/2));
   const team=[...fans.teamStates].sort((a,b)=>b.momentum-a.momentum)[0];
   const heartbreak=[...finals].sort((a,b)=>Math.abs(n(a.awayScore)-n(a.homeScore))-Math.abs(n(b.awayScore)-n(b.homeScore)))[0];
   const biggest=[...finals].sort((a,b)=>Math.abs(n(b.awayScore)-n(b.homeScore))-Math.abs(n(a.awayScore)-n(a.homeScore)))[0];
   return [
     {label:'TEAM OF THE WEEK',value:team?.team?.abbr||'—',detail:team?`${team.momentum} momentum · ${team.mood}`:'Waiting for games'},
-    {label:'MOMENT OF THE WEEK',value:biggest?`${teams.find(t=>t.id===biggest.winnerTeamId)?.abbr||'NMLB'} statement win`:'—',detail:biggest?`${biggest.awayScore}-${biggest.homeScore}`:'Waiting for a defining game'},
-    {label:'HEARTBREAK OF THE WEEK',value:heartbreak?`${teams.find(t=>t.id===heartbreak.loserTeamId)?.abbr||'NMLB'}`:'—',detail:heartbreak?'One of those losses fans remember':'No heartbreak logged yet'},
-    {label:'COLD TAKE OF THE WEEK',value:'The receipts folder is open',detail:'Analyst predictions never disappear in the NMLB.'},
-    {label:'QUOTE OF THE WEEK',value:'“Every score matters now.”',detail:`Week ${getSeasonPulse(data,teams).week} league mood`}
+    {label:'MOMENT OF THE WEEK',value:biggest?`${finalHeadline(biggest,teams).winner} statement win`:'—',detail:biggest?finalHeadline(biggest,teams).score:'Waiting for a defining game'},
+    {label:'HEARTBREAK OF THE WEEK',value:heartbreak?`${teams.find(t=>t.id===(Number(heartbreak.awayScore)<Number(heartbreak.homeScore)?heartbreak.awayTeamId:heartbreak.homeTeamId))?.abbr||'Unknown club'}`:'—',detail:heartbreak?'One of those losses fans remember':'No heartbreak logged yet'},
+    {label:'COLD TAKE OF THE WEEK',value:'The receipts folder is open',detail:'Previous-season predictions belong in the archive.'},
+    {label:'QUOTE OF THE WEEK',value:editorialPhase(data,teams).race?'“Every score matters now.”':'“Find your rhythm.”',detail:`Week ${getSeasonPulse(data,teams).week} league mood`}
   ];
 }
 
 export function buildCollectibles65(data={},teams=[]){
   const products=[];
-  const latest=(data.games||[]).filter(g=>g?.status==='Final')[0];
+  const latest=activeFinals(data)[0];
   const events=(data.leagueExtras?.raceEvents||[]).slice(0,6);
   if(latest){const a=teams.find(t=>t.id===latest.awayTeamId),h=teams.find(t=>t.id===latest.homeTeamId),w=teams.find(t=>t.id===latest.winnerTeamId);products.push({id:`scorecard-${latest.id}`,type:'SCORECARD',name:`${a?.abbr||'AWY'} vs ${h?.abbr||'HME'} Replica Scorecard`,tag:'MOMENT DROP',description:`Commemorative ${latest.awayScore}-${latest.homeScore} final scorecard.`,rarity:'LIMITED'});products.push({id:`ticket-${latest.id}`,type:'TICKET STUB',name:'Latest Final Ticket Stub',tag:'ARCHIVE DROP',description:'A digital keepsake from the latest completed game.',rarity:'ARCHIVE'});products.push({id:`poster-${latest.id}`,type:'POSTER',name:`${w?.abbr||'NMLB'} Final Score Poster`,tag:'GAME POSTER',description:`Broadcast-style poster preserving the ${a?.abbr||'AWY'} ${latest.awayScore} – ${h?.abbr||'HME'} ${latest.homeScore} final.`,rarity:'LIMITED'});if(Number(latest.margin||0)>=8||latest.walkoffVerified)products.push({id:`ball-${latest.id}`,type:'COMMEMORATIVE BALL',name:`${w?.abbr||'NMLB'} ${latest.walkoffVerified?'Walk-Off':'Statement Win'} Ball`,tag:'INSTANT CLASSIC',description:'A shelf piece created because this final was too loud to disappear into the schedule.',rarity:'RARE'});products.push({id:`tee-${latest.id}`,type:'MOMENT TEE',name:`${w?.abbr||'NMLB'} We Were There Tee`,tag:'48-HOUR DROP',description:'A short-run shirt built around the latest final and the fan reaction it created.',rarity:'LIMITED'});}
   events.forEach(e=>products.push({id:`event-${e.id}`,type:'PIN',name:`${e.teamAbbr} ${e.label} Pin`,tag:'RACE DROP',description:e.headline,rarity:e.major?'LIMITED':'SEASONAL'}));

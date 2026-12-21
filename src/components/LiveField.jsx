@@ -1,3 +1,5 @@
+import {FieldCrew} from './ParkScenes'
+import {foulLineEnd} from '../utils/ballparkDay';
 import {breakToss} from '../utils/ballparkPresentation';
 import {pregameProgram} from '../utils/ballparkCulture';
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -330,6 +332,7 @@ export default function LiveField({
   const controlPoint = { x: midX, y: Math.max(5, naturalMidY - arcLift) };
   const curveSamples = Array.from({ length: 9 }, (_, i) => curvePoint(startPoint, controlPoint, { x: targetX, y: targetY }, (i + 1) / 10));
   const ballAnimationVars = {
+    "--ball-flight-ms":`${fieldTimeline(playEvent||{}).flight}ms`,
     "--ball-start-y":`${startPoint.y}%`,"--ball-target-x": `${targetX}%`, "--ball-target-y": `${targetY}%`,
     ...curveSamples.reduce((vars, point, index) => ({
       ...vars,
@@ -346,9 +349,10 @@ export default function LiveField({
   const markerMove = playMoves.find((move) => move.out) || playMoves[0];
   const markerBase = markerMove?.to && POSITIONS[markerMove.to] ? POSITIONS[markerMove.to] : null;
   const markerPoint = playEvent?.kind === "runner" && markerBase ? markerBase : playEvent?.kind === "pickoff" ? { x: targetX, y: targetY } : { x: targetX, y: targetY };
+  const revealHomer=playEvent?.type!=="homerun"||["runners","settle"].includes(playPhase);
   const showPlayOverlay = Boolean(playEvent?.id && playPhase !== "idle");
   const showTrail = Boolean(playEvent?.id && ['flight','runners'].includes(playPhase) && ["batted", "pickoff"].includes(playEvent?.kind));
-  const chase=playEvent?.kind==='batted'&&playEvent.type!=='homerun'&&['flight','runners'].includes(playPhase)?nearestFielder(targetX,targetY,playEvent.type,playEvent.fielder):null;
+  const chase=playEvent?.kind==='batted'&&['flight','runners'].includes(playPhase)?playEvent.type==='homerun'?(targetX<38?'LF':targetX>62?'RF':'CF'):nearestFielder(targetX,targetY,playEvent.type,playEvent.fielder):null;
   const flightMs=fieldTimeline(playEvent||{}).flight;
   const cueKind = cueEvent?.kind || "pitch";
   const throwBack=playPhase==='runners'&&playEvent?.kind==='batted'?returnFlight(playEvent):null;
@@ -420,15 +424,14 @@ export default function LiveField({
           <svg className="field-park-geometry" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <defs><pattern id={`v77-mow-${interactive?'operator':'broadcast'}`} width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(27)"><rect width="12" height="12" fill="#17653a"/><rect width="6" height="12" fill="#ffffff" opacity=".035"/></pattern></defs><polygon className="field-park-turf" points={parkPoints} style={{fill:`url(#v77-mow-${interactive?'operator':'broadcast'})`}} />
             <polygon className="field-park-warning" points={parkPoints} />
-            <polygon className="field-park-wall" points={parkPoints} />
+            <polygon className="field-park-wall" points={parkPoints} />{[POSITIONS.third,POSITIONS.first].map((base,i)=>{const end=foulLineEnd(parkPoints,POSITIONS.home,base);return <line key={i} x1={POSITIONS.home.x} y1={POSITIONS.home.y} x2={end.x} y2={end.y} stroke="#f4ead5" strokeWidth=".35"/>})}
           </svg>
         )}
-        <div className="field-warning-track" />
+        {!interactive&&<FieldCrew game={game||{}} inningBreak={inningBreak}/>}<div className="field-warning-track" />
         <div className="field-outfield-arc" />
         <div className="field-infield-dirt" />
         <div className="field-grass-diamond" />
-        <div className="field-foul-line field-foul-left" />
-        <div className="field-foul-line field-foul-right" />
+        {!hasParkGeometry&&<><div className="field-foul-line field-foul-left" /><div className="field-foul-line field-foul-right" /></>}
         <div className="field-mound">P</div>{!interactive&&park?.team?.abbr&&<div className="v77-field-mark" aria-hidden="true">{park.team.abbr}</div>}
 
         <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>{crowdFull>0&&<div className="net72-crowd" aria-label={`Simulated crowd: ${crowdFull}% full`}><span>◉ {crowdHeat>=75?"ELECTRIC":"CROWD"}</span><i style={{width:`${Math.min(100,Math.max(0,crowdFull))}%`}}/></div>}
@@ -518,9 +521,9 @@ export default function LiveField({
         {showPlayOverlay && (
           <>
             <div key={`ribbon-${playEvent.id}`} className={`field-play-ribbon ribbon-${String(playEvent.type || "play")}`}>
-              <span>{cueGlyph}</span><strong>{playEvent.highlight?`${cueLabel} · ${playEvent.highlight.toUpperCase()}`:cueLabel}</strong>
+              <span>{revealHomer?cueGlyph:"⚾"}</span><strong>{!revealHomer?"DEEP FLY BALL":playEvent.highlight?`${cueLabel} · ${playEvent.highlight.toUpperCase()}`:cueLabel}</strong>
             </div>
-            {!["single","double","triple","flyout","groundout","lineout","popup","fielderschoice","doubleplay","strikeout","calledstrikeout","caughtstealing","pickoff1","pickoff2","pickoff3","sacfly"].includes(playEvent.type) && (
+            {revealHomer&&!["single","double","triple","flyout","groundout","lineout","popup","fielderschoice","doubleplay","strikeout","calledstrikeout","caughtstealing","pickoff1","pickoff2","pickoff3","sacfly"].includes(playEvent.type) && (
               <div
                 key={`marker-${playEvent.id}`}
                 className={`field-play-marker marker-${String(playEvent.type || "play")}`}
@@ -529,10 +532,10 @@ export default function LiveField({
                 {cueGlyph}
               </div>
             )}
-            {scoringMoves > 0 && (
+            {revealHomer&&scoringMoves > 0 && (
               <div key={`run-${playEvent.id}`} className="field-run-cue">{scoringMoves === 1 ? "RUN SCORES" : `${scoringMoves} RUNS SCORE`}</div>
             )}
-            {playEvent.type === "homerun" && (
+            {revealHomer&&playEvent.type === "homerun" && (
               <div key={`hr-${playEvent.id}`} className="field-hr-burst" aria-hidden="true">
                 {Array.from({ length: 10 }, (_, i) => <i key={i} style={{ "--burst-i": i }} />)}
               </div>

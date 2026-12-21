@@ -1,3 +1,4 @@
+import {getAutonomyState} from './autonomyEngine';
 import {calendarNumbers, normalizeSeasonCalendar, calendarGameMeta, SEASON_GAMES} from './seasonCalendarUtils';
 const label=s=>s?.seasonName||s?.name||'';
 export function preparationStatus(data={}){
@@ -16,7 +17,7 @@ export function prepareSeasonPlan(data,name){
  if(!s.last)return {error:'Archive the completed season before preparing the next season.'};
  if(!name||(data.seasonHistory||[]).some(a=>label(a)===name)||(data.games||[]).some(g=>g.seasonName===name))return {error:'Choose a new season name with no archived or recorded games.'};
  if(!s.archived&&s.current!==name)return {error:'Current season is not archived. Use its existing name if it is already the new season.'};
- return {name,extras:{...data.leagueExtras,preparedSeason:name,preparationOrigin:s.last,seasonDayIndex:null,seasonPhase:'regular',postseasonStartedAt:''}};
+ return {name,extras:{...data.leagueExtras,nmlbAutonomy:getAutonomyState({...data,activeSeasonName:name}),preparedSeason:name,preparationOrigin:s.last,seasonDayIndex:null,seasonPhase:'regular',postseasonStartedAt:''}};
 }
 export function scheduleIssues(data,teams=[]){
  const cal=normalizeSeasonCalendar(data),numbers=cal.flatMap(calendarNumbers),entries=data.leagueExtras?.seasonSchedule||[],anchor=data.leagueExtras?.calendarAnchorTeamAbbr||'SF',issues=[];

@@ -1,3 +1,4 @@
+import {DailySlate} from '../components/LeagueCalendar';
 import {gameDetailLabel} from '../utils/makingHistory';
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
@@ -29,7 +30,7 @@ export default function DailyPage({ ctx }) {
   const isPromoted = (game) => (data.leagueExtras?.simulationHighlights || []).some((x) => x.gameId === game.id);
 
   return (
-    <div className="daily-page-wrap">
+    <div className="daily-page-wrap"><DailySlate ctx={ctx}/>
               <div className="card">
                 <div className="daily-header-row">
                   <div>
@@ -55,14 +56,15 @@ export default function DailyPage({ ctx }) {
                     return (
                       <div className="daily-results-row" key={row.id}>
                         <div>
-                          <select value={row.awayTeamId} onChange={(e) => updateDailyRow(row.id, "awayTeamId", e.target.value)}>
+                          {row.fixture?.ordered&&<small>#{row.fixture.position} · M{1+Math.floor(row.fixture.d/28)} D{1+row.fixture.d%28}</small>}
+                          <select disabled={!!row.fixture?.ordered} value={row.awayTeamId} onChange={(e) => updateDailyRow(row.id, "awayTeamId", e.target.value)}>
                             <option value="">Away team</option>
                             {numberedTeams.map((team) => <option value={team.id} key={team.id}>{`${team.listNumber}. ${teamOptionLabel(team)}`}</option>)}
                           </select>
                         </div>
                         <div><input type="number" value={row.awayScore} onChange={(e) => updateDailyRow(row.id, "awayScore", e.target.value)} placeholder="0" /></div>
                         <div>
-                          <select value={row.homeTeamId} onChange={(e) => updateDailyRow(row.id, "homeTeamId", e.target.value)}>
+                          <select disabled={!!row.fixture?.ordered} value={row.homeTeamId} onChange={(e) => updateDailyRow(row.id, "homeTeamId", e.target.value)}>
                             <option value="">Home team</option>
                             {numberedTeams.map((team) => <option value={team.id} key={team.id}>{`${team.listNumber}. ${teamOptionLabel(team)}`}</option>)}
                           </select>

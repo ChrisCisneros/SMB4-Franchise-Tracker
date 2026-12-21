@@ -1,6 +1,6 @@
 // Pure presentation helpers. Nothing here awards a stat, modifies the score or records revenue.
 import {crowdHash,crowdBreak,seatedTarget,crowdSeats} from './crowdExperience.js';
-export const presentationDuration=e=>e?.grandSlam?17000:e?.highlight?7500:5500;
+export const presentationDuration=e=>e?.grandSlam?17000:e?.type==='homerun'?8500:e?.highlight?7500:5500;
 export function homeBoardEvent(e){return e?.side==='home'||e?.side==null?e:null;}
 export function breakToss(g={}){
  const id=Number(g.fieldState?.breakPresentationAt);if(!id||!crowdBreak(g)||g.status!=='Live')return null;

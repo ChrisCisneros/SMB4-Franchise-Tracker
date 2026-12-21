@@ -1,3 +1,4 @@
+import {makeLeaguePlan} from './leagueSchedule';
 import { calendarGameMeta } from './seasonCalendarUtils';
 import { getSeasonPulse } from './fandomUtils';
 import { currentSeasonDay, isCalendarAnchorGame } from './seasonCalendarUtils';
@@ -103,7 +104,11 @@ export function getCurrentGameNight(data={},teams=[]){
   const game=data.currentGame||{};
   const hasMatchup=Boolean(game.homeTeamId&&game.awayTeamId);
   if((game.gameType||'regular')==='playoff')return null;
-  if(hasMatchup&&!isCalendarAnchorGame(game,data,teams))return null;
+  if(hasMatchup&&!isCalendarAnchorGame(game,data,teams)){
+    if(game.promotion)return game.promotion;
+    const booking=listedPromotions(data,teams).find(g=>g.days===0&&g.a===game.awayTeamId&&g.h===game.homeTeamId);
+    return booking?.event||null;
+  }
   const explicit=Number(game.seasonGameNumber||0);
   const scheduled=explicit>0?explicit:Number(currentSeasonDay(data,teams)?.gameNumber||0);
   if(scheduled>0)return getScheduledGameNight(data,scheduled);
@@ -112,10 +117,11 @@ export function getCurrentGameNight(data={},teams=[]){
 }
 
 
+const automaticNights=GAME_NIGHT_BANK.filter(p=>!['ring-night','pennant','champ-anniversary','mini-trophy'].includes(p.id))
 export function autoGameNightFor(data={},teams=[],gameNumber){
   const season=data.activeSeasonName||'season';
-  const idx=Math.floor(seeded(`${season}-${gameNumber}-promo`)*GAME_NIGHT_BANK.length)%GAME_NIGHT_BANK.length;
-  return {...GAME_NIGHT_BANK[idx],gameNumber:Number(gameNumber),source:'auto'};
+  const idx=Math.floor(seeded(`${season}-${gameNumber}-promo`)*automaticNights.length)%automaticNights.length;
+  return {...automaticNights[idx],gameNumber:Number(gameNumber),source:'auto'};
 }
 
 export function buildGameNightCalendar(data={},teams=[]){
@@ -131,9 +137,32 @@ export function autoFillGameNights(data={},teams=[]){
   out['20']={...allstar,gameNumber:20,source:'auto-season'};
   const candidateDays=[3,5,8,11,14,17,23,26,29,32,35,38,40];
   candidateDays.forEach((day,i)=>{
-    const pool=GAME_NIGHT_BANK.filter(x=>!['opening-day','all-star'].includes(x.id));
+    const pool=automaticNights.filter(x=>!['opening-day','all-star'].includes(x.id));
     const idx=Math.floor(seeded(`${data.activeSeasonName||'season'}-${day}-${i}`)*pool.length)%pool.length;
     out[String(day)]={...pool[idx],gameNumber:day,source:'auto-season'};
   });
   return out;
+}
+
+export function fixtureNight(name){
+ if(!name)return null;
+ return GAME_NIGHT_BANK.find(p=>p.name===name)||{name,id:'club-'+hash(name),type:/giveaway/i.test(name)?'giveaway':'theme',attendance:8,merch:name.replace(/ giveaway/i,''),giveaway:/giveaway/i.test(name)?name:''};
+}
+
+// Keep calendar planning off the per-pitch and fan animation paths.
+let recent=null;
+export function upcomingConfirmed(data,teams){
+
+ 
+ const extras=data.leagueExtras||{};
+ const inputs=[data.leagueExtras?.leaguePlan,data.seasonHistory,extras.ceremonies,extras.gameNightSchedule,teams,data.games,data.activeSeasonName,extras.calendarAnchorTeamAbbr,extras.seasonSchedule,extras.seasonCalendar,extras.seasonDayIndex];
+ if(recent&&inputs.every((v,i)=>v===recent.inputs[i]))return recent.items;
+ const plan=makeLeaguePlan(data,teams);
+ const items=plan.games.filter(g=>!g.f&&g.kind!=='Projected'&&g.d>=plan.today&&g.d<=plan.today+6)
+  .map(g=>({...g,days:g.d-plan.today,event:fixtureNight(g.promo)}));
+ recent={inputs,items};
+ return items;
+}
+export function listedPromotions(data,teams){
+ return upcomingConfirmed(data,teams).filter(g=>!g.num&&g.promo&&g.days<=3);
 }

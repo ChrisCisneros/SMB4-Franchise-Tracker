@@ -1,3 +1,4 @@
+import {MemoryDesk} from '../components/MemoryDesk'
 import React, { useMemo, useState } from "react";
 import { chronicleSnapshots } from "../utils/seasonChronicleUtils";
 import { getPlayoffSeries, makeSafePlayoffBracket } from "../utils/playoffUtils";
@@ -27,7 +28,7 @@ export default function HistoryPage({ ctx }) {
   const visibleHistory=historyFeed.filter(x=>(historyType==='All'||x.type===historyType)&&(historyTeam==='ALL'||String(x.teamAbbr||'').toUpperCase()===historyTeam)&&(historySeason==='ALL'||x.season===historySeason));
 
   return (
-    <div className="history-page">
+    <div className="history-page"><MemoryDesk ctx={ctx}/>
         <div className="card history-header-card">
           <div>
             <h2>Season History</h2>

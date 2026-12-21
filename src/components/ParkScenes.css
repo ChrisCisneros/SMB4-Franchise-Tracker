@@ -1,0 +1,25 @@
+.cast713{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px;padding:7px 12px;border-radius:9px;font-size:12px;color:white;background:linear-gradient(98deg,#2e165e,#10172d);border-left:4px solid #a891ff}
+.cast713 b{font-size:10px;letter-spacing:.1em;color:#d6c4ff}
+.cast713 strong{font-size:15px}
+.cast713.gold{border-color:#f3c761;background:linear-gradient(105deg,#512b88,#181124)}
+.cast713.gold b{color:#ffda84}
+.cast713 details{cursor:pointer;margin-left:auto}
+.crew713{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+.cast713.intro{animation:intro713 1.3s ease-out both}
+.lens713{animation:pan713 5s ease-in-out infinite alternate}
+.rake713{animation:rake713 5s ease-in-out infinite alternate}
+.pen713{animation:pen713 2.8s infinite ease-in-out}
+.car713{animation:car713 21s linear infinite}
+.note713{animation:note713 2s infinite}
+.sweep713{animation:sweep713 29s linear infinite alternate}
+}
+@keyframes intro713{from{opacity:0;transform:translateY(-5px)}}
+@keyframes pan713{to{transform:rotate(-36deg)}}
+@keyframes rake713{from{transform:translateX(-4px)}to{transform:translateX(4px)}}
+@keyframes pen713{30%,55%{transform:translateY(-12px)}85%{transform:translateY(0)}}
+@keyframes car713{from{transform:translateX(-110px)}to{transform:translateX(1050px)}}
+@keyframes note713{to{transform:translate(6px,-14px);opacity:0}}
+@keyframes sweep713{to{transform:translateX(390px)}}
+button.meet713{display:block;font:600 12px system-ui;color:#f8e5af;border:1px solid #98845c;background:#1b1930;border-radius:20px;margin:5px auto;padding:5px 12px}
+button.meet713:hover,button.meet713:focus-visible{color:#181828;background:#f6dc91}

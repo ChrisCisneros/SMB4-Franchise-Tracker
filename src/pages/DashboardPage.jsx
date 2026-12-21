@@ -1,3 +1,5 @@
+import {NMLB_BRAND} from '../config/nmlbBrand';
+import {gameClockSummary} from '../utils/ballparkDay';
 import VisualBoundary from '../components/VisualBoundary';
 import OffDayPark from '../components/OffDayPark';
 import {seasonWatches} from "../utils/seasonRecords";
@@ -272,7 +274,7 @@ export default function DashboardPage({ ctx }) {
     <nav className="dashboard-v61-tabs"><button type="button" className={dashboardTab==='home'?'active':''} onClick={()=>setDashboardTab('home')}>⚾ Home</button><button type="button" className={dashboardTab==='life'?'active':''} onClick={()=>setDashboardTab('life')}>🌆 League Life</button></nav>
     {dashboardTab==='home'&&<>
     <section className="dashboard-universe-plaza dashboard-network-top">
-      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION 7.7 · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
+      <div className="dashboard-network-brand"><span>{ctx.offseason?"OFFSEASON":hasLiveMatchup?"● LIVE":"LEAGUE DESK"}</span><strong>NMLB NETWORK</strong><small>{activeSeason} · VERSION {NMLB_BRAND.version} · {ctx.offseason?'OFFSEASON':isPostseason?'POSTSEASON COMMAND CENTER':'REGULAR-SEASON BUILD'}</small></div>
       <div className="dashboard-universe-ticker"><b>AROUND THE LEAGUE</b><span>{tickerItems.length?tickerItems[tickerSlide%tickerItems.length]:`${activeSeason} is ready for first pitch.`}</span></div>
       <div className="dashboard-network-status"><small>{isPostseason?'PHASE':'SEASON'}</small><strong>{ctx.offseason?'OFFSEASON':isPostseason?'OCTOBER':`${seasonProgress}%`}</strong><span>{defendingChampion?`🏆 ${defendingChampion.abbr} defending champ`:ctx.offseason?'Preparing for opening day':'The league is live'}</span></div>
     </section>
@@ -324,7 +326,7 @@ export default function DashboardPage({ ctx }) {
             </div>
           </> : lastFinalGame && lastFinalAwayTeam && lastFinalHomeTeam ? <div className="v3-matchup-stage">
               <div className="v3-match-team"><TeamMark team={lastFinalAwayTeam} colors={getTeamColorsByAbbr(lastFinalAwayTeam.abbr)}/><strong>{lastFinalAwayTeam.city} {lastFinalAwayTeam.name}</strong><span>{gameTeamRecordLabel(lastFinalGame,lastFinalAwayTeam)}</span></div>
-              <div className="v3-score-center">{isWorldSeriesGame(lastFinalGame)&&<div className="v3-trophy">🏆</div>}<div className="v3-scoreline"><b>{lastFinalGame.awayScore}</b><em>–</em><b>{lastFinalGame.homeScore}</b></div><div className="v3-game-state">FINAL</div><MiniPill>{lastFinalGame.date||'Latest result'}</MiniPill></div>
+              <div className="v3-score-center">{gameClockSummary(lastFinalGame)&&<small className="day79-final-clock">{gameClockSummary(lastFinalGame).partial?"Partial clock · ":""}{gameClockSummary(lastFinalGame).duration} · End {gameClockSummary(lastFinalGame).finish}</small>}{isWorldSeriesGame(lastFinalGame)&&<div className="v3-trophy">🏆</div>}<div className="v3-scoreline"><b>{lastFinalGame.awayScore}</b><em>–</em><b>{lastFinalGame.homeScore}</b></div><div className="v3-game-state">FINAL</div><MiniPill>{lastFinalGame.date||'Latest result'}</MiniPill></div>
               <div className="v3-match-team"><TeamMark team={lastFinalHomeTeam} colors={getTeamColorsByAbbr(lastFinalHomeTeam.abbr)}/><strong>{lastFinalHomeTeam.city} {lastFinalHomeTeam.name}</strong><span>{gameTeamRecordLabel(lastFinalGame,lastFinalHomeTeam)}</span></div>
             </div> : <div className="v3-opening-stage"><div className="v3-opening-ball">⚾</div><div><div className="v3-eyebrow">{ctx.offseason?"SEASON BREAK":"OPENING DAY MODE"}</div><h3>{ctx.offseason?"The next chapter awaits.":`${activeSeason} is ready.`}</h3><p>{ctx.offseason?"There is no active broadcast. Visit the Hall of Records to relive the season.":"Set the first matchup in Live Controls and the dashboard will become a live broadcast center."}</p></div>{defendingChampion&&<div className="v3-defending"><span>Defending Champion</span><strong>🏆 {defendingChampion.abbr}</strong></div>}</div>}
 

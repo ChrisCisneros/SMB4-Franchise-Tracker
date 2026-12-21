@@ -61,7 +61,7 @@ export function buildPostseasonNightlyShow(data={},teams=[]){
 }
 export function buildAnalystReputation(data={},teams=[]){
   const locked=data.leagueExtras?.nmlbLockedPredictions;
-  const analysts=locked?.analysts||[]; if(!analysts.length)return [];
+  const analysts=locked?.season===data.activeSeasonName?locked?.analysts||[]:[]; if(!analysts.length)return [];
   const champId=data.championTeamId||data.playoffBracket?.finals?.winnerTeamId;
   const map=teamMap(teams), champ=map.get(champId);
   return analysts.map(a=>{

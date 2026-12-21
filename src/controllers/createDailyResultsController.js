@@ -1,7 +1,10 @@
+import {fixtureNight} from '../utils/gameNightUtils';
+import {makeLeaguePlan,scheduleSettings} from '../utils/leagueSchedule';
 import {advanceHistory,finalSequence,nextFinalStamp} from '../utils/makingHistory';
 import {anchorRegularFinals,isCalendarAnchorGame,nextCalendarIndexAfterGame,calendarGameMeta} from '../utils/seasonCalendarUtils';
 import {getScheduledGameNight} from '../utils/gameNightUtils';
 import {finalizeOperations} from '../utils/leagueOperations';
+import {advanceAutonomyForGame} from '../utils/autonomyEngine';
 import { emptyDailyRow } from "../utils/gameState";
 
 export default function createDailyResultsController({
@@ -135,13 +138,48 @@ function nextStreak(result, current = "") {
   return `${result}1`;
 }
 
-  function applyDailyResults() {
+  function applyDailyResults(request) {
+    const single=request?.masterResult;
+    if(!single){
+      const batch=data.dailyResultsRows.filter(r=>r.fixture?.ordered);
+      if(batch.length){
+        const current=makeLeaguePlan(data,teams).master;
+        let gap=false;
+        for(const r of batch){
+          const g=current[r.fixture.position-1];
+          if(!g||g.masterKey!==r.fixture.masterKey||g.f||g.d<0||g.a!==r.awayTeamId||g.h!==r.homeTeamId){
+            setBulkWarnings(['Master list changed. Check loaded games before reloading the batch.']);return;
+          }
+          if(!isValidDailyRow(r,batch))gap=true;
+          else if(gap){setBulkWarnings(['Finish earlier SMB4 rows first to preserve streak order.']);return;}
+        }
+      }
+      const scored=new Set((data.games||[]).filter(g=>g.seasonName===data.activeSeasonName&&g.status==='Final'&&g.masterKey).map(g=>g.masterKey));
+      if(data.dailyResultsRows.some(r=>r.fixture?.masterKey&&r.fixture.a===r.awayTeamId&&r.fixture.h===r.homeTeamId&&scored.has(r.fixture.masterKey)&&isValidDailyRow(r,data.dailyResultsRows))){
+        setBulkWarnings(['A loaded matchup is already final. Clear the stale row before applying results.']);
+        return;
+      }
+    }
     setData((prev) => {
-      const rowsToApply = prev.dailyResultsRows.filter((row) => isValidDailyRow(row, prev.dailyResultsRows));
+      const rowsToApply = single?[single]:prev.dailyResultsRows.filter((row) => isValidDailyRow(row, prev.dailyResultsRows));
       if (!rowsToApply.length) return prev;
       const updatedTeams = [...prev.teams];
       const newGames = [...prev.games];
-      let nextExtras=prev.leagueExtras||{};
+      const plan=makeLeaguePlan(prev,teams);
+      const selected=single&&plan.master.find(g=>g.masterKey===single.masterKey);
+      if(single&&(!selected||selected.f||selected.d<0||selected.d!==single.d||single.season!==prev.activeSeasonName||
+        selected.a!==single.awayTeamId||selected.h!==single.homeTeamId||selected.num||!isValidDailyRow(single,[single])||
+        prev.dailyResultsRows.some(r=>r.fixture?.masterKey===single.masterKey)))return prev;
+      const day=single?selected.d:prev.dailyLeagueSeason===prev.activeSeasonName&&Number.isInteger(prev.dailyLeagueSlot)?prev.dailyLeagueSlot:plan.today;
+      const dailyPlan=day<plan.today?makeLeaguePlan(prev,teams,true,day):plan;
+      const fixtures=dailyPlan.games.filter(g=>g.kind!=='Projected'&&g.d===day&&!g.f);
+      const consumed=new Set(prev.games.filter(g=>g.seasonName===prev.activeSeasonName&&g.status==='Final'&&g.masterKey).map(g=>g.masterKey));
+      const stale=rowsToApply.some(r=>r.fixture?.masterKey&&r.fixture.a===r.awayTeamId&&r.fixture.h===r.homeTeamId&&consumed.has(r.fixture.masterKey));
+      if(stale)return prev;
+      const draw=plan.games.filter(g=>g.kind==='Projected'&&g.d>=plan.today).map(g=>[g.d,g.a,g.h]);
+      // Keep the published dates and giveaways between score batches. Explicit edits still win.
+      const published=plan.master.filter(g=>g.kind==='Listed'&&g.d>=0).map(g=>[g.masterKey,g.d,g.promo||'',g.time||'']);
+      let nextExtras={...prev.leagueExtras,leaguePlan:{...scheduleSettings(prev),draw,published}};
 
       rowsToApply.forEach((row) => {
         const awayScore = Number(row.awayScore);
@@ -195,6 +233,30 @@ function nextStreak(result, current = "") {
           finalSequence: finalSequence(newGames), finalizedAt: nextFinalStamp(newGames)
         };
         const gameContext={...prev,games:newGames,leagueExtras:nextExtras};
+        if(!isCalendarAnchorGame(finished,gameContext,prev.teams)){
+          finished.leagueSlot=day;
+          const same=g=>g.a===row.awayTeamId&&g.h===row.homeTeamId;
+          const requested=single?.masterKey||row.fixture?.masterKey;
+          let at=requested?fixtures.findIndex(g=>same(g)&&g.masterKey===requested):-1;
+          if(at<0)at=fixtures.findIndex(same);
+          let match=row.fixture?.ordered?plan.master[row.fixture.position-1]:at<0?null:fixtures.splice(at,1)[0];
+          if(row.fixture?.ordered)finished.leagueSlot=match.d;
+          if(!match?.masterKey){
+            const listed=plan.master.find(g=>!g.f&&g.kind==='Listed'&&same(g)&&!consumed.has(g.masterKey)&&
+              (g.masterKey===requested||plan.master.length>=teams.length*20));
+            if(listed)match=listed;
+          }
+          if(match?.masterKey)consumed.add(match.masterKey);
+          const saved=row.fixture;
+          if(match?.masterKey)finished.masterKey=match.masterKey;
+          const fixture=match?.masterKey?match:saved&&saved.d===day&&saved.a===row.awayTeamId&&saved.h===row.homeTeamId?saved:match;
+          if(fixture){
+            finished.scheduledFirstPitch=fixture.time||'';
+            if(match?.farewell)finished.homeFinale=true;
+            if(Number.isFinite(match?.demand))finished.projectedDemand=match.demand;
+            if(fixture.promo)finished.promotion=fixtureNight(fixture.promo);
+          }
+        }
         if(isCalendarAnchorGame(finished,gameContext,prev.teams)){
           const n=anchorRegularFinals(gameContext,prev.teams).length+1;
           if(n<=40){const meta=calendarGameMeta(gameContext,n);finished.seasonGameNumber=n;finished.scheduledFirstPitch=meta.startTime;finished.scheduledTimeType=meta.timeType;finished.promotion=getScheduledGameNight(gameContext,n)||null;const nextIndex=nextCalendarIndexAfterGame(gameContext,prev.teams,n);if(nextIndex!==null)nextExtras={...nextExtras,seasonDayIndex:nextIndex};}
@@ -202,6 +264,7 @@ function nextStreak(result, current = "") {
         finished.operations=finalizeOperations(gameContext,finished,beforeTeams,finished.promotion);
         const life=advanceHistory({...gameContext,leagueExtras:nextExtras},beforeTeams,updatedTeams,finished);
         nextExtras=life.extras;finished.historyMilestones=life.events;
+        nextExtras=advanceAutonomyForGame({...gameContext,leagueExtras:nextExtras},finished,updatedTeams);
         newGames.unshift(finished);
       });
 
@@ -214,7 +277,8 @@ function nextStreak(result, current = "") {
         teams: updatedTeams,
         games: newGames,
         leagueExtras:nextExtras,
-        dailyResultsRows: prev.dailyResultsRows.map((row) =>
+        dailyLeagueSlot:single?(prev.dailyLeagueSlot??null):prev.dailyResultsRows.some(r=>!rowsToApply.includes(r)&&(r.awayTeamId||r.homeTeamId||r.homeScore!==''||r.awayScore!==''))?day:null,
+        dailyResultsRows: single?prev.dailyResultsRows:prev.dailyResultsRows.map((row) =>
           isValidDailyRow(row, prev.dailyResultsRows)
             ? { ...emptyDailyRow(), id: row.id }
             : row

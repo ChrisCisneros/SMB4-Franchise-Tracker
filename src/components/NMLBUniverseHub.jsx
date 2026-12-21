@@ -1,5 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import { buildNMLBUniverse } from '../utils/nmlbUniverseUtils';
+import { getAutonomyState } from '../utils/autonomyEngine';
 import { NMLB_BRAND } from '../config/nmlbBrand';
 
 const short=n=>n>=1000000?`${(n/1000000).toFixed(1)}M`:n>=1000?`${(n/1000).toFixed(1)}K`:String(n||0);
@@ -9,7 +10,8 @@ function Section({kicker,title,children,aside}){return <section className="card 
 export default function NMLBUniverseHub({data,teams,playoffPicture=[],compact=false}){
   const [tab,setTab]=useState('network');
   const u=useMemo(()=>buildNMLBUniverse(data,teams,playoffPicture),[data,teams,playoffPicture]);
-  const tabs=[['network','Network'],['power','Power Index'],['history','History & Chases'],['business','Business'],['culture','Culture']];
+  const autonomy=useMemo(()=>['business','managers'].includes(tab)?getAutonomyState(data,teams):null,[tab,data,teams]);
+  const tabs=[['network','Network'],['power','Power Index'],['history','History & Chases'],['business','Business'],['managers','Managers'],['culture','Culture']];
   return <div className={`nmlb63-hub ${compact?'is-compact':''}`}>
     <section className={`nmlb63-spectacle tone-${u.spectacle.tone}`}>
       <div><small>{u.spectacle.kicker}</small><h2>{u.spectacle.headline}</h2><p>{u.spectacle.detail}</p></div>
@@ -38,7 +40,21 @@ export default function NMLBUniverseHub({data,teams,playoffPicture=[],compact=fa
     {tab==='business'&&<>
       <section className="nmlb63-business-hero card"><div><small>NMLB BUSINESS REPORT</small><h2>{short(u.business.totalAttendance)} fans in the current attendance model</h2><p>{short(u.business.totalMerch)} weekly merch units · {u.business.sellouts} sellout-level markets</p></div><div><small>HOTTEST MARKET</small><strong>{u.business.topMarket?.team.abbr||'—'}</strong><span>{u.business.topMarket?.market||'FORMING'}</span></div></section>
       <Section kicker="MARKET TABLE" title="Winning, hype and October move product"><div className="nmlb63-market-list">{u.business.rows.slice(0,15).map((x,i)=><article key={x.team.id}><b>{i+1}</b><strong>{x.team.abbr}</strong><span>{x.market}</span><em>{short(x.merch)} merch / wk</em><u>{short(x.attendance)} avg crowd</u><small className={x.growth>=0?'up':'down'}>{x.growth>=0?'↑':'↓'} {Math.abs(x.growth)}%</small></article>)}</div></Section>
+      <Section kicker="AUTONOMOUS DISTRICT OPERATIONS" title="Stock, shifts and expansions follow real game nights" aside={<span className="nmlb63-live-pill">UPDATES WITH FINALS</span>}>
+        <p className="nmlb63-autonomy-note">Recorded home-game attendance and event nights move each club’s simulated concessions, team store and neighborhood partners. Restocks arrive on a later home date, busy shops add shifts, and sustained demand can earn a permanent capacity upgrade. This local-market simulation stays separate from the official operations ledger.</p>
+        <div className="nmlb63-autonomy-stats"><article><small>BUSINESS LEVELS</small><strong>{Object.values(autonomy.businesses||{}).reduce((s,b)=>s+(b.shops||[]).reduce((a,x)=>a+Number(x.level||1),0),0)}</strong><span>across all club districts</span></article><article><small>RESTOCKS IN FLIGHT</small><strong>{Object.values(autonomy.businesses||{}).reduce((s,b)=>s+(b.shops||[]).filter(x=>x.restockPending>0).length,0)}</strong><span>scheduled for a future home date</span></article><article><small>RECENT DISTRICT EVENTS</small><strong>{autonomy.events?.filter(e=>!String(e.type).startsWith('manager')).length||0}</strong><span>kept in the league activity feed</span></article></div>
+        <div className="nmlb63-autonomy-grid">{autonomy.events?.filter(e=>!String(e.type).startsWith('manager')).slice(0,6).map(x=><article key={x.id}><header><b>{x.teamAbbr||teams.find(t=>t.id===x.teamId)?.abbr||'NMLB'}</b><span>{String(x.type||'update').replaceAll('-',' ')}</span></header><h4>{x.title}</h4><p>{x.detail}</p><small>{x.season||autonomy.season}</small></article>)}{!autonomy.events?.some(e=>!String(e.type).startsWith('manager'))&&<p className="muted">The districts are stocked for opening day. Their first saved game-night update will appear here.</p>}</div>
+        <details className="nmlb63-autonomy-ledger"><summary>Club stock, staffing and shop levels</summary><div className="nmlb63-autonomy-table-wrap"><table><thead><tr><th>Club</th><th>Business</th><th>Stock</th><th>Staff</th><th>Level</th><th>Current action</th></tr></thead><tbody>{teams.flatMap(team=>(autonomy.businesses?.[team.id]?.shops||[]).map(shop=><tr key={`${team.id}:${shop.id}`}><td>{team.abbr}</td><td>{shop.name} · {shop.status}</td><td><span>{Number(shop.stock||0).toLocaleString()} / {Number(shop.capacity||0).toLocaleString()}</span>{shop.restockPending>0&&<small> · order arriving</small>}</td><td>{shop.shiftStaff??shop.staff}{shop.shiftStaff>shop.staff&&<small> · +temporary</small>}</td><td>{shop.level}</td><td>{shop.lastAction}</td></tr>))}</tbody></table></div></details>
+      </Section>
       <Section kicker="EVENT ECONOMICS" title="Culture can move a market too"><p className="nmlb63-big-copy">Concerts, Fan Fest, rivalry dates, ceremonies, clinches and postseason games now have somewhere to matter: attendance, market heat and merch demand can all be read together instead of living in separate corners of the app.</p></Section>
+    </>}
+
+    {tab==='managers'&&<>
+      <Section kicker="NMLB FRONT OFFICES" title="Manager careers and seat pressure" aside={<span className="nmlb63-live-pill">RESULTS DRIVE THE ROOM</span>}>
+        <p className="nmlb63-autonomy-note">The league generates fictional managers because SMB4 does not provide manager names. Other clubs can change managers after a long, severe slump. Your calendar-anchor club is marked manual and never receives an automatic hire or firing.</p>
+        <div className="nmlb63-manager-grid">{[...teams].sort((a,b)=>(autonomy.managers?.[b.id]?.current?.seatHeat||0)-(autonomy.managers?.[a.id]?.current?.seatHeat||0)).map(team=>{const m=autonomy.managers?.[team.id],x=m?.current;if(!x)return null;return <article key={team.id} className={m.manual?'manual':''}><header><b>{team.abbr}</b><span>{m.manual?'OPERATOR CONTROL':x.seatStatus}</span><i style={{'--heat':`${x.seatHeat||0}%`}}/></header><h3>{x.name}</h3><p>{m.manual?'You control this club’s leadership.':`${x.regularGames||0} games · ${x.wins||0}-${x.losses||0} · ${x.playoffWins||0}-${x.playoffLosses||0} in October`}</p>{!m.manual&&<div className="nmlb63-manager-pressure"><span>Seat temperature</span><strong>{x.seatHeat}%</strong><i><em style={{width:`${x.seatHeat}%`}}/></i></div>}{m.history?.length>0&&<small>Previous manager: {m.history[0].name} · {m.history[0].finalStatus||m.history[0].departure}</small>}</article>})}</div>
+      </Section>
+      <Section kicker="FRONT-OFFICE MOVEMENT" title="Hires and departures"><div className="nmlb63-autonomy-grid">{autonomy.moves?.slice(0,8).map(m=><article key={m.id}><header><b>{m.teamAbbr}</b><span>{m.kind}</span></header><h4>{m.title}</h4><p>{m.detail}</p><small>{m.season}</small></article>)}{!autonomy.moves?.length&&<p className="muted">No manager changes yet. Seats update as finalized games accumulate.</p>}</div></Section>
     </>}
 
     {tab==='culture'&&<>

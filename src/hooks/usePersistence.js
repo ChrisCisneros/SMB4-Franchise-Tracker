@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { onValue, ref, set, update } from "firebase/database";
+import { get, onValue, ref, set, update } from "firebase/database";
 import { db } from "../firebase";
 import { STORAGE_KEY } from "../config/constants";
 import { defaultLeagueExtras, makeSafeGame } from "../utils/gameState";
@@ -125,6 +125,28 @@ export default function usePersistence({ data, setData }) {
     const updatedAt=Date.now();
     if(extras)next[PROTECTED_SNAPSHOT_PATH]={version:5,updatedAt,json:JSON.stringify(extras)};
     return update(ref(db),next).then(()=>{if(extras)writeLeagueExtrasBackup(extras,updatedAt);return true;}).catch(error=>{console.error("[Firebase Debug] Season reset failed",error);return false;});
+  }
+
+  async function syncHistoryRepair(patch) {
+    // A historical result is one atomic write. Never write currentGame or replay a standings decision.
+    const [games,teams,extras,season]=await Promise.all(['games','teams','leagueExtras','activeSeasonName'].map(async path=>(await get(ref(db,path))).val()))
+    const canon=v=>v==null?null:typeof v!=='object'?v:Object.keys(v).sort().map(k=>[k,canon(v[k])]).filter(([,x])=>x!==null&&(!Array.isArray(x)||x.length))
+    const same=(a,b)=>JSON.stringify(canon(a))===JSON.stringify(canon(b))
+    if(season!==data.activeSeasonName||!same(games,data.games)||!same(teams,data.teams)||
+      !same(extras?.leaguePlan??{},data.leagueExtras?.leaguePlan??{})){
+      throw Error('Saved league differs from this preview. Refresh and review the history check again.')
+    }
+    const next=markCalendarClears({...data.leagueExtras,...extras,leaguePlan:patch.leagueExtras.leaguePlan})
+    const updatedAt=Date.now()
+    const updates={games:patch.games,'leagueExtras/leaguePlan':next.leaguePlan,[PROTECTED_SNAPSHOT_PATH]:{version:5,updatedAt,json:JSON.stringify(next)}}
+    patch.teams.forEach((t,i)=>{
+      for(const field of ['runsScored','runsAllowed','runDiff']){
+        if(t&&t[field]!==teams[i][field])updates['teams/'+i+'/'+field]=t[field]
+      }
+    })
+    await update(ref(db),updates)
+    writeLeagueExtrasBackup(next,updatedAt)
+    return true
   }
 
   function syncSeasonHistoryToFirebase(nextHistory) {
@@ -286,6 +308,6 @@ export default function usePersistence({ data, setData }) {
     syncTeamsToFirebase, syncPlayersToFirebase, syncCurrentGameToFirebase,
     syncLastFinalGameToFirebase, syncAllDataToFirebase, syncPlayoffBracketToFirebase,
     syncSeasonHistoryToFirebase, syncDailyResultsRowsToFirebase, syncLeagueExtrasToFirebase,
-    syncGamesToFirebase, syncActiveSeasonNameToFirebase, syncSeasonResetToFirebase,
+    syncGamesToFirebase, syncActiveSeasonNameToFirebase, syncSeasonResetToFirebase, syncHistoryRepair,
   };
 }

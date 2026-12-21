@@ -1,3 +1,4 @@
+import {MemoryDesk} from '../components/MemoryDesk'
 import {FranchiseLife} from '../components/MakingHistoryDesk';
 import React, { useEffect, useMemo, useState } from 'react';
 import { buildLeagueRecords, formatPct } from '../utils/recordsUtils';
@@ -164,7 +165,7 @@ export default function LeagueHubPage({ ctx }) {
 
   const comparison = compareIds.map(id=>seasons.find(s=>s.id===id));
 
-  return <div className="universe-page v3-universe">
+  return <div className="universe-page v3-universe"><details><summary>Season yearbooks · Read &amp; print</summary><MemoryDesk ctx={ctx} start="Almanac"/></details>
     <div className="card universe-hero v3-universe-hero" style={{'--almanac-main':getTeamColorsByAbbr(selectedTeam?.abbr).main,'--almanac-alt':getTeamColorsByAbbr(selectedTeam?.abbr).alt,'--almanac-border':getTeamColorsByAbbr(selectedTeam?.abbr).border}}>
       <div><div className="universe-kicker">NMLB · VERSION 7.3.1</div><h2>NMLB Almanac</h2><p>The permanent baseball database: games, careers, franchises, trophies, records, people and league history.</p><div className="almanac-phase-ribbon">{isPostseason?'POSTSEASON ARCHIVE ACTIVE':'REGULAR SEASON ARCHIVE ACTIVE'} · {selectedTeam?.abbr||'NMLB'} COLOR EDITION</div></div>
       <div className="universe-hero-stats"><Pill>{records.summary.seasonsArchived} archived seasons</Pill><Pill>{gameRecords.games.length} permanent games</Pill><Pill>{records.summary.teamsTracked} franchises</Pill><Pill>{careerBoard.length} tracked players</Pill></div>

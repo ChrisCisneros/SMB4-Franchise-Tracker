@@ -66,7 +66,7 @@ export function autoFiveGameWeeks(){
   const out=emptySeasonCalendar(); let game=1;
   // V6.7 uses calendar weeks with varied density and two true doubleheaders.
   // Thirty-eight occupied dates plus two doubleheader dates still produce 40 games.
-  const patterns=[[0,2,4,6],[0,1,3,4,6],[0,1,2,4,5],[1,2,4,6],[0,1,3,4,5],[0,2,3,4,5],[0,1,3,5,6],[1,2,3,5,6]];
+  const patterns=[[0,2,4,6],[0,1,3,4,5],[0,1,2,4,5],[1,2,4,6],[0,1,3,4,5],[0,2,3,4,5],[0,1,3,5,6],[1,2,3,5,6]];
   const doubleDays=new Set(['2-4','6-2']);
   patterns.forEach((days,w)=>days.forEach(day=>{if(game<=SEASON_GAMES){const count=doubleDays.has(`${w+1}-${day}`)?2:1;out[w*7+day]=count===2?{gameNumbers:[game,game+1]}:game;game+=count;}}));
   return out;

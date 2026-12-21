@@ -1,5 +1,6 @@
 import {advanceHistory,finalSequence,nextFinalStamp} from '../utils/makingHistory';
 import {finalizeOperations} from '../utils/leagueOperations';
+import {advanceAutonomyForGame} from '../utils/autonomyEngine';
 import React from "react";
 import { WILD_CARD_TEAMS_PER_LEAGUE } from "../config/constants";
 import { getPostseasonColorsByAbbr } from "../config/teamColors";
@@ -445,13 +446,15 @@ function addPlayoffGameResult() {
   finalGame.operations=finalizeOperations(data,finalGame,teams);
   const life=advanceHistory(data,teams,teams,finalGame);finalGame.historyMilestones=life.events;
   const nextGames=[finalGame,...(data.games||[])];
-  syncLeagueExtrasToFirebase?.(life.extras);
+  const nextExtras=advanceAutonomyForGame({...data,leagueExtras:life.extras},finalGame,teams);
+  syncLeagueExtrasToFirebase?.(nextExtras);
   syncGamesToFirebase?.(nextGames);
 
   setData((prev) => ({
     ...prev,
     playoffBracket: nextBracket,
     games: nextGames,
+    leagueExtras: nextExtras,
   }));
 
   setPlayoffAwayScore("");

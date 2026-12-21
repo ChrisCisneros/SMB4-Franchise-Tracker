@@ -1,3 +1,4 @@
+import {getAutonomyState} from '../utils/autonomyEngine';
 import { DAILY_ROWS } from "../config/constants";
 import { defaultCurrentGame, defaultData, emptyDailyRow } from "../utils/gameState";
 import { defaultPlayoffBracket, makeSafePlayoffBracket } from "../utils/playoffUtils";
@@ -31,6 +32,8 @@ export default function createSeasonActions({
   const championTeam = teamById(safeBracket.finals?.winnerTeamId);
 
   const snapshot = {
+    leagueWorld:getAutonomyState(data,teams),
+    memoryEvents:(data.leagueExtras?.makingHistory?.events||[]).filter(e=>e.season===data.activeSeasonName),
     id: crypto.randomUUID(),
     name: seasonName.trim() || data.activeSeasonName || `Season ${new Date().getFullYear()}`,
     seasonName: data.activeSeasonName || "Season 4",

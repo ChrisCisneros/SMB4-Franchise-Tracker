@@ -1,4 +1,7 @@
+import {fixtureNight} from '../utils/gameNightUtils';
+import {makeLeaguePlan,scheduleSettings} from '../utils/leagueSchedule';
 import {advanceHistory,finalSequence,nextFinalStamp} from '../utils/makingHistory';
+import {advanceAutonomyForGame} from '../utils/autonomyEngine';
 import {finalizeOperations} from '../utils/leagueOperations';
 import { defaultCurrentGame } from "../utils/gameState";
 import { getScheduledGameNight } from "../utils/gameNightUtils";
@@ -142,9 +145,13 @@ export default function createGameFinalizationController({
     const seasonGameNumber = anchorGame
       ? (Number(currentGame.seasonGameNumber || 0) || Number(scheduledAnchorGame?.gameNumber || 0) || Math.min(40, priorAnchorFinals + 1))
       : 0;
-    const promotionSnapshot = anchorGame && seasonGameNumber ? getScheduledGameNight(data, seasonGameNumber) : null;
+    const plan712=currentGame.gameType==='playoff'?null:makeLeaguePlan(data,(data.teams||[]).filter(t=>t?.id&&t.abbr));
+    const booking=plan712?.games.find(g=>!g.f&&g.d===plan712.today&&g.a===currentGame.awayTeamId&&g.h===currentGame.homeTeamId);
+    const visitMeta=plan712&&!anchorGame?{leagueSlot:plan712.today,...(booking?.masterKey?{masterKey:booking.masterKey}:{}),...(booking?{projectedDemand:booking.demand,scheduledFirstPitch:booking.time||''}:{})}:{};
+    const promotionSnapshot = anchorGame && seasonGameNumber ? getScheduledGameNight(data, seasonGameNumber) : plan712?(currentGame.promotion||(booking?.promo?fixtureNight(booking.promo):null)):null;
     const finishedGame = {
   ...currentGame,
+  ...visitMeta,
   id: crypto.randomUUID(),
   status: "Final",
   winningPitcherId,
@@ -163,7 +170,7 @@ export default function createGameFinalizationController({
   walkoffVerified: Boolean(homeWon && currentGame.walkoffCandidate === true),
   walkoffDetectionVersion: 2,
   ballparkFinalAt: Date.now(),
-  operations: finalizeOperations(data,{...currentGame,seasonName:data.activeSeasonName,seasonGameNumber,promotion:promotionSnapshot},data.teams||[],promotionSnapshot),
+  operations: finalizeOperations(data,{...currentGame,...visitMeta,seasonName:data.activeSeasonName,seasonGameNumber,promotion:promotionSnapshot},data.teams||[],promotionSnapshot),
   history: [],
   playLog: (currentGame.playLog || []).slice(0, 60),
 };
@@ -197,8 +204,9 @@ setData((prev) => {
     syncPlayersToFirebase(resetPlayers);
 const life=advanceHistory(prev,prev.teams||[],prev.teams||[],finishedGame);
 finishedGame.historyMilestones=life.events;
+const nextExtras=advanceAutonomyForGame({...prev,leagueExtras:life.extras},finishedGame,prev.teams||[]);
 const nextGames = [finishedGame, ...(prev.games || [])];
-syncLeagueExtrasToFirebase?.(life.extras);
+syncLeagueExtrasToFirebase?.(nextExtras);
 syncGamesToFirebase(nextGames);
 syncLastFinalGameToFirebase(finishedGame);
 syncPlayoffBracketToFirebase(nextBracket);
@@ -210,7 +218,7 @@ syncCurrentGameToFirebase(resetGame);
       players: resetPlayers,
       lastFinalGame: finishedGame,
       playoffBracket: nextBracket,
-      leagueExtras:life.extras,
+      leagueExtras:nextExtras,
       currentGame: resetGame,
     };
   });
@@ -267,8 +275,12 @@ const resetPlayers = resetPlayersAndApplyDecision(prev.players);
 syncPlayersToFirebase(resetPlayers);
 const nextGames = [finishedGame, ...(prev.games || [])];
 syncGamesToFirebase(nextGames);
-let nextExtras=life.extras;
+let nextExtras=advanceAutonomyForGame({...prev,leagueExtras:life.extras},finishedGame,nextTeams);
 
+if(plan712){
+ const draw=plan712.games.filter(g=>g.kind==='Projected'&&g.d>=plan712.today).map(g=>[g.d,g.a,g.h]);
+ nextExtras={...nextExtras,leaguePlan:{...scheduleSettings(data),draw}};
+}
 if(anchorGame&&seasonGameNumber){
   const nextIndex=nextCalendarIndexAfterGame(prev,prev.teams||[],seasonGameNumber);
   if(nextIndex!==null)nextExtras={...nextExtras,seasonDayIndex:nextIndex};

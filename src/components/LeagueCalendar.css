@@ -1,0 +1,53 @@
+.lc712{max-width:980px;margin:18px auto}
+.lc712 details{border-top:1px solid #ffffff30;padding:12px 0}
+.lc712 summary{cursor:pointer;font-weight:650}
+.lc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(2px,.6vw,8px);margin:15px 0;text-align:center}
+.ls711 .lc-grid button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-width:0;padding:5px 0;min-height:68px;gap:5px;font-size:clamp(10px,1.5vw,15px);border-radius:7px}
+.ls711 .lc-grid button[aria-pressed=true]{background:#56359b!important;color:white!important;outline:2px solid #ffdc90}
+.lc-grid span{font-weight:800}
+.lc-grid i{opacity:.5;font-size:11px}
+.lc-grid b{display:block;color:#8ce7bd}
+.lc-grid .guess{border-bottom:2px dotted #c8b7ff;color:#dccffa}
+.lc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:10px 0}
+.lc-tools>*{max-width:100%}
+.lc-tools button:disabled{opacity:.55;cursor:default}
+.lc-stage{text-align:center;overflow:hidden;isolation:isolate;position:relative;padding:36px 8px;border:1px solid #edc879;border-radius:18px;background:radial-gradient(ellipse at bottom,#7c3299,transparent 66%),linear-gradient(#09061b,#291350);margin:10px 0}
+.lc-stage:before,.lc-stage:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#fff8cb4d,transparent);clip-path:polygon(5% 0,9% 0,64% 100%,26% 100%);transform-origin:8% 0;animation:lights712 6s ease-in-out infinite alternate}
+.lc-stage:after{scale:-1 1;animation-delay:-3s}
+.lc-stage h2{font:italic 800 clamp(26px,4vw,48px) Georgia,serif;color:#ffe6a8;animation:reveal712 .8s ease-out}
+@keyframes lights712{to{transform:rotate(-15deg)}}
+@keyframes reveal712{from{opacity:0;transform:translateY(15px)}}
+@media(prefers-reduced-motion:reduce){.lc-stage:before,.lc-stage:after,.lc-stage h2{animation:none}}
+
+.rail712{animation:train712 31s ease-in-out infinite}
+.riders712{animation:riders712 31s linear infinite}
+.leaving712{animation-name:outbound712}
+@keyframes train712{0%{transform:translateX(-420px)}22%,69%{transform:translateX(206px)}95%,100%{transform:translateX(830px)}}
+@keyframes riders712{0%,25%{opacity:0}29%{opacity:1}58%{opacity:1;transform:translate(65px,-123px)}62%,100%{opacity:0;transform:translate(65px,-123px)}}
+@keyframes outbound712{0%,22%{opacity:0;transform:translate(65px,-123px)}27%{opacity:1;transform:translate(60px,-118px)}57%{opacity:1;transform:translate(0,0)}61%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.rail712,.riders712{animation:none}.rail712{transform:translateX(206px)}}
+.release23,.race23{display:grid;gap:6px;background:linear-gradient(110deg,#301457,#181a3c);color:#fff;border-left:4px solid #edc370;padding:14px 18px;margin:12px 0;border-radius:9px;line-height:1.4}
+.release23 small,.race23 small{color:#ffdb86;letter-spacing:.12em}
+.release23 progress{width:100%;height:6px;accent-color:#eec366}
+.race23 .release23{margin:0;padding:6px 0;background:none;border:0}
+.race23 :is(p,h3){color:white;margin:2px 0}
+.season23 .lc-grid button.special23{box-shadow:inset 0 3px #f2c973;background:linear-gradient(#482770,#241642)}
+.season23 .lc-grid span small{display:block;font-weight:400;font-size:.78em}
+@media print{
+ body:not(.printPromo713):has(.season23) *:not(:has(.season23),.season23,.season23 *){display:none!important}
+ body:not(.printPromo713):has(.season23) *:has(.season23),.season23{display:block!important;height:auto!important;overflow:visible!important;padding:0!important;margin:0!important;max-width:none!important}
+ .season23,.season23 *{color:black!important;background:white!important;box-shadow:none!important;font-size:10pt!important}
+ .season23 .lc-grid{gap:2px;margin:4px 0;break-inside:avoid}
+ .season23 .lc-grid button{border:1px solid #888!important;min-height:52px!important;outline:none!important;gap:1px!important}
+}
+.ls711:has(.season23){width:100%;box-sizing:border-box}
+.ls711 .lc712{max-width:1450px;min-width:0}
+.season23 .season-calendar-shell{margin:16px 0;max-width:100%}
+.season23 .season-calendar-cell{cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.season23 .season-cal-watch{font-size:10px;color:#ffe091;line-height:1.3;font-weight:700}
+@media print{
+ .season23 .season-calendar-scroll{overflow:visible!important}
+ .season23 .season-calendar-grid{min-width:0!important;grid-template-columns:5% repeat(7,minmax(0,1fr))!important}
+ .season23 .season-calendar-grid *{font-size:7pt!important}
+ .season23 .season-calendar-cell{min-height:0!important;padding:3px!important;gap:2px!important;break-inside:avoid}
+}

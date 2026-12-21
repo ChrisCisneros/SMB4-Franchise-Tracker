@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {HOMER_REVEAL_MS,homerAnticipation,eventDecor} from '../src/utils/ballparkRefinement.js';
+import {fieldTimeline} from '../src/utils/fieldMotion.js';
+import {celebrationFor} from '../src/utils/leagueOperations.js';
+import {venueArchitecture,traditionPose,landscapeShapes} from '../src/utils/venueLayout.js';
+import {trophiesFor} from '../src/utils/plazaProfiles.js';
+import {productGlyph} from '../src/utils/parkAtmosphere.js';
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++};const ok=(v,m)=>{assert.ok(v,m);n++};
+const id=1000000000000,e={id,type:'homerun',battingSide:'home'},g={status:'Live',fieldState:{socialEvent:e}};
+eq(HOMER_REVEAL_MS,fieldTimeline({type:'homerun'}).runnersAt);eq(homerAnticipation(e,id-1),null);eq(homerAnticipation(e,id+100).label,'CONTACT!');eq(homerAnticipation(e,id+1700).label,'DEEP FLY BALL...');eq(homerAnticipation(e,id+4500).label,'WILL IT CARRY?');eq(homerAnticipation(e,id+HOMER_REVEAL_MS),null);eq(celebrationFor(g,id+HOMER_REVEAL_MS-1),null);eq(celebrationFor(g,id+HOMER_REVEAL_MS).type,'homerun');eq(celebrationFor(g,id+HOMER_REVEAL_MS).fireworks,true);eq(homerAnticipation({...e,battingSide:undefined,beneficiarySide:'away'},id+200).side,'away');eq(celebrationFor({...g,fieldState:{socialEvent:{...e,battingSide:'away'}}},id+HOMER_REVEAL_MS).fireworks,false);
+const a=traditionPose('COLOR RIPPLE',2000,{c:12}),b=traditionPose('FLAG RIPPLE',2000,{c:12});ok(a.card&&!a.flag);ok(b.flag&&!b.card);ok(!traditionPose('FLAG RIPPLE',2000,{c:39}).flag);ok(traditionPose('FLAG RIPPLE',4000,{c:28}).flag);eq(traditionPose('PURPLE OUT',2000,{c:12}).shirtColor,'#8254bd');
+eq(eventDecor({promoName:'Pride Night'}).kind,'pride');eq(eventDecor({promoName:'Bark at the Park'}).kind,'pets');eq(eventDecor({promoName:'Pride Night'},{ceremonyMessage:'WORLD SERIES CHAMPIONS'}).kind,'championship');eq(eventDecor({promoName:'Pride Night'},{ceremonyMessage:'LEAGUE CHAMPIONS'}).colors[0],'#c5d5e6');eq(eventDecor({}),null);eq(eventDecor({promoName:'Baseball Card Giveaway',promoType:'giveaway'}).kind,'giveaway');
+const data={seasonHistory:[{name:'Season 4',championTeamId:'sf',playoffBracket:{al:{lc:{winnerTeamId:'bal'}},nl:{lc:{winnerTeamId:'sf'}}}}]};eq(trophiesFor(data,{id:'sf',abbr:'SF'})[0].kind,'trophy');eq(trophiesFor(data,{id:'sf',abbr:'SF'}).length,1);eq(trophiesFor(data,{id:'bal',abbr:'BAL'})[0].kind,'pennant');eq(trophiesFor(data,{id:'bal',abbr:'BAL'})[0].label,'AL pennant');eq(trophiesFor(data,{id:'tex',abbr:'TEX'}).length,0);ok(productGlyph('Bottled water')!=='💧');
+eq(venueArchitecture('COL').roof,'gable');eq(venueArchitecture('SF').roof,'curved');ok(landscapeShapes('COL','day',812,168).some(x=>x.type==='rect'&&x.y>=147&&x.y<=148),'grounded mountain layer');console.log(`${n} Ballpark Identity & Refinement assertions passed.`);

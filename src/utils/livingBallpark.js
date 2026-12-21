@@ -1,10 +1,12 @@
+import {fanIdentity as resident} from './livingWorld';
 import {buildLeagueInsights,contextualReaction} from './leagueIntelligence';
 import {crowdBreak,stretchActive,souvenirEvent} from './crowdExperience';
 import {buildOperationsPlan,liveOperations,formatNumber} from './leagueOperations';
 import {buildAttendanceForecast} from './ballparkLifeUtils';
 import {sponsorCampaigns,clubCulture} from './networkCulture';
+import {upcomingConfirmed} from './gameNightUtils';
 import {buildSeasonCalendar,inferredLeagueDayIndex,getCalendarAnchorTeam,anchorRegularFinals,getScheduleEntry,leagueDayMeta,isCalendarAnchorGame} from './seasonCalendarUtils';
-import {getScheduledGameNight} from './gameNightUtils';
+import {getScheduledGameNight,listedPromotions} from './gameNightUtils';
 import {ceremonyForGame} from './ceremonyUtils';
 import {isNmlbPostseason} from './nmlbPostseasonLifeUtils';
 
@@ -25,10 +27,19 @@ export function promotionCampaigns(data,teams){
  if((data.presentationOffseason&&!preseason)||isNmlbPostseason(data))return [];
  const anchor=getCalendarAnchorTeam(data,teams);if(!anchor)return [];
  const slots=buildSeasonCalendar(data,teams),today=inferredLeagueDayIndex(data,teams),completed=anchorRegularFinals(data,teams).length;
- return slots.flatMap(slot=>slot.gameNumbers.map(gameNumber=>({slot,gameNumber}))).filter(({slot,gameNumber})=>preseason?gameNumber<=6:slot.slotIndex>=today&&slot.slotIndex<=today+3&&gameNumber>completed).flatMap(({slot,gameNumber})=>{
- const schedule=getScheduleEntry(data,gameNumber),promo=getScheduledGameNight(data,gameNumber);if(!promo||!schedule||schedule.location!=='home')return [];
- const days=slot.slotIndex-today;return [{id:`${data.activeSeasonName||'season'}-promo-${gameNumber}-${promo.id||promo.name}`,promo,team:anchor,days,gameNumber,opponent:schedule.opponentAbbr,day:slot.label,date:slot.dateLabel||'',stage:preseason?'PRESEASON PREVIEW':days===0?'GAME DAY':days===1?'TOMORROW':`IN ${days} LEAGUE DAYS`}];
+ const campaigns=slots.flatMap(slot=>slot.gameNumbers.map(gameNumber=>({slot,gameNumber}))).filter(({slot,gameNumber})=>preseason?gameNumber<=6:slot.slotIndex>=today&&slot.slotIndex<=today+3&&gameNumber>completed).flatMap(({slot,gameNumber})=>{
+ const schedule=getScheduleEntry(data,gameNumber),promo=getScheduledGameNight(data,gameNumber);if(!promo||!schedule)return [];
+ const road=schedule.location==='away';
+ const host=road?teams.find(t=>t.abbr===schedule.opponentAbbr):anchor;
+ if(!host)return [];
+ const days=slot.slotIndex-today;return [{id:`${data.activeSeasonName||'season'}-promo-${gameNumber}-${promo.id||promo.name}`,promo,team:host,days,gameNumber,opponent:road?anchor.abbr:schedule.opponentAbbr,day:slot.label,date:slot.dateLabel||'',stage:preseason?'PRESEASON PREVIEW':days===0?'GAME DAY':days===1?'TOMORROW':`IN ${days} LEAGUE DAYS`}];
  });
+ if(!preseason)for(const g of listedPromotions(data,teams)){
+  const team=teams.find(t=>t.id===g.h),opponent=teams.find(t=>t.id===g.a)
+  if(!team||!opponent)continue
+  campaigns.push({id:data.activeSeasonName+'-'+g.masterKey,team,opponent:opponent.abbr,promo:g.event,days:g.days,day:slots[g.d].label,date:slots[g.d].dateLabel,gameNumber:g.position,stage:g.days===0?'GAME DAY':g.days===1?'TOMORROW':'IN '+g.days+' LEAGUE DAYS'})
+ }
+ return campaigns;
 }
 export function cultureFacts(data,team){
  const history=data.seasonHistory||[],abbr=team?.abbr; if(!abbr)return [];
@@ -113,7 +124,7 @@ export function collectionHistory(data,teams){
  const snapshots=[{name:data.activeSeasonName,calendar:{seasonCalendar:data.leagueExtras?.seasonCalendar,seasonSchedule:data.leagueExtras?.seasonSchedule,gameNightSchedule:data.leagueExtras?.gameNightSchedule},games:anchorRegularFinals(data,teams)},...(data.seasonHistory||[]).slice(0,4)];
  const out=[],seen=new Set();for(const snap of snapshots){const cal=snap.calendar;if(!cal?.gameNightSchedule||!snap.name)continue;
   const finals=(snap.games||[]).filter(g=>g.status==='Final'&&g.gameType!=='playoff'&&(g.awayTeamId===anchor.id||g.homeTeamId===anchor.id)).sort((a,b)=>(Date.parse(a.finalizedAt||a.date)||0)-(Date.parse(b.finalizedAt||b.date)||0));
-  for(let i=finals.length-1;i>=0;i--){const g=finals[i],gameNumber=i+1;if(g.homeTeamId!==anchor.id)continue;const p=getScheduledGameNight({leagueExtras:{gameNightSchedule:cal.gameNightSchedule}},gameNumber);if(!p||p.type!=='giveaway'||p.id==='mystery-giveaway')continue;const key=`${snap.name}:${gameNumber}:${p.id}`;if(seen.has(key))continue;seen.add(key);out.push({id:key,team:anchor,promo:p,gameNumber,days:0,day:`${snap.name} · Game ${gameNumber}`,stage:'COLLECTION ARCHIVE',opponent:teams.find(t=>t.id===g.awayTeamId)?.abbr||'Opponent'});if(out.length>=6)return out;}
+  for(let i=finals.length-1;i>=0;i--){const g=finals[i],gameNumber=i+1;const host=teams.find(t=>t.id===g.homeTeamId);if(!host)continue;const p=g.promotion||getScheduledGameNight({leagueExtras:{gameNightSchedule:cal.gameNightSchedule}},gameNumber);if(!p||p.type!=='giveaway'||p.id==='mystery-giveaway')continue;const key=`${snap.name}:${gameNumber}:${p.id}`;if(seen.has(key))continue;seen.add(key);out.push({id:key,team:host,promo:p,gameNumber,days:0,day:`${snap.name} · Game ${gameNumber}`,stage:'COLLECTION ARCHIVE',opponent:teams.find(t=>t.id===g.awayTeamId)?.abbr||'Opponent'});if(out.length>=6)return out;}
  }return out;
 }
 export function buildLivingBallpark(data={},teams=[],playoffPicture=[],now=Date.now()){
@@ -131,7 +142,8 @@ export function buildLivingBallpark(data={},teams=[],playoffPicture=[],now=Date.
  posts.push(post(big?reporter:official(c.leader||home),officialText,`${gameKey}:${phase}:${token}:score`));
  if(ops){const ledger=active.operations;const topic=phase==='warmup'?`Ballpark report: ${formatNumber(ops.scanned)} tickets scanned, ${formatNumber(ops.tickets)} sold at ${ops.parkName}.`:phase==='postgame'&&ledger?`Final attendance: ${formatNumber(ledger.attendance)}. Estimated peak audience: ${formatNumber(ledger.peakViewers)}.`:phase==='live'?pick([`${formatNumber(ops.inside)} inside ${ops.parkName}; about ${Math.round(ops.awayShareLive*100)}% visiting supporters.`,`Concourse update: ${formatNumber(ops.concourse)} fans away from their seats. ${ops.signatureFood} is the local specialty.`,`Simulated audience: ${formatNumber(ops.viewers)} across regional and national coverage.`],base+'ballpark'):null;if(topic)posts.push(post(reporter,topic,`${gameKey}:operations:${phase}:${Math.floor(bucket/3)}`));
  if(phase==='live'&&crowdBreak(active)){const stretch=stretchActive(active);const spectator=fanIdentity(home,hash(gameKey+active.inningStatus)%36);posts.push(post(spectator,stretch?'Seventh-inning stretch! Everybody up.':pick([`Inning break. Heading to the concourse for ${ops.signatureFood}.`,`Perfect time to grab a snack before play resumes.`,`Checking the stadium video board while we wait.`],gameKey+active.inningStatus),`${gameKey}:break:${active.inningStatus}`));}
- if(phase==='live'&&c.e?.type==='homerun'){const catchInfo=souvenirEvent(operationsPlan,active,ops);if(catchInfo){const team=catchInfo.side==='away'?away:catchInfo.side==='home'?home:null;const fan=fanIdentity(team,catchInfo.fanIndex);posts.push(post(fan,'Simulated fan moment: a home-run souvenir just found a lucky spectator in the stands!',`${gameKey}:souvenir:${catchInfo.id}`));}}
+ if(phase==='live'&&c.e?.type==='homerun'){const catchInfo=souvenirEvent(operationsPlan,active,ops);if(catchInfo){const team=catchInfo.side==='away'?away:catchInfo.side==='home'?home:null;const fan=fanIdentity(team,catchInfo.fanIndex);if(team&&catchInfo.regular)fan.name=resident(team.id,catchInfo.fanIndex).name
+posts.push(post(fan,pick(['I caught it! I still can’t feel my fingers.','Everybody in my row wants a picture with this ball.','I need a display case on the way home!'],catchInfo.id),`${gameKey}:souvenir:${catchInfo.id}`));}}
  }
  for(let i=0;i<(big?3:2);i++){for(const team of [away,home]){const foe=team===away?home:away;const f=fanIdentity(team,hash(`${base}:${team.id}:${i}`)%36);let text=contextualReaction(f,c,phase,foe,base+i)||reaction(f,c,phase,`${base}:${f.handle}:${i}`,foe);if(f.style==='traditionalist'&&hash(base+f.handle)%4===0){const lore=cultureFacts(data,team);if(lore.length)text=pick(lore,base+f.handle)+' '+text;}if(!posts.some(p=>similarText(p.text,text)))posts.push(post(f,text,`${base}:${f.handle}:${i}`));}}
  const anchor=posts.find(p=>p.kind==='fan'&&p.team?.id&&(p.team.id===away.id||p.team.id===home.id));if(anchor){const rival=anchor.team.id===away.id?home:away,reply=fanIdentity(rival,hash(base+'reply')%36);const replyText=pick([`From the other side of this matchup: ${reaction(reply,c,phase,base+'reply1',anchor.team)}`,`I see it a little differently. ${reaction(reply,c,phase,base+'reply2',anchor.team)}`,`Fair enough. ${c.score}.`],base+'thread');posts.push(post(reply,replyText,base+'reply',{replyTo:anchor.handle,quotedText:anchor.text,parentId:anchor.id}));}
@@ -141,14 +153,36 @@ export function buildLivingBallpark(data={},teams=[],playoffPicture=[],now=Date.
  if(!c||phase==='postgame'){const collected=collectionHistory(data,teams);if(collected.length){const item=pick(collected,gameKey+':collection');const fan=fanIdentity(item.team,4);posts.push(post(fan,`From the simulated collection: ${item.promo.name} · ${item.day}. A little bit of NMLB history.`,gameKey+':collection:'+item.id,{visual:{campaign:item,mode:'collection'}}));}}
  for(const campaign of campaigns.slice(0,2))posts.push(...promoPosts(campaign,base,phase==='live'&&home?.id===campaign.team.id&&isCalendarAnchorGame(active,data,teams)&&Number(active?.seasonGameNumber||anchorRegularFinals(data,teams).length+1)===campaign.gameNumber));
  if(campaigns.length){const promoBatch=posts.filter(p=>p.visual||p.parentId&&p.id&&p.badge==='collector');const others=posts.filter(p=>!promoBatch.includes(p));posts.splice(0,posts.length,...(c?[others[0],...promoBatch,...others.slice(1)].filter(Boolean):[...promoBatch,...others]));}
+ if(!off&&!isNmlbPostseason(data)&&(!c||phase==='warmup'||crowdBreak(active))){
+  const slate=upcomingConfirmed(data,teams)
+  const watch=slate.find(g=>g.stakes.length)||slate.find(g=>g.national)
+  if(day.slotIndex>=9&&day.slotIndex<=12&&bucket%3===0){
+   const memory=pick(cultureFacts(data,home),season+'founding')
+   posts.splice(1,0,post(fanIdentity(home,7),'Purple and gold for Founders’ Day! '+(memory||'Who’s staying for the fireworks?'),season+':founders:'+home.id))
+  }else if(watch&&bucket%3===1){
+   const line=byId(watch.a).abbr+' at '+byId(watch.h).abbr+' · '+leagueDayMeta(watch.d).label+'. '+(watch.stakes[0]||'NMLB Game of the Week.')
+   posts.splice(1,0,post(reporter,line,season+watch.masterKey+line))
+  }else if(!c&&bucket%5===0&&data.leagueExtras?.leaguePlan?.release?.added){
+   const r=data.leagueExtras.leaguePlan.release
+   posts.push(post(fanIdentity(home,11),'Another '+r.added+' matchups released. Checking the '+home.abbr+' road dates first!',season+':release:'+r.end))
+  }
+ }
  // One stable, evidence-linked discussion per topic, not a fresh copy every timer tick.
  const insights=buildLeagueInsights(data,teams,playoffPicture).filter(x=>x?.team?.id);const relevant=c?insights.filter(x=>(x.team.id===home.id||x.team.id===away.id)&&(x.kind!=='promotion'||(x.opponent?.id===away.id&&x.gameNumber===gameNumber))&&(x.kind!=='recap'||phase==='postgame')):insights;
  const insight=relevant.length?((!c&&off&&bucket%4===0&&relevant.find(x=>x.kind==='promotion'))||relevant[Math.floor(bucket/3)%relevant.length]):null;
  if(insight&&(!c||phase!=='live'||(c.swing<2&&!c.leadChanged))){const k=insight.id,host=fanIdentity(insight.team,insight.prediction?7:3),guest=fanIdentity(insight.opponent||insight.team,8);const story=post(reporter,insight.fact,k+':desk',{contextLabel:insight.label});const first=post(host,insight.homeVoice,k+':fan',{contextLabel:insight.label,...(insight.prediction?{prediction:insight.prediction}:{}),parentId:story.id,replyTo:story.handle,quotedText:story.text});const reply=post(guest,insight.opponent?insight.awayVoice:insight.neutralVoice||insight.awayVoice,k+':reply',{contextLabel:insight.label,parentId:first.id,replyTo:first.handle,quotedText:first.text});posts.splice(c?1:0,0,story,first,reply);
  if(insight.kind==='promotion'){const analyst=fanIdentity(insight.team,1);posts.splice(c?4:3,0,post(analyst,insight.neutralVoice,k+':analyst',{contextLabel:insight.label,parentId:story.id,replyTo:story.handle,quotedText:story.text}));}}
  const life=(data.leagueExtras?.makingHistory?.events||[]).filter(e=>e.season===season&&(!c||phase==='postgame'&&e.gameId===active.id));if(life.length){const e=life[0],club=byId(e.teamId);posts.splice(c?1:0,0,post(reporter,e.detail,e.id+':history',{contextLabel:e.kind==='manager'?'SIMULATED MANAGEMENT':'MAKING HISTORY'}));if(club)posts.push(post(fanIdentity(club,7),e.kind==='manager'?'A new chapter for our club. Curious to see what happens next.':`Another milestone for ${club.abbr}.`,e.id+':fan',{contextLabel:'FAN REACTION'}));}
+ const districts=(data.leagueExtras?.nmlbAutonomy?.events||[]).filter(e=>e.season===season&&byId(e.teamId)&&!/^game-night|^restock/.test(e.type)&&(!c||[home.id,away?.id].includes(e.teamId))).slice(0,5);
+ if(districts.length&&(!c||phase==='warmup'||phase==='postgame'||crowdBreak(active))&&bucket%3===0){
+   const e=districts[Math.floor(bucket/3)%districts.length],club=byId(e.teamId);
+   const story=post(reporter,e.title+'. '+e.detail,e.id+'-local',{contextLabel:'District wire'});
+   const reaction=/manager/.test(e.type)?'I want to see what this means for our bullpen.':e.type==='release'?'Saving my money for that one.':e.type==='pressure'?'Give the dugout a chance. We still have baseball to play.':e.type.startsWith('closure')?'There goes my usual pregame stop.':e.type==='landmark'?'That section finally has a name!':'Anyone else catch the news out of '+club.abbr+'?';
+   const index=hash(e.id)%200,local=resident(club.id,index);
+   posts.splice(2,0,story,post({...fanIdentity(club,index),name:local.name},reaction,e.id+'-reply',{parentId:story.id,replyTo:story.handle,contextLabel:'District wire'}));
+ }
  const gameSnapshot=c&&['live','postgame'].includes(phase)?{gameKey,a:c.a,h:c.h,gap:c.gap,score:c.score,leaderId:c.leader?.id||'',stage:c.stage}:null;
  const unique=posts.filter((p,i)=>posts.findIndex(q=>q.id===p.id)===i).map(p=>gameSnapshot&&p.kind==='fan'&&!p.contextLabel&&!p.visual&&!p.prediction?{...p,gameSnapshot}:p),big=Boolean(c&&(c.swing>=2||c.leadChanged||['home run','double play','triple'].includes(c.label))),attendance=c?buildAttendanceForecast(data,teams,home.id,away.id,gameNumber?getScheduledGameNight(data,gameNumber):null,null):null,heat=off?25:c?Math.min(100,Math.round(20+(ops?ops.occupancy*100:(attendance?.pctFull||60))*.16+(big?33:0)+(c.gap<=2?15:0)+(c.inning>=7?10:0)+(c.traffic*3)+(isNmlbPostseason(data)?9:0))):35;
  return {phase,game:active,away,home,brand,recordedPosts:phase==='live'||phase==='postgame'?recordedEventPosts(active,away,home,gameKey):[],promo:gameNumber?getScheduledGameNight(data,gameNumber):null,campaigns,ceremonies:gameNumber?ceremonyForGame(data,teams,gameNumber):[],gameNumber,posts:unique,streamPosts:unique,awayPosts:unique.filter(p=>p.team?.id===away?.id&&away),homePosts:unique.filter(p=>p.team?.id===home.id),leaguePosts:unique.filter(p=>!p.team),score:c?.score||'',inning:c?c.stage:'',play:c?.label||'',isBigMoment:big,attendance,watching:ops?.viewers??Math.round(heat*180),chatterScore:heat,chatterHeat:heat>=75?'HOT':heat>=50?'BUZZING':heat>=35?'ACTIVE':'QUIET',eventToken:token,streamKey:base,gameKey,shouldAmbientPost:true,day,event:off?{name:'Offseason Wire'}:{name:'Around the League'},offseason:off,gameSnapshot,predictionContext:{season,offseason:off,teams:teams.map(t=>({id:t.id,abbr:t.abbr,wins:n(t.wins),losses:n(t.losses)}))}};
 }
-export function livingCampaignAds(data,teams,legacy=[]){const off=data.presentationOffseason,postseason=isNmlbPostseason(data);const campaigns=promotionCampaigns(data,teams).map(c=>({id:c.id,kicker:`${c.team.abbr} · ${c.stage}`,title:c.promo.displayName||c.promo.name,copy:`${c.promo.giveaway||c.promo.merch||'Ballpark event'} · ${c.day} · vs ${c.opponent}`,cta:'EVENT GUIDE',campaign:c,theme:'promo'}));const evergreen=[{id:'network71',kicker:'NMLB NETWORK',title:'Every game writes history.',copy:'The live field, the fan wire and the record book. One league.',cta:'EXPLORE NMLB',theme:'network'},{id:'gear71',kicker:'NMLB OUTFITTERS',title:'Wear your colors.',copy:'Official simulated club apparel and championship collections.',cta:'VIEW COLLECTION',theme:'gear'},{id:'archive71',kicker:'NMLB CLASSICS',title:'The moments that made us.',copy:'Revisit the games, records and champions in the archive.',cta:'LEAGUE HISTORY',theme:'archive'}];if(off)return [...campaigns,...sponsorCampaigns(data),...evergreen];return [...campaigns,...evergreen,...sponsorCampaigns(data)];}
+export function livingCampaignAds(data,teams,legacy=[]){const off=data.presentationOffseason,postseason=isNmlbPostseason(data);const campaigns=promotionCampaigns(data,teams).map(c=>({id:c.id,kicker:`${c.team.abbr} · ${c.stage}`,title:c.promo.displayName||c.promo.name,copy:`${c.promo.giveaway||c.promo.merch||'Ballpark event'} · ${c.day} · vs ${c.opponent}`,cta:'EVENT GUIDE',campaign:c,theme:'promo'}));if(!off&&!postseason&&[9,10,11,12].includes(inferredLeagueDayIndex(data,teams)))campaigns.unshift({id:'founders23',kicker:'NMLB OFFICIAL • M1 D13',title:'Founders’ Day',copy:'Wear purple and gold. Stay for the postgame fireworks.',cta:'CELEBRATE THE LEAGUE',theme:'network'});const evergreen=[{id:'official82',kicker:'NMLB OFFICIAL',title:'30 teams. One league.',copy:'From Opening Day to the Commissioner’s Trophy. Every game writes history.',cta:'OFFICE OF THE COMMISSIONER',theme:'network'},{id:'network71',kicker:'NMLB NETWORK',title:'Every game writes history.',copy:'The live field, the fan wire and the record book. One league.',cta:'EXPLORE NMLB',theme:'network'},{id:'gear71',kicker:'NMLB OUTFITTERS',title:'Wear your colors.',copy:'Official simulated club apparel and championship collections.',cta:'VIEW COLLECTION',theme:'gear'},{id:'archive71',kicker:'NMLB CLASSICS',title:'The moments that made us.',copy:'Revisit the games, records and champions in the archive.',cta:'LEAGUE HISTORY',theme:'archive'}];if(off)return [...campaigns,...sponsorCampaigns(data),...evergreen];return [...campaigns,...evergreen,...sponsorCampaigns(data)];}

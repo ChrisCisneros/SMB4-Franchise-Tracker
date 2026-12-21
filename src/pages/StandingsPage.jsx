@@ -1,3 +1,4 @@
+import {Comparison} from '../components/MemoryDesk'
 import {PennantRace} from '../components/MakingHistoryDesk';
 import React, { useMemo, useState } from "react";
 import { WILD_CARD_TEAMS_PER_LEAGUE } from "../config/constants";
@@ -200,19 +201,21 @@ export default function StandingsPage({ ctx }) {
 
   const nmlbPower=buildNMLBPowerIndex(data,allTeams,playoffPicture);
   const v65Command=buildFinalWeekCommand(data,allTeams,playoffPicture);
+  const lateSeason=!ctx.offseason&&v65Command.pulse.week>=7
   const v65Ready=buildPostseasonReadiness(data,allTeams,playoffPicture);
   const divisionOut = playoffPicture.flatMap((picture) => (picture.leagueTeams || []).filter((team) => isDivisionEliminated(team, picture)).map((team) => ({ team, picture })));
   const postseasonOut = playoffPicture.flatMap((picture) => (picture.leagueTeams || []).filter((team) => getPlayoffMarker(team, picture) === "e").map((team) => ({ team, picture })));
-  const tabs=<div className="universe-tabs"><button aria-pressed={view==="traditional"} onClick={()=>setView("traditional")}>Traditional standings</button><button aria-pressed={view==="race"} onClick={()=>setView("race")}>Pennant Race</button><button aria-pressed={view==="power"} onClick={()=>setView("power")}>Power Rankings</button></div>;
+  const tabs=<div className="universe-tabs"><button aria-pressed={view==="compare"} onClick={()=>setView("compare")}>Compare clubs</button><button aria-pressed={view==="traditional"} onClick={()=>setView("traditional")}>Traditional standings</button><button aria-pressed={view==="race"} onClick={()=>setView("race")}>Pennant Race</button><button aria-pressed={view==="power"} onClick={()=>setView("power")}>Power Rankings</button></div>;
+  if(view==="compare")return <div>{tabs}<Comparison ctx={ctx}/></div>;
   if(view==="power")return <div>{tabs}<section className="card"><h2>NMLB Power Rankings</h2><p>Model based on actual current results, recent form, run differential and postseason status.</p>{nmlbPower.map(r=><div className="lw-rival" key={r.team.id}><b>#{r.rank} {r.team.abbr}</b><progress max="100" value={r.score}/><small>{r.score} · {r.label} · {r.team.wins}–{r.team.losses} · {r.team.streak||'—'}</small></div>)}</section></div>;
   if(view==="race")return <div>{tabs}<PennantRace ctx={ctx}/></div>;
   return (
     <div className="standings-v3-page standings-v4-page">{tabs}
       <section className="standings-hero card">
         <div>
-          <div className="standings-hero-eyebrow">NMLB · V6.5 · FINAL WEEK RACE COMMAND</div>
-          <h1>NMLB Pennant Race</h1>
-          <p>{data.activeSeasonName || "Season 4"} is entering the pressure zone. Division control, Wild Card survival, clinches and elimination paths all live here.</p>
+          <div className="standings-hero-eyebrow">NMLB · {data.activeSeasonName} · {ctx.offseason?'Offseason':'Week '+v65Command.pulse.week}</div>
+          <h1>{lateSeason?'NMLB Pennant Race':'League standings'}</h1>
+          <p>{lateSeason?'Follow division titles, Wild Card berths and elimination scenarios.':gamesPlayed?'Compare two clubs to see their head-to-head results, recent form and pace against earlier seasons.':'Team records and run differential will update as finals come in.'}</p>
         </div>
         <div className="standings-hero-stats">
           <div><span>Games Played</span><strong>{Math.round(gamesPlayed)}</strong></div>
@@ -221,9 +224,9 @@ export default function StandingsPage({ ctx }) {
         </div>
       </section>
 
-      {v65Command.pulse.week>=7&&<section className="v65-race-command card">
+      {lateSeason&&<section className="v65-race-command card">
         <div>
-          <small>FINAL WEEK RACE CONTROL</small>
+          <small>POSTSEASON WATCH</small>
           <h2>{v65Command.claimed}/{v65Command.totalSpots} postseason spots claimed</h2>
           <p>{v65Command.unresolved?`${v65Command.unresolved} remain unresolved. Paths below update with the same math as the standings markers.`:'The field is mathematically set.'}</p>
           <div className="v65-magic-board">

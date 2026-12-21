@@ -1,3 +1,4 @@
+import {editorialPhase} from './leaguePulse';
 import { buildNMLBPowerIndex } from './nmlbUniverseUtils';
 
 const n=v=>Number(v||0);
@@ -59,7 +60,7 @@ function leagueCandidates(power,league){
 export function predictionPhase(data={},teams=[]){
   const avg=teams.length?teams.reduce((s,t)=>s+gp(t),0)/teams.length:0;
   const bracket=data.playoffBracket||{};
-  const playoffStarted=Boolean((data.games||[]).some(g=>g?.gameType==='playoff'&&g?.status==='Final') || bracket?.al?.qf1?.awayTeamId || bracket?.nl?.qf1?.awayTeamId || bracket?.finals?.awayTeamId);
+  const playoffStarted=editorialPhase(data,teams).post;
   if(playoffStarted)return {id:'locked',label:'PICKS LOCKED',detail:'The postseason has started. Nobody gets to move the goalposts now.',week:8,locked:true};
   if(avg>=35)return {id:'final',label:'FINAL CALLS',detail:'The regular season is closing. Final bracket calls are being filed before the postseason begins.',week:8,locked:false};
   if(avg>=30)return {id:'forecast',label:'PREDICTION SEASON',detail:'Picks are live, the field is taking shape and every result can still move the board.',week:7,locked:false};
@@ -68,7 +69,7 @@ export function predictionPhase(data={},teams=[]){
 
 export function buildNMLBPostseasonPredictions(data={},teams=[],playoffPicture=[]){
   const stored=data.leagueExtras?.nmlbLockedPredictions;
-  if(stored?.analysts?.length)return {...stored,phase:{id:'locked',label:'PICKS LOCKED',detail:'These were the official NMLB Network calls when the postseason began.',locked:true}};
+  if(stored?.season===data.activeSeasonName&&stored?.analysts?.length&&predictionPhase(data,teams).locked)return {...stored,phase:{id:'locked',label:'PICKS LOCKED',detail:'These were the official NMLB Network calls when the postseason began.',locked:true}};
   const power=buildNMLBPowerIndex(data,teams,playoffPicture);
   const al=leagueCandidates(power,'AL');
   const nl=leagueCandidates(power,'NL');
@@ -97,5 +98,5 @@ export function buildNMLBCulture(data={},teams=[],playoffPicture=[]){
   const activeTraditions=NMLB_TRADITIONS.filter(t=>
     (t.id==='opening'&&avg<=5)||(t.id==='midseason'&&avg>=18&&avg<=22)||(t.id==='pennant'&&avg>=30)||(t.id==='finale'&&avg>=35)||(t.id==='series'&&phase.locked)
   );
-  return {traditions:NMLB_TRADITIONS,activeTraditions,personalities:NMLB_NETWORK_PERSONALITIES,segments:NMLB_SEGMENTS,predictions:buildNMLBPostseasonPredictions(data,teams,playoffPicture),week:Math.max(1,Math.min(8,Math.ceil(avg/5)||1))};
+  return {traditions:NMLB_TRADITIONS,activeTraditions,personalities:NMLB_NETWORK_PERSONALITIES,segments:NMLB_SEGMENTS,predictions:buildNMLBPostseasonPredictions(data,teams,playoffPicture),week:Math.max(1,Math.min(8,Math.floor(avg/5)+1))};
 }
