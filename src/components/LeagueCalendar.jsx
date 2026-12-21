@@ -146,7 +146,7 @@ export default function LeagueCalendar({ctx,t,choose,readOnly=false,onSelectGame
  {row.map((g,j)=>g.kind==='Projected'?<span key={j} className="guess">TBD</span>:<span key={j} title={g.promo}>{g.a===t.id?'@':''}{code(p,opponent(g,t.id))}{g.promo?'★':''}
  {g.f?<b>{g.f.awayScore}–{g.f.homeScore}</b>:<small>{g.time} {g.stakes?.[0]?.split(' ')[0]||(g.national?'⭐':g.heat>=10?'🔥':'')}</small>}</span>)}
  {!row.length&&<i>{i<p.today?'—':'Off'}</i>}</button>)}</div></React.Fragment>):<SeasonCalendar data={ctx.data} teams={ctx.teams} plan={p} club={t} selectedSlotIndex={d} onSelectSlot={select} onSelectGame={onSelectGame}/>}
- <small>◆ M1 D13 · NMLB Founders’ Day · All scores away–home</small></div>
+ <small>◆ M1 D13 · NMLB Legacy Day · All scores away–home</small></div>
  <h3>{holidays[d]|| (p.exclusive.has(d)?'Championship ceremony':'')}</h3>
  <h3>{dayLabel(d)} · {p.slots[d].weekday} {p.slots[d].dateLabel}</h3>
  <div className="ls-grid">{day.map((g,i)=><Preview key={i} {...{g,p,data:ctx.data}}/>)}{!day.length&&<p>No dated game for {t.abbr}.</p>}</div>

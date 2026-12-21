@@ -1,4 +1,7 @@
-import {ownerProfile,worldHash as hash} from './livingWorld';
+import {storageKey} from './sponsorships';
+import {recordBroadcast} from './broadcastRights';
+import {advanceSponsorships} from './sponsorships';
+import {franchiseOwner,worldHash as hash} from './livingWorld';
 import {parkBusinesses} from './localShops';
 import {sponsorCatalog} from './networkCulture';
 
@@ -11,10 +14,10 @@ const anchor=d=>d.leagueExtras?.calendarAnchorTeamAbbr||'SF';
 const policy=(d,t)=>t.abbr===anchor(d)||d.leagueExtras?.makingHistory?.autoManagers===false;
 const styles=['Analytical','Traditionalist','Player-first','Aggressive','Patient'];
 const fields={regularGames:0,wins:0,losses:0,playoffGames:0,playoffWins:0,playoffLosses:0,winStreak:0,lossStreak:0};
-function expectation(d,t){
+function expectation(d,t,owner){
  const row=(d.seasonHistory||[]).filter(a=>(a.seasonName||a.name)!==d.activeSeasonName).slice().sort((a,b)=>year(b.seasonName||b.name)-year(a.seasonName||a.name))[0]?.teams?.find(x=>x.id===t.id);
  const gp=num(row?.wins)+num(row?.losses);
- return clamp(.5+(gp?(num(row.wins)/gp-.5)*.65:0)-ownerProfile(t).patience/400,.35,.68);
+ return clamp(.5+(gp?(num(row.wins)/gp-.5)*.65:0)-owner.patience/400,.35,.68);
 }
 function hire(t,season,reason,exp){
  const id='mgr-'+t.id+'-'+reason,h=hash(id);
@@ -48,16 +51,23 @@ function replace(s,t,key,reason,name){
 }
 function setup(d,teams){
  const old=d.leagueExtras?.nmlbAutonomy||{},season=d.activeSeasonName||'Season 4',roll=!!old.season&&old.season!==season;
- const s={...old,version:2,season,archiveEvents:roll?[]:old.archiveEvents||[],managers:{},businesses:{},pool:old.pool||[],events:old.events||[],moves:old.moves||[],processedGameIds:roll?[]:old.processedGameIds||[]};
+ const s={...old,version:2,season,archiveEvents:roll?[]:old.archiveEvents||[],managers:{},businesses:{},ownership:{...old.ownership},pool:old.pool||[],events:old.events||[],moves:old.moves||[],processedGameIds:roll?[]:old.processedGameIds||[]};
  for(const t of teams){
   const prev=old.managers?.[t.id],legacy=d.leagueExtras?.makingHistory?.managers?.[t.id];
-  const exp=expectation(d,t),base=hire(t,season,'original',exp);
+  const owner=franchiseOwner(d,t);
+  const previousOwner=old.ownership?.[t.id];
+  const departedOwners=previousOwner?.history||[];
+  const transfer=roll&&!policy(d,t)&&previousOwner&&old.businesses?.[t.id]?.homeGames>=12&&hash(t.id+season+':sale')%79===0;
+  const incoming=transfer?franchiseOwner({}, {...t,id:t.id+':'+season}):owner;
+  s.ownership[t.id]={current:incoming,history:transfer?[...departedOwners,{...owner,departedAfter:old.season}]:departedOwners};
+  if(transfer)announce(s,t,season,t.abbr+' changes ownership',incoming.group+' acquires the franchise and adopts a '+incoming.style.toLowerCase()+' approach.','ownership');
+  const exp=expectation(d,t,incoming),base=hire(t,season,'original',exp);
   const x={...base,...prev?.current,expectedPct:exp};
   if(!prev||String(x.id).startsWith('operator-')){
     if(legacy)Object.assign(x,{name:legacy.name||base.name,style:legacy.style||base.style,hiredSeason:legacy.appointed||season,titles:legacy.titles||0});
     else Object.assign(x,base);
     if(prev&&old.version===1&&!roll){
-      for(const g of (d.games||[]).filter(g=>s.processedGameIds.includes(g.id)&&[g.homeTeamId,g.awayTeamId].includes(t.id)))record(x,g,t);
+      for(const g of (d.games||[]).filter(g=>s.processedGameIds.includes(g.id)&&[g.homeTeamId,g.awayTeamId].includes(t.id)))record(x,g,t,s.ownership[t.id].current);
     }
   }
   if(old.version===1&&prev&&prev.current.regularGames!==num(x.wins)+num(x.losses))x.regularGames=num(x.wins)+num(x.losses);
@@ -94,7 +104,7 @@ function setup(d,teams){
  }
  return s;
 }
-function record(x,g,t){
+function record(x,g,t,owner){
  const won=g.homeTeamId===t.id?+g.homeScore>+g.awayScore:+g.awayScore>+g.homeScore;
  if(g.gameType==='playoff'){
   x.playoffGames++;x[won?'playoffWins':'playoffLosses']++;
@@ -104,7 +114,7 @@ function record(x,g,t){
  x.regularGames++;x[won?'wins':'losses']++;x[won?'careerWins':'careerLosses']++;
  x.lossStreak=won?0:x.lossStreak+1;x.winStreak=won?x.winStreak+1:0;
  const gap=(x.expectedPct*x.regularGames-x.wins)/(x.regularGames+5);
- x.seatHeat=clamp(Math.round(34+gap*165+(x.lossStreak-x.winStreak)*4-ownerProfile(t).patience),3,98);
+ x.seatHeat=clamp(Math.round(34+gap*165+(x.lossStreak-x.winStreak)*4-owner.patience),3,98);
  x.approval=clamp(Math.round(65-gap*130+(x.winStreak-x.lossStreak)*3),2,99);
  x.seatStatus=x.regularGames<6?'EARLY SEASON':x.seatHeat>=75?'HOT SEAT':x.seatHeat>=55?'UNDER WATCH':'SECURE';
 }
@@ -112,7 +122,7 @@ function trade(s,t,g){
  const o=g.operations,b=s.businesses[t.id];
  if(!o?.plan?.capacity||o.attendance==null)return;
  const fill=clamp(o.attendance/o.plan.capacity,0,1),promo=o.plan.promoName||g.promotion?.name||'';
- const key=g.id,win=+g.homeScore>+g.awayScore,owner=ownerProfile(t);
+ const key=g.id,win=+g.homeScore>+g.awayScore,owner=s.ownership[t.id].current;
  b.homeGames++;
  b.quietGames=fill<.48?num(b.quietGames)+1:0;
  const notes=[];
@@ -126,9 +136,10 @@ function trade(s,t,g){
  const big=win&&(g.walkoff||g.seriesClinched);
  const rare=hash(key+t.id)%57;
  if(!b.rights||b.rights.expires<year(s.season)){
+   const majors=sponsorCatalog.filter(brand=>brand.tier==='major');
    const start=hash('park'+t.id+s.season)
    const bids=[0,1,2].map(i=>{
-    const name=sponsorCatalog[(start+i*17)%sponsorCatalog.length]?.name||'NMLB'
+    const name=majors[(start+i*17)%majors.length]?.name||'NMLB'
     return {name,amount:Math.round(40000+fill*70000+hash(name+t.id+s.season)%50000)}
    }).sort((a,b)=>b.amount-a.amount)
    const provider=bids[0].name
@@ -250,7 +261,7 @@ function apply(s,d,teams,g){
  if(!clubs.every(Boolean))return;
  for(const t of clubs){
   const m=s.managers[t.id],x=m.current,prior=x.seatStatus;
-  record(x,g,t);
+  record(x,g,t,s.ownership[t.id].current);
   if(g.gameType==='playoff')continue;
   if(x.seatStatus==='HOT SEAT'&&prior!==x.seatStatus)announce(s,t,g.id,x.name+' faces questions',t.abbr+' is '+x.wins+'–'+x.losses+'. “We have to give our fans a better start tomorrow.”','pressure');
   if(prior==='HOT SEAT'&&x.seatStatus!=='HOT SEAT')announce(s,t,g.id,x.name+' eases the pressure',t.abbr+' improves to '+x.wins+'–'+x.losses+'.','recovery');
@@ -269,7 +280,28 @@ export function getAutonomyState(d={},teams=d.teams||[]){
 }
 export function advanceAutonomyForGame(d,g,teams){
  const s=getAutonomyState(d,teams);
- if(g.seasonName===s.season)apply(s,d,teams,g);
+ if(g.seasonName===s.season&&!s.processedGameIds.includes(g.id)){
+  apply(s,d,teams,g);
+  const business=s.businesses[g.homeTeamId],team=teams.find(t=>t.id===g.homeTeamId);
+  if(business&&s.processedGameIds.includes(g.id)&&g.operations?.plan?.capacity&&Number.isFinite(g.operations.attendance)){
+   const {commercial,news}=advanceSponsorships(business,team,g,s.season);
+   business.commercial=commercial;
+   recordBroadcast(d,s,g);
+   if(g.operations.communityDonation){
+    const donation=g.operations.communityDonation;
+    const annual=business.community?.annual||{},period=storageKey(s.season);
+    business.community={annual:{...annual,[period]:num(annual[period])+donation}};
+    if(donation)announce(s,team,g.id,team.abbr+' backs neighborhood baseball',`$${donation.toLocaleString()} in simulated game-day support for local youth programs.`,'charitable');
+   }
+   if(g.operations.plan.market?.state)business.market=g.operations.plan.market.state;
+   const construction=g.operations.plan.market?.state?.construction;
+   if(construction&&g.operations.expenses?.construction)announce(s,team,g.id,team.abbr+' starts a ballpark expansion',
+    `${construction.seats.toLocaleString()} new seats after ${construction.completeAfter} home dates · $${construction.cost.toLocaleString()} committed.`,'construction');
+   if(construction&&commercial.homeDates===construction.completeAfter&&g.gameType!=='playoff')announce(s,team,g.id,team.abbr+' opens its expanded seating',
+    `${construction.seats.toLocaleString()} permanent seats are ready for the next home date.`,'expansion');
+   for(const item of news)announce(s,team,item.id,item.title,item.detail,'commercial');
+  }
+ }
  return {...d.leagueExtras,nmlbAutonomy:s};
 }
 export function appointManager(d,teams,t,name){

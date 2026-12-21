@@ -53,17 +53,17 @@ export default function ParkVisit({plan,game,ops,home,away,tab,quality,diagnosti
    const dpr=Math.min(budget.dpr,Math.max(1,(window.devicePixelRatio||1)*cv.clientWidth/W));const w=Math.round(W*dpr),h=Math.round(H*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
    c.setTransform(w/W,0,0,h/H,0,0);c.drawImage(bg,0,0,W,H);
    if(gate){
-    const scan=ops.scanned||0;
+    const scan=ops.scanned||0;const hasMembers=!plan.playoff&&plan.market?.state.members>0;
     for(let i=0;i<4;i++){
       const x=110+i*198,light=!closed&&ops.gateQueue&&((t/1000+i*1.2)%4.5)<1
       rect(c,x-39,131,78,18,'#142337');circle(c,x-28,140,3.5,closed?'#ef9a86':light?'#fff':'#92f6bc')
-      text(c,closed?'WAIT':light?'ADMIT':'LANE '+(1+i),x+5,144,10,'#ffffff')
+      text(c,closed?'WAIT':light?'ADMIT':i===0&&hasMembers?'MEMBERS':'LANE '+(1+i),x+5,144,10,'#ffffff')
       for(const offset of [-28,28])for(let j=0;j<4;j++){const y=176+j*36;line(c,x+offset,y,x+offset,y+30,'#ad9567',2);circle(c,x+offset,y,3,'#f6d58d')}
     }
     rect(c,284,373,244,28,'#192535');text(c,closed?'GATES OPEN IN '+Math.ceil((60000-age)/1000)+'s':Math.round(scan).toLocaleString()+' TICKETS SCANNED',406,392,13,'#ffdf96')
    }
    const visitors=[];
-   if(gate){const count=Math.min(32,Math.max(0,Math.ceil((closed?plan.tickets*.04*Math.min(1,.15+age/60000):ops.gateQueue||0)/50)));for(let i=0;i<count;i++){const s=sample[i%sample.length],lane=i%4,rank=Math.floor(i/4),cycle=closed?0:((age/1000-60-rank*4.5-lane*.7)%36+36)%36;if(!closed&&cycle>=18)continue;visitors.push({s,lane,rank,cycle,kind:0,stage:transactionStage(cycle,closed)});}}
+   if(gate){const count=Math.min(32,Math.max(0,Math.ceil((closed?plan.tickets*.04*Math.min(1,.15+age/60000):ops.gateQueue||0)/50)));for(let i=0;i<count;i++){const s=sample[i%sample.length],member=!plan.playoff&&plan.market?.state.members>0&&s.look%4===0,lane=member?0:plan.market?.state.members&&!plan.playoff?1+i%3:i%4,rank=Math.floor(i/4),cycle=closed?0:((age/1000-60-rank*4.5-lane*.7)%36+36)%36;if(!closed&&cycle>=18)continue;visitors.push({s,lane,rank,cycle,kind:0,stage:transactionStage(cycle,closed)});}}
    else {const count=Math.min(32,Math.max(0,Math.ceil(ops.concourse/80)));for(const s of sample){const a=visitActivity(s,game,now);if(a.shopping)visitors.push({s,lane:a.kind,kind:a.kind,cycle:a.cycle,stage:transactionStage(a.cycle)});}visitors.sort((a,b)=>b.cycle-a.cycle);visitors.splice(count);}
    const ranks=[0,0,0,0];for(const v of visitors)if(v.stage.stage==='queue')v.rank=ranks[v.lane]++;else v.rank=0;
    const active=new Set(visitors.map(v=>v.s.i));for(const id of positions.keys())if(!active.has(id))positions.delete(id);
@@ -87,5 +87,5 @@ export default function ParkVisit({plan,game,ops,home,away,tab,quality,diagnosti
   wake();return()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();document.removeEventListener('visibilitychange',visibility);};
  },[gate,shops,menus,color,awayColor,sample,trophies,records]);
  if(failure)throw failure;
- return <div className="v77-visit"><canvas className="v771-visit-canvas" ref={ref} width={W} height={H} role="img" aria-label={gate?'Animated ticket entrance':'Animated concession and team store'}/>{diagnostics&&<small ref={meter}>Waiting for visible frames…</small>}<small>{plan.sponsorName?`Ballpark partner · ${plan.sponsorName} · `:''}Representative animated visitors · {gate?`${ops.scanned.toLocaleString()} scanned`:`${ops.concourse.toLocaleString()} in concourse`}</small>{!gate&&<details><summary>Explore the heritage gallery</summary><HeritageExhibits data={data} team={home}/></details>}</div>;
+ return <div className="v77-visit"><canvas className="v771-visit-canvas" ref={ref} width={W} height={H} role="img" aria-label={gate?'Animated ticket entrance':'Animated concession and team store'}/>{diagnostics&&<small ref={meter}>Waiting for visible frames…</small>}<small>{plan.sponsorName?`Ballpark partner · ${plan.sponsorName} · `:''}Representative animated visitors · {gate?`${ops.scanned.toLocaleString()} scanned${ops.memberScans?` · ${ops.memberScans.toLocaleString()} member entrance`:''}`:`${ops.concourse.toLocaleString()} in concourse`}</small>{!gate&&<details><summary>Explore the heritage gallery</summary><HeritageExhibits data={data} team={home}/></details>}</div>;
 }

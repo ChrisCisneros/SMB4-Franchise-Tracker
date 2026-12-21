@@ -1,3 +1,5 @@
+import {storageKey} from '../utils/sponsorships';
+import {advanceOffseason,offseasonEdition,offseasonLength} from '../utils/offseason';
 import {useEffect,useRef,useState} from 'react';
 import {onValue,ref,runTransaction} from 'firebase/database';
 import {db} from '../firebase';
@@ -17,6 +19,13 @@ export default function useAwardsBroadcast({data,controlsUnlocked,setData,syncLe
   useEffect(()=>onValue(ref(db,PATH),snap=>{setShared(snap.val()||{});setReady(true);setError('');},err=>{setReady(false);setError(`Broadcast connection: ${err.message}`);}),[]);
   const session=shared?.session;
   const active=session?.status==='active';
+  const offseasonSeason=shared?.offseasonSeason||session?.season||data.seasonHistory?.[0]?.seasonName||data.activeSeasonName||'Season 4';
+  const offseasonRun=shared?.offseasonRuns?.[storageKey(offseasonSeason)];
+  const nextOffseasonDay=()=>{
+    const day=offseasonRun?.day||0;
+    const edition=offseasonEdition(data,offseasonSeason,day+1);
+    return mutate(current=>advanceOffseason(current,offseasonSeason,day,edition));
+  };
   const canControl=Boolean(controlsUnlocked&&active&&session.owner===operator.current);
   const mutate=async fn=>{
     if(!controlsUnlocked||!ready||inFlight.current)return false;
@@ -44,6 +53,10 @@ export default function useAwardsBroadcast({data,controlsUnlocked,setData,syncLe
   const takeover=()=>{if(!controlsUnlocked||!active||!window.confirm('Take control of this live broadcast? The previous controller will become a viewer.'))return;return mutate(current=>current.session?.status==='active'&&current.session.id===session.id?{...current,session:{...current.session,owner:operator.current,revision:Number(current.session.revision||0)+1}}:undefined);};
   const changePhase=async phase=>{
     if(!['regular','offseason'].includes(phase)||active)return;
+    if(phase==='regular'&&shared?.phase==='offseason'&&(offseasonRun?.day||0)<offseasonLength){
+      setError('Advance the offseason through Day 14 in League Life before starting Opening Day.');
+      return false;
+    }
     if(phase==='regular'&&(data.currentGame?.gameType==='playoff'||(data.games||[]).some(g=>g?.gameType==='playoff'&&g?.seasonName===data.activeSeasonName))){window.alert('Archive the finished season, reset season stats and rename the new season before beginning its regular-season presentation.');return;}
     if(!controlsUnlocked||!ready)return;
     if(phase==='regular'){
@@ -54,7 +67,7 @@ export default function useAwardsBroadcast({data,controlsUnlocked,setData,syncLe
       if(!(await syncLeagueExtrasToFirebase?.(next))){setError('Could not prepare regular-season settings. The offseason is still active.');return false;}
       setData(prev=>({...prev,leagueExtras:{...prev.leagueExtras,...patch}}));
     }
-    return mutate(current=>current.session?.status==='active'?undefined:{...current,phase,...(phase==='regular'&&current.phase==='offseason'?{opening:{season:data.activeSeasonName||'New season',at:Date.now()}}:{})});
+    return mutate(current=>current.session?.status==='active'?undefined:{...current,phase,...(phase==='offseason'&&current.phase!=='offseason'?{offseasonSeason:data.activeSeasonName}:{}),...(phase==='regular'&&current.phase==='offseason'?{opening:{season:data.activeSeasonName||'New season',at:Date.now()}}:{})});
   };
-  return {opening:shared?.opening,session,active,ready,busy,error,canControl,offseason:shared?.phase==='offseason',launch,advance:()=>command('advance'),finish:()=>command('finish'),cancel:()=>{if(window.confirm('Cancel the live show without entering the offseason?'))command('cancel');},takeover,changePhase};
+  return {opening:shared?.opening,offseasonRun,offseasonRuns:shared?.offseasonRuns,nextOffseasonDay,session,active,ready,busy,error,canControl,offseason:shared?.phase==='offseason',launch,advance:()=>command('advance'),finish:()=>command('finish'),cancel:()=>{if(window.confirm('Cancel the live show without entering the offseason?'))command('cancel');},takeover,changePhase};
 }

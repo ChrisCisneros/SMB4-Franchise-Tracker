@@ -87,7 +87,7 @@ export function makeLeaguePlan(data,teams,reuse=true,start=null){
  let reused=0
  if(reuse&&anchor)for(const [d,aid,hid] of previous){
   const a=by.get(aid),h=by.get(hid)
-  if(!Number.isInteger(d)||!a?.road||!h?.host||a===h||d<today||d>=days||a.dates[d].length||h.dates[d].length)continue
+  if(!Number.isInteger(d)||exclusive.has(d)||!a?.road||!h?.host||a===h||d<today||d>=days||a.dates[d].length||h.dates[d].length)continue
   if(pool.some(c=>c.left-Number(c===a||c===h)>Math.floor(demand/2)-1))continue
   add({d,a:aid,h:hid,kind:'Projected'})
   a.left--;h.left--;a.road--;h.host--;demand-=2;reused++
@@ -112,6 +112,7 @@ export function makeLeaguePlan(data,teams,reuse=true,start=null){
   const {a,h,noise}=pick
   let d=-1,min=Infinity
   for(let i=today;i<days;i++){
+   if(exclusive.has(i))continue;
    const ad=a.dates[i],hd=h.dates[i]
    if(ad.length||hd.length){
     if(ad.length!==1||hd.length!==1||ad[0]!==hd[0]||ad[0].kind!=='Projected')continue
@@ -128,11 +129,12 @@ export function makeLeaguePlan(data,teams,reuse=true,start=null){
   if(d<0){
    // No shared open day. Move a provisional game to a mutually free day.
    for(let i=today;i<days&&d<0;i++){
+    if(exclusive.has(i))continue;
     const busy=[...a.dates[i],...h.dates[i]]
     if(busy.length!==1||busy[0].kind!=='Projected')continue
     const g=busy[0],u=by.get(g.a),v=by.get(g.h)
     if(u.dates[i].length!==1||v.dates[i].length!==1)continue
-    const j=u.dates.findIndex((r,k)=>k>=today&&!r.length&&!v.dates[k].length)
+    const j=u.dates.findIndex((r,k)=>k>=today&&!exclusive.has(k)&&!r.length&&!v.dates[k].length)
     if(j<0)continue
     for(const c of [u,v]){c.dates[i]=[];c.dates[j].push(g)}
     g.d=j;d=i
@@ -146,7 +148,7 @@ export function makeLeaguePlan(data,teams,reuse=true,start=null){
   const direction=d+1<days&&!a.dates[d+1].length&&!h.dates[d+1].length?1:-1
   for(let j=1;j<span&&n>2&&a.road&&h.host;j++){
    const next=d+j*direction
-   if(next<today||next>=days||a.dates[next].length||h.dates[next].length)break
+   if(next<today||next>=days||exclusive.has(next)||a.dates[next].length||h.dates[next].length)break
    if(pool.some(c=>c!==a&&c!==h&&c.left>n-2))break
    add({d:next,a:a.id,h:h.id,kind:'Projected'})
    a.road--;h.host--;a.left--;h.left--;n--

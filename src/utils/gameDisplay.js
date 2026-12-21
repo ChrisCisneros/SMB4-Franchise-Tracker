@@ -48,3 +48,13 @@ export function getVisibleInnings(game) {
   );
 }
 
+
+// Box-score rows are optional. A supplied final length is independent of them.
+export function finalInningLabel(game) {
+  if (game.status !== 'Final') return '';
+  const recorded = Number(game.innings ?? game.inning);
+  if (Number.isInteger(recorded) && recorded > 0 && (game.inningsKnown !== false || recorded > 9)) {
+    return recorded === 9 ? '9 innings · Regulation' : `${recorded} innings`;
+  }
+  return 'Regulation scheduled · 9 innings';
+}

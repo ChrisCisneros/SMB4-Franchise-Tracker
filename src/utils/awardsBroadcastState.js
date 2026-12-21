@@ -4,7 +4,7 @@ export function advanceAwardsState(current,expected,kind,now){
   const next={...s,revision:s.revision+1,updatedAt:now};
   const count=Array.isArray(s.awards)?s.awards.length:0;
   if(kind==='cancel')return {...current,session:{...next,status:'cancelled'}};
-  if(kind==='finish')return s.stage==='closing'?{...current,phase:'offseason',session:{...next,status:'completed',completedAt:now}}:undefined;
+  if(kind==='finish')return s.stage==='closing'?{...current,phase:'offseason',offseasonSeason:s.season,session:{...next,status:'completed',completedAt:now}}:undefined;
   if(kind!=='advance')return undefined;
   if(s.stage==='address')next.stage=count?'awards':'closing';
   else if(s.stage==='awards'){

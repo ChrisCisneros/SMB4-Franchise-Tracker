@@ -1,5 +1,5 @@
 import {getAutonomyState} from './autonomyEngine';
-import {attendanceMilestones} from './livingWorld';
+import {attendanceMilestones,worldFinals} from './livingWorld';
 import { buildPlayoffPictureFromTeams, captureRaceTransitions } from './v65LifeUtils';
 import { getPostseasonStatus, sortStandingsTeams } from './standingsUtils';
 export const winMilestones = [[25,'ELITE SEASON'],[28,'DOMINANT SEASON'],[30,'HISTORIC SEASON'],[32,'LEGENDARY SEASON']];
@@ -22,6 +22,18 @@ export function advanceHistory(data,before,after,game){const extras=data.leagueE
  }
  }else {if(game.seriesClinched){const t=after.find(x=>x.id===game.winnerTeamId);const losing=after.find(x=>x.id===game.loserTeamId);if(losing)emit(losing,'eliminated','POSTSEASON ELIMINATION',`${losing.abbr} is eliminated from the postseason.`,'race');emit(t,'advance',game.championshipClinched?'WORLD SERIES CHAMPIONS':game.leagueChampionshipClinched?'LEAGUE CHAMPIONS':'CONGRATULATIONS',`${t?.abbr||''} ${game.championshipClinched?'wins the NMLB Classic':'wins the series'}.`,'advance');}}
  for(const m of attendanceMilestones(data,game,season))emit(after.find(t=>t.id===game.homeTeamId),m.key,m.label,m.detail);
+ const previous=worldFinals(data).filter(row=>row.id!==game.id);
+ const leagueEvents=[
+  ['games',previous.length,1,500,'RECORDED LEAGUE GAMES'],
+  ['admissions',previous.reduce((sum,row)=>sum+n(row.operations?.attendance),0),n(game.operations?.attendance),1000000,'RECORDED BALLPARK ADMISSIONS'],
+  ['charity',previous.reduce((sum,row)=>sum+n(row.operations?.communityDonation),0),n(game.operations?.communityDonation),25000,'DOLLARS CONTRIBUTED TO COMMUNITY PROGRAMS'],
+ ];
+ for(const [name,prior,added,step,label] of leagueEvents){
+  const milestone=Math.floor((prior+added)/step)*step;
+  if(milestone>prior)events.push({id:`league:${name}:${milestone}`,gameId:game.id,season,date:game.date||'',teamId:'',teamAbbr:'NMLB',
+   label:`${milestone.toLocaleString()} ${label}`,detail:'The league passed this milestone in its recorded ledger.',kind:'league'});
+ }
+
  return {events,extras:{...extras,...(raceTransitions.length?{raceEvents:[...raceTransitions.map(e=>({...e,season,id:`${game.id}:${e.teamId}:${e.marker}`})),...(extras.raceEvents||[])].slice(0,160)}:{}),makingHistory:{...old,managers,departed,events:[...events,...(old.events||[])],processed:[game.id,...(old.processed||[])].slice(0,2500)}}};}
 export function raceCards(data,teams){return buildPlayoffPictureFromTeams(data,teams).flatMap(p=>p.divisionLeaders.map(leader=>{const clubs=sortStandingsTeams(p.leagueTeams.filter(t=>t.division===leader.division));const rival=[...clubs.slice(1)].sort((a,b)=>n(a.losses)-n(b.losses))[0];return {league:p.league,division:leader.division,clubs,magic:rival?Math.max(0,41-n(leader.wins)-n(rival.losses)):null,status:getPostseasonStatus(leader,p)};}));}
 export function recentForm(data,team){return (data.games||[]).filter(g=>g.status==='Final'&&g.gameType!=='playoff'&&(!g.seasonName||g.seasonName===data.activeSeasonName)&&[g.homeTeamId,g.awayTeamId].includes(team.id)).sort((a,b)=>compareFinals(b,a)).slice(0,10).map(g=>(g.homeTeamId===team.id?g.homeScore>g.awayScore:g.awayScore>g.homeScore)?'W':'L');}

@@ -16,3 +16,11 @@ export function clubExhibits(data,team){const e=data.leagueExtras||{};const care
 export function editionDates(events,season){return [...new Set(events.filter(e=>e.season===season).map(e=>e.date||'Undated'))].sort().reverse();}
 // Attendance milestones count only stored simulation ledgers, never estimates for missing games.
 export function attendanceMilestones(data,game,season){const attendance=Number(game.operations?.attendance);if(!Number.isFinite(attendance)||attendance<=0)return [];const prior=worldFinals(data).filter(g=>g.id!==game.id&&g.homeTeamId===game.homeTeamId);const current=prior.filter(g=>(g.seasonName||data.activeSeasonName)===season);const total=rows=>rows.reduce((s,g)=>s+(Math.max(0,Number(g.operations?.attendance)||0)),0);const events=[];for(const [rows,threshold,key,label] of [[current,100000,'attendance100k','100,000 FANS THIS SEASON'],[prior,1000000,'attendance1m','ONE MILLION FRANCHISE VISITS']]){const old=total(rows);if(old<threshold&&old+attendance>=threshold)events.push({key,label,detail:`${(old+attendance).toLocaleString()} recorded simulated admissions in the ${key==='attendance100k'?'season':'franchise archive'}.`});}const sellout=g=>Number(g.operations?.plan?.capacity)>0&&Number(g.operations?.tickets)>=Number(g.operations.plan.capacity);if(sellout(game)&&!current.some(sellout))events.push({key:'firstSellout',label:'FIRST SELLOUT OF THE SEASON',detail:'A full ticket allocation, based on the recorded simulation ledger.'});return events;}
+
+export function franchiseOwner(data, team) {
+  const existing=data.leagueExtras?.nmlbAutonomy?.ownership?.[team.id]?.current;
+  if(existing)return existing;
+  const base=ownerProfile(team);
+  return {...base,group:`${base.name} Ownership Group`,capital:2500000+worldHash(team.id+'capital')%4500001,
+    ticketBias:base.style==='Financial steward'?.06:base.style==='Community first'?-.06:0};
+}

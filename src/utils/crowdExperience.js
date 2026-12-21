@@ -7,7 +7,14 @@ export const chance=key=>crowdHash(key)/4294967296;
 export const crowdBreak=g=>['Live','Delay'].includes(g?.status)&&/^(mid|end)\b/i.test(g?.inningStatus||'');
 export const stretchActive=g=>g?.status==='Live'&&Number(g.inning)===7&&/^mid\b/i.test(g.inningStatus||'');
 export function sponsorBlock(g={}){const inning=Math.max(1,Math.floor(Number(g.inning)||1));return Math.floor(Math.max(0,inning-1+( /^end\b/i.test(g.inningStatus||'')?1:0))/3);}
-export function sponsorLineup(plan,g,catalog){const permanent=catalog.find(x=>x.name===plan.sponsorName)||catalog[crowdHash(plan.key)%catalog.length];const pool=catalog.filter(x=>x.id!==permanent?.id).sort((a,b)=>crowdHash(plan.key+a.id)-crowdHash(plan.key+b.id));const block=sponsorBlock(g);return [permanent,...[0,1,2,3].map(i=>pool[(block*4+i)%pool.length])].filter(Boolean);}
+export function sponsorLineup(plan,g,catalog){
+ if(plan.deals){
+  const brand=deal=>catalog.find(x=>x.id===deal?.companyId);
+  const fixed=placement=>brand(plan.deals.find(deal=>deal.placement===placement));
+  const spots=plan.deals.filter(deal=>deal.placement==='Jumbotron');
+  return [fixed('Outfield wall'),brand(spots[sponsorBlock(g)%spots.length]),fixed('Concourse'),undefined,fixed('Stadium entrance')];
+ }
+ const permanent=catalog.find(x=>x.name===plan.sponsorName)||catalog[crowdHash(plan.key)%catalog.length];const pool=catalog.filter(x=>x.id!==permanent?.id).sort((a,b)=>crowdHash(plan.key+a.id)-crowdHash(plan.key+b.id));const block=sponsorBlock(g);return [permanent,...[0,1,2,3].map(i=>pool[(block*4+i)%pool.length])].filter(Boolean);}
 export function crowdSeats(plan){const out=[],layout=seatingLayout(plan);for(let r=0;r<10;r++)for(let c=0;c<40;c++){const i=r*40+c,k=plan.key,group=Math.floor(c/3);const affiliation=chance(`${k}:similar:${r}:${group}`);const value=chance(`${k}:mix:${i}`)<.72?affiliation:chance(`${k}:side:${i}`);const side=value<plan.awayShare?'away':value<plan.awayShare+plan.neutralShare?'neutral':'home';const {section,tier,x,y,aisle,seatWidth}=seatGeometry(layout,r,c);const look=crowdHash(k+'look'+i);out.push({i,r,c,section,tier,x,y,aisle,seatWidth,side,look,rank:chance(k+'arrival'+i),style:look%9,fanIndex:look%200});}
  const desired={home:Math.round(400*plan.homeShare),away:Math.round(400*plan.awayShare)};desired.neutral=400-desired.home-desired.away;const counts={home:0,away:0,neutral:0};out.forEach(s=>counts[s.side]++);for(const s of [...out].sort((a,b)=>a.rank-b.rank)){if(counts[s.side]<=desired[s.side])continue;const next=['home','away','neutral'].find(side=>counts[side]<desired[side]);if(next){counts[s.side]--;counts[next]++;s.side=next;}}
  awayClubBlock(out,desired.away,plan.key,Boolean(plan.previewAwayGroup));

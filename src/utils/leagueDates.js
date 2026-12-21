@@ -1,4 +1,5 @@
-export const holidays={0:'Opening Day',12:"NMLB Founders’ Day",27:'First half finale',28:'Second half opener',55:'Closing Day'}
+export const legacyDayName = name => String(name || '').replace(/founders[’']? day/gi, 'Legacy Day');
+export const holidays={0:'Opening Day',12:"NMLB Legacy Day",27:'First half finale',28:'Second half opener',55:'Closing Day'}
 const sides=g=>[g.a,g.h]
 const hash=s=>Array.from(s).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619)>>>0,2166136261)
 export function titleYears(data,id){
@@ -13,11 +14,13 @@ export function titleYears(data,id){
 }
 export function ceremonyDays(data,slots){
  const last=data.seasonHistory?.[0],champ=last?.championTeamId||last?.playoffBracket?.finals?.winnerTeamId
+ const finals=last?.playoffBracket?.finals;
+ const runnerUp=last?.runnerUpTeamId||finals?.loserTeamId||[finals?.awayTeamId,finals?.homeTeamId].find(id=>id&&id!==champ);
  const map=new Map()
  for(const c of data.leagueExtras?.ceremonies||[]){
   if(!champ||c.teamId!==champ||c.seasonName!==data.activeSeasonName||!/ring|banner|championship-opening/i.test(c.type))continue
   const d=slots.find(s=>s.gameNumbers.includes(+c.gameNumber))?.slotIndex
-  if(Number.isInteger(d))map.set(d,champ)
+  if(Number.isInteger(d))map.set(d,runnerUp&&runnerUp!==champ?{champ,runnerUp}:champ)
  }
  return map
 }
@@ -55,13 +58,21 @@ export function fixDates({games,by,today,settings,issues,exclusive,label}){
    issues.push(label(skip)+' • No open date for '+g.a+' @ '+g.h)
   }
  }
- for(const [d,id] of exclusive){
-  const keeper=games.find(g=>g.d===d&&sides(g).includes(id))
+ for(const [d,matchup] of exclusive){
+  const {champ,runnerUp}=typeof matchup==='object'?matchup:{champ:matchup};
+  const matches=g=>sides(g).includes(champ)&&(!runnerUp||sides(g).includes(runnerUp));
+  let keeper=games.find(g=>g.d===d&&matches(g));
+  const candidate=keeper||games.filter(g=>g.d>=today&&movable(g)&&matches(g)).sort((a,b)=>Math.abs(a.d-d)-Math.abs(b.d-d))[0];
+  if(!keeper&&runnerUp&&d>=today&&candidate)keeper=candidate;
   if(keeper)held.add(keeper)
   else issues.push(label(d)+' • Missing championship ceremony matchup.')
   for(const g of games.filter(g=>g.d===d&&g!==keeper)){
    if(movable(g))relocate(g,d)
    else issues.push(label(d)+' • Locked game overlaps the championship ceremony.')
+  }
+  if(keeper&&keeper.d!==d){
+   if(!games.some(g=>g.d===d))move(keeper,d);
+   else issues.push(label(d)+' • The champion and runner-up cannot be moved onto a locked date.');
   }
  }
  for(const d of Object.keys(holidays).map(Number)){
@@ -183,7 +194,7 @@ export function promotions({clubs,anchor,settings,data,issues}){
     pool.splice(pool.indexOf(g),1);g.promo=name;remaining--
    }
   }
-  assign(pool.find(g=>g.d===12),'Founders’ Day • NMLB Cap Giveaway')
+  assign(pool.find(g=>g.d===12),'Legacy Day • NMLB Cap Giveaway')
   assign(last,'Fan Appreciation Night')
   const names=[c.t.abbr+' Supporters Night','Fireworks Night',n%2?'City Colors Night':'Heritage Night',...ordered.slice(0,6),'Fireworks Night',...ordered.slice(6)]
   for(const g of home){

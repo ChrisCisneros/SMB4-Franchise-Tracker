@@ -105,7 +105,7 @@ export default function SeasonCalendar({plan,club,data,teams=[],editable=false,o
                   <div className="season-cal-flags">{milestone&&<span className="season-cal-milestone">★ {milestone}</span>}{(seriesWithPrev||seriesWithNext)&&<span className="season-cal-series">SERIES</span>}</div>
                   <strong className="season-cal-matchup">{label(slot.schedule)}</strong>
                   {slot.schedule&&<span className={`season-cal-location ${isHome?'home':'away'}`}>{isHome?'HOME':'ROAD'}</span>}
-                  {plan&&slot.slotIndex===12&&<span className="season-cal-ceremony">◆ FOUNDERS’ DAY</span>}
+                  {plan&&slot.slotIndex===12&&<span className="season-cal-ceremony">◆ LEGACY DAY</span>}
                   {slot.row?.map((g,i)=>g.stakes?.length||g.national||g.heat>=10&&g.kind!=='Projected'&&!g.f?<span className="season-cal-watch" key={i} title={g.stakes?.join(' ')}>{slot.row.length>1?'G'+slot.gameNumbers[i]+' ':''}{g.stakes?.[0]?.split(' ')[0]} {g.national?'⭐ National':g.heat>=10?'🔥 Rivalry':'Race'}</span>:null)}
                   {ceremonies.slice(0,1).map(c=><span className="season-cal-ceremony" key={c.id}>{c.type==='championship-opening'?'💍🏆🎏':'🎏'} {c.title}</span>)}
                   {slot.promo&&<span className="season-cal-promo" title={`${slot.promo.name} — ${slot.promo.giveaway||''}`}>{promoIcon} {gameEventDisplayName(slot.promo,timeType)}</span>}

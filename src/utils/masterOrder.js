@@ -69,7 +69,8 @@ export function placeMaster({exclusive,settings,by,anchor,games,undated,today,is
    let best=Infinity,chosen=-1
    for(let d=start;d<=end;d++){
     if(preferred!==null&&d!==preferred)continue
-    if(preferred===null&&exclusive?.has(d)&&!sides(g).includes(exclusive.get(d)))continue
+    const ceremony=exclusive?.get(d);
+    if(preferred===null&&ceremony&&(!sides(g).includes(ceremony.champ||ceremony)||(ceremony.runnerUp&&!sides(g).includes(ceremony.runnerUp))))continue
     if(preferred===null&&clubs.some(c=>reserved.get(c.id)?.has(d)))continue
     const [a,h]=clubs.map(c=>c.dates[d])
     const dh=a.length===1&&h.length===1&&a[0]===h[0]&&a[0].a===g.a&&a[0].h===g.h&&a[0].kind!=='Master'&&a[0].kind!=='Locked'&&(!a[0].f||!!g.f||a[0].f.masterKey?.startsWith('list:'))&&(!a[0].time||!pref.time||a[0].time!==pref.time)

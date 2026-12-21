@@ -16,3 +16,35 @@ export function supporterClubs(team){const names=team.abbr==='SF'?['Harbor Faith
 export function fanWardrobe(fan,visits,team){const count=Math.max(0,Number(visits)||0),h=dayHash(fan.id);const items=[];if(count>=2+h%3)items.push(`${team.abbr} cap`);if(count>=5+h%5)items.push(`${team.abbr} jersey`);if(count>=12+h%8)items.push(`Custom jersey #${1+h%99}`);return items;}
 
 export function lockRaffle(plan,game,seats=[]){if(game.dayRaffle?.winning)return game.dayRaffle;const raffle=raffleFor(plan,game);if(!raffle?.winning)return null;const winner=seats.length?seats[raffle.seed%seats.length]:null;return {...raffle,winnerSeat:winner?.i??null,winnerSide:winner?.side??null};}
+
+export const raffleArrival = 46000;
+export const raffleEnd = 53000;
+const raffleStages = [
+  [0, 'Winning ticket announced'],
+  [5000, 'Fans check their tickets'],
+  [11000, 'The winner reads their number'],
+  [17000, 'It’s a match!'],
+  [22000, 'Their section cheers'],
+  [30000, 'Winner heads to the plaza'],
+  [raffleArrival, 'Prize claimed at the plaza'],
+];
+
+export function raffleStage(elapsed) {
+  return raffleStages.findLast(([start]) => elapsed >= start)?.[1] || '';
+}
+
+export function raffleProgress(key) {
+  try {
+    return JSON.parse(sessionStorage.getItem('nmlb-raffle:' + key)) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRaffleProgress(key, elapsed, seat) {
+  try {
+    sessionStorage.setItem('nmlb-raffle:' + key, JSON.stringify({elapsed, seat}));
+  } catch {
+    // The live presentation still works with storage disabled.
+  }
+}

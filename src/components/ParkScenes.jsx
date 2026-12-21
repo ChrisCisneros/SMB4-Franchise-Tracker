@@ -6,7 +6,7 @@ export function BroadcastStrip({game:g,plan,home,away,ops}){
  const mid=/^(mid|end)/i.test(g.inningStatus||'')
  const winner=Number(g.homeScore)>Number(g.awayScore)?home:away
  const diff=Math.abs(g.homeScore-g.awayScore)
- const label=plan.founders?'FOUNDERS’ DAY':plan.world?'WORLD SERIES':plan.national?'GAME OF THE WEEK':'NMLB TV'
+ const label=plan.founders?'LEGACY DAY':plan.world?'WORLD SERIES':plan.national?'GAME OF THE WEEK':'NMLB TV'
  return <div className={'cast713 '+(warm?'intro ':'')+(plan.national||plan.founders?'gold':'')} key={plan.key+g.status}>
  <b>{label}</b><strong>{away.abbr} {warm?'@':(g.awayScore||0)+' – '+(g.homeScore||0)} {home.abbr}</strong>
  <span>{warm?away.wins+'–'+away.losses+' / '+home.wins+'–'+home.losses+' · '+plan.parkName:final?'FINAL · '+Number(ops.attendance||0).toLocaleString()+' at the park':g.inningStatus||g.status}</span>
