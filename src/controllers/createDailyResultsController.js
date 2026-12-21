@@ -237,16 +237,16 @@ function nextStreak(result, current = "") {
           finished.leagueSlot=day;
           const same=g=>g.a===row.awayTeamId&&g.h===row.homeTeamId;
           const requested=single?.masterKey||row.fixture?.masterKey;
-          let at=requested?fixtures.findIndex(g=>same(g)&&g.masterKey===requested):-1;
-          if(at<0)at=fixtures.findIndex(same);
-          let match=row.fixture?.ordered?plan.master[row.fixture.position-1]:at<0?null:fixtures.splice(at,1)[0];
-          if(row.fixture?.ordered)finished.leagueSlot=match.d;
+          let at=requested?fixtures.findIndex(g=>same(g)&&g.masterKey===requested&&!consumed.has(g.masterKey)):-1;
+          if(at<0)at=fixtures.findIndex(g=>same(g)&&!consumed.has(g.masterKey));
+          let match=requested?plan.master.find(g=>g.masterKey===requested&&!g.f&&same(g)&&!consumed.has(g.masterKey)):null;
+          if(!match&&at>=0)match=fixtures.splice(at,1)[0];
           if(!match?.masterKey){
             const listed=plan.master.find(g=>!g.f&&g.kind==='Listed'&&same(g)&&!consumed.has(g.masterKey)&&
-              (g.masterKey===requested||plan.master.length>=teams.length*20));
+              (g.masterKey===requested||!requested));
             if(listed)match=listed;
           }
-          if(match?.masterKey)consumed.add(match.masterKey);
+          if(match?.masterKey){consumed.add(match.masterKey);if(match.d>=0)finished.leagueSlot=match.d;}
           const saved=row.fixture;
           if(match?.masterKey)finished.masterKey=match.masterKey;
           const fixture=match?.masterKey?match:saved&&saved.d===day&&saved.a===row.awayTeamId&&saved.h===row.homeTeamId?saved:match;

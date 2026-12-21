@@ -30,12 +30,12 @@ export default function GameDaySocial({social,onOpenFandom,compact=false,paused=
  useEffect(()=>{if(!key)return;if(ref.current!==key){ref.current=key;setShownKey(key);setFeed(sessions.get(key)?.feed||EMPTY);setLikes(readLikes(key));setProfile(null);}if(paused||localPause||sharedAvailable)return;
   const existing=sessions.get(key)||{feed:[],seen:[],texts:[],token:'',stream:''};if(existing.stream===social.streamKey){setFeed(existing.feed);return;}
   const first=!existing.stream,changed=existing.token!==social.eventToken;
-  const recorded=social.recordedPosts||[];const memory=readPredictionMemory(),callback=changed?gameCallback(existing.feed,social):null;const source=[...predictionReceipts(memory.predictions,social.predictionContext,memory.receiptIds).slice(0,1),...(callback?[callback]:[]),...(social.streamPosts||[])];const limit=first?7:changed?(social.isBigMoment?5:3):2;const recent=existing.texts;const fresh=[];
+  const recorded=social.recordedPosts||[];const memory=readPredictionMemory(),callback=changed?gameCallback(existing.feed,social):null;const source=[...predictionReceipts(memory.predictions,social.predictionContext,memory.receiptIds).slice(0,1),...(callback?[callback]:[]),...(social.streamPosts||[])];const limit=first?7:changed?(social.isBigMoment?3:1):1;const recent=existing.texts;const fresh=[];
   const known=new Set(existing.seen);for(const p of source){if(known.has(p.id)||fresh.some(x=>x.id===p.id)||recent.some(t=>similarText(t,p.text))||fresh.some(x=>similarText(x.text,p.text)))continue;if(p.parentId&&!known.has(p.parentId)&&!fresh.some(x=>x.id===p.parentId))continue;
    fresh.push({...p,contextLabel:p.contextLabel||social.inning|| (social.offseason?'Offseason':social.phase==='postgame'?'Final':social.phase==='warmup'?'Pregame':'League day')});if(fresh.length>=limit)break;
   }
   if(fresh.some(p=>p.prediction||p.receipt))persistPredictionMemory(memory,fresh);
-  const historical=recorded.filter(p=>!known.has(p.id)&&!fresh.some(x=>x.id===p.id)).slice(first?-12:-4);
+  const historical=recorded.filter(p=>!known.has(p.id)&&!fresh.some(x=>x.id===p.id)).slice(first?-8:-2);
   const next={feed:[...fresh.slice().reverse(),...historical.slice().reverse(),...existing.feed].slice(0,90),seen:[...fresh.map(p=>p.id),...historical.map(p=>p.id),...existing.seen].slice(0,1200),texts:[...fresh.map(p=>p.text),...historical.map(p=>p.text),...recent].slice(0,500),token:social.eventToken,stream:social.streamKey};sessions.delete(key);sessions.set(key,next);while(sessions.size>8)sessions.delete(sessions.keys().next().value);setFeed(next.feed);
  },[key,social?.streamKey,social?.eventToken,paused,localPause,sharedAvailable]);
  if(!social||social.phase==='idle')return null;

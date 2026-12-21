@@ -29,13 +29,14 @@ export default function DailyPage({ ctx }) {
   };
   const isPromoted = (game) => (data.leagueExtras?.simulationHighlights || []).some((x) => x.gameId === game.id);
 
+  function scoreKeys(e){if(!['Enter','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Tab'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;const fields=[...e.currentTarget.closest('.daily-results-table').querySelectorAll('input[data-score]')];const i=fields.indexOf(e.currentTarget);const delta=e.key==='ArrowUp'?-2:e.key==='ArrowDown'?2:e.key==='ArrowLeft'||(e.key==='Tab'&&e.shiftKey)?-1:1;const next=fields[i+delta];if(next){e.preventDefault();next.focus();next.select();}}
   return (
     <div className="daily-page-wrap"><DailySlate ctx={ctx}/>
               <div className="card">
                 <div className="daily-header-row">
                   <div>
                     <h2>Daily Results</h2>
-                    <p className="muted">Use this for the other games on the schedule. Blank rows are ignored. Enter earlier games first. Innings and walk-offs are optional; scores always count.</p>
+                    <p className="muted">Use this for the other games on the schedule. Blank rows are ignored. Enter earlier games first. Innings and walk-offs are optional; scores always count. Use Enter, Tab or arrow keys to move between score boxes.</p>
                   </div>
                   <div className="daily-controls">
                     <input type="date" value={data.dailyResultsDate} onChange={(e) => setData((prev) => ({ ...prev, dailyResultsDate: e.target.value }))} />
@@ -62,14 +63,14 @@ export default function DailyPage({ ctx }) {
                             {numberedTeams.map((team) => <option value={team.id} key={team.id}>{`${team.listNumber}. ${teamOptionLabel(team)}`}</option>)}
                           </select>
                         </div>
-                        <div><input type="number" value={row.awayScore} onChange={(e) => updateDailyRow(row.id, "awayScore", e.target.value)} placeholder="0" /></div>
+                        <div><input data-score="away" onKeyDown={scoreKeys} onFocus={e=>e.target.select()} type="number" value={row.awayScore} onChange={(e) => updateDailyRow(row.id, "awayScore", e.target.value)} placeholder="0" /></div>
                         <div>
                           <select disabled={!!row.fixture?.ordered} value={row.homeTeamId} onChange={(e) => updateDailyRow(row.id, "homeTeamId", e.target.value)}>
                             <option value="">Home team</option>
                             {numberedTeams.map((team) => <option value={team.id} key={team.id}>{`${team.listNumber}. ${teamOptionLabel(team)}`}</option>)}
                           </select>
                         </div>
-                        <div><input type="number" value={row.homeScore} onChange={(e) => updateDailyRow(row.id, "homeScore", e.target.value)} placeholder="0" /></div>
+                        <div><input data-score="home" onKeyDown={scoreKeys} onFocus={e=>e.target.select()} type="number" value={row.homeScore} onChange={(e) => updateDailyRow(row.id, "homeScore", e.target.value)} placeholder="0" /></div>
                         <div><input className="daily-innings-input" type="number" min="1" max="30" value={row.innings ?? "9"} onChange={(e) => updateDailyRow(row.id, "innings", e.target.value)} title="Final innings" /></div>
                         <div className="daily-note-cell"><input className="daily-note-input" value={row.note || ""} onChange={(e) => updateDailyRow(row.id, "note", e.target.value)} placeholder="Optional" /><label title="Mark as a walk-off"><input type="checkbox" checked={Boolean(row.walkoff)} onChange={(e) => updateDailyRow(row.id, "walkoff", e.target.checked)} /> WO</label></div>
                         <div className="daily-status-cell">
