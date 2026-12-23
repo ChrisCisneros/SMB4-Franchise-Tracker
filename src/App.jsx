@@ -1,3 +1,4 @@
+import {appendReport} from './utils/commentaryReport';
 import {EditorialPublisher} from './components/DailyEditorialDesk';
 import {Briefing} from './components/MemoryDesk'
 import {Checkpoints} from './components/CommissionerMemory'
@@ -489,6 +490,7 @@ useEffect(() => {
     ];
 
     mutator(next, prev);
+    Object.assign(next,appendReport(game,next));
     Object.assign(next,advanceClock(game,next));
     if(next.homeTeamId&&next.awayTeamId&&next.status!=="Not Started") Object.assign(next,trackOperations(prev,next));
     if(next.ballparkPlan&&!next.dayRaffle&&(/^End 8$/i.test(next.inningStatus||'')||Number(next.inning)>8)){const ops=liveOperations(next.ballparkPlan,next);const seats=crowdSeats(next.ballparkPlan).filter(seat=>seatedTarget(seat,next.ballparkPlan,ops));next.dayRaffle=lockRaffle(next.ballparkPlan,next,seats);}
@@ -596,6 +598,7 @@ useEffect(() => {
       const game=prev.currentGame;
       if (!game?.homeTeamId || !game?.awayTeamId || !['Live','Delay'].includes(game.status)) return prev;
       const next=makeSafeGame({...game,status:reason?'Delay':'Live',delayReason:reason||''});
+      Object.assign(next,appendReport(game,next));
       syncCurrentGameToFirebase(next);
       return {...prev,currentGame:next};
     });
@@ -965,7 +968,7 @@ function scheduleFieldBallReset(delay = 7000) {
   }, delay);
 }
 
-function startAnimatedFieldPlay(category, type, assignments = null, highlight = "") {
+function startAnimatedFieldPlay(category, type, assignments = null, highlight = "", privateTarget = null) {
   if (currentGame.status === 'Delay') return;
   clearBanner();
 
@@ -973,7 +976,7 @@ function startAnimatedFieldPlay(category, type, assignments = null, highlight = 
   const kind = fieldAnimationKindForPlay(type);
   const baseField = currentGame.fieldState || defaultFieldState();
   const existingBall = baseField.ball || defaultFieldState().ball;
-  const target = existingBall.visible && existingBall.eventId !== baseField.playEvent?.id ? {x:Number(existingBall.x),y:Number(existingBall.y)} : defaultTarget(type);
+  const target = privateTarget ? {x:Math.max(5,Math.min(95,Number(privateTarget.x)||50)),y:Math.max(8,Math.min(94,Number(privateTarget.y)||86))} : defaultTarget(type);
 
   if (kind === "pickoff") {
     const pickoffTarget = type === "pickoff1" ? { x: 67, y: 70 } : type === "pickoff2" ? { x: 50, y: 52 } : { x: 33, y: 70 };
@@ -1465,7 +1468,7 @@ function isWorldSeriesGame(game) {
       const defensiveTypes = new Set(["flyout","groundout","lineout","popup","strikeout","calledstrikeout","doubleplay","caughtstealing","pickoff1","pickoff2","pickoff3"]);
       const beneficiarySide = options.beneficiarySide || (offensiveTypes.has(type) ? socialBattingSide : defensiveTypes.has(type) ? socialFieldingSide : socialBattingSide);
       addStrikeout(next,type,socialFieldingSide);
-      const socialEventId = Date.now();
+      const socialEventId = options.fieldEvent?.id || Date.now();
       const existingField = { ...defaultFieldState(), ...(next.fieldState || {}) };
       next.fieldState = {
         ...existingField,

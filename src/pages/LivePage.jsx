@@ -3,13 +3,14 @@ import {draftKey,projectRunners,HIGHLIGHTS,BASES} from '../utils/playChoreograph
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
 import { renderInningCell } from "../utils/gameDisplay";
-import BallparkLive from "../components/BallparkLive";
+import LiveField from "../components/LiveField";
+import {commentaryReport} from "../utils/commentaryReport";
 import { buildBallparkProfile } from "../utils/ballparkLifeUtils";
 
 export default function LivePage({ ctx }) {
   const [showSetup, setShowSetup] = useState(true);
   const [showMoments, setShowMoments] = useState(false);
-  const [showFieldMode, setShowFieldMode] = useState(false);
+  const [showFieldMode, setShowFieldMode] = useState(true);
   const [fieldPlayCategory, setFieldPlayCategory] = useState("hit");
   const [fieldPlayType, setFieldPlayType] = useState("single");
   const { adjustLiveInning, setData, syncLeagueExtrasToFirebase, awayColors, awayTeam, battingBaseColors, bigMomentBanner, changeBoxStat, changeScore, clearFieldBall, currentGame, cycleLiveLook, dropFieldBall, finalizeGame, homeColors, homeTeam, isPlayoffLiveGame, isWorldSeriesGame, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, numberedTeams, playoffBroadcastVars, playoffSeriesDropdownLabel, playoffSeriesOptions, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, scoreFlashSide, setLiveHalf, setMidEndInningStatus, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateFieldBallResult } = ctx;
@@ -18,6 +19,13 @@ export default function LivePage({ ctx }) {
   const [planError,setPlanError]=useState('');
   const key=draftKey(currentGame);
   const planned=runnerDraft.key===key?runnerDraft.moves:{};
+  const [ballDraft,setBallDraft]=useState(null);
+  const [copyState,setCopyState]=useState('');
+  const draftBall=ballDraft?.key===key?ballDraft:null;
+  const operatorGame={...currentGame,fieldState:{...currentGame.fieldState,ball:{x:draftBall?.x??50,y:draftBall?.y??86,result:draftBall?.result||'HIT',visible:!!draftBall?.placed,eventId:0}}};
+  const report=commentaryReport(currentGame,awayTeam?.abbr,homeTeam?.abbr);
+  async function copyReport(){try{await navigator.clipboard.writeText(report);setCopyState('Copied!');}catch{setCopyState('Select and copy the text below.');}}
+
   function planRunner(origin,destination){
     if(currentGame.status==='Delay'||(origin!=='batter'&&!currentGame.bases?.[origin]))return;
     const moves={...planned};if(origin===destination||(origin==='batter'&&destination==='home'))delete moves[origin];else moves[origin]=destination;
@@ -25,7 +33,7 @@ export default function LivePage({ ctx }) {
     setPlanError('');setRunnerDraft({key,moves});
   }
   function planAdvance(){if(currentGame.status==='Delay')return;const moves={};BASES.forEach((b,i)=>{if(currentGame.bases?.[b])moves[b]=BASES[i+1]||'home';});setRunnerDraft({key,moves});setPlanError('');}
-  function startPlanned(){if(currentGame.status==='Delay')return;const error=startAnimatedFieldPlay(fieldPlayCategory,fieldPlayType,planned,playHighlight);if(error){setPlanError(error);return;}setRunnerDraft({key:'',moves:{}});setPlayHighlight('');setPlanError('');}
+  function startPlanned(){if(currentGame.status==='Delay')return;const error=startAnimatedFieldPlay(fieldPlayCategory,fieldPlayType,planned,playHighlight,draftBall?.placed?draftBall:null);if(error){setPlanError(error);return;}setRunnerDraft({key:'',moves:{}});setBallDraft(null);setPlayHighlight('');setPlanError('');}
   const setRecognition=value=>setData(prev=>{const next={...prev.currentGame,specialRecognition:value};ctx.syncCurrentGameToFirebase(next);return {...prev,currentGame:next};});
   const activePark = useMemo(()=>buildBallparkProfile(ctx.data||{}, homeTeam),[homeTeam,ctx.data?.leagueExtras?.ballparks]);
 
@@ -98,6 +106,7 @@ export default function LivePage({ ctx }) {
             </div>
           </div>
 
+          <details className="card"><summary>Commentary report · copy recorded game details</summary><button type="button" onClick={copyReport}>Copy report</button> <span role="status">{copyState}</span><textarea readOnly value={report} rows={9} style={{width:'100%',fontFamily:'monospace',marginTop:8}} aria-label="Commentary report"/></details>
           <section className="card v763-interruptions"><strong>Game interruptions</strong><small>{currentGame.status==='Delay' ? `PLAY PAUSED · ${currentGame.delayReason||'Delay'}` : 'Operator-controlled presentation; no automatic stoppages.'}</small><div className="inline-buttons">{['Injury Delay','Rain Delay','Pitching Change','Mound Visit','Replay Review','Ejection','Equipment Delay','Other Delay'].map(reason=><button key={reason} disabled={!['Live','Delay'].includes(currentGame.status)} onClick={()=>ctx.setGameInterruption(reason)}>{reason}</button>)}<button disabled={currentGame.status!=='Delay'} onClick={()=>ctx.setGameInterruption('')}>Resume Play</button></div></section>
           <fieldset disabled={currentGame.status==='Delay'} className="v763-scoring-lock">
           <div className="live-instant-play-strip card">
@@ -404,7 +413,7 @@ export default function LivePage({ ctx }) {
           <div className={showFieldMode?"bp76-operator-layout":""}>
           {showFieldMode && (
             <div className="field-command-layout">
-              <VisualBoundary label="Ballpark"><BallparkLive data={ctx.data} teams={ctx.teams} game={currentGame} fieldProps={{
+              <VisualBoundary label="Operator field"><LiveField game={operatorGame} {...{
               battingColors:battingBaseColors,
               fieldingColors:currentGame.half==='Top'?homeColors:awayColors,
               park:activePark,
@@ -413,10 +422,10 @@ export default function LivePage({ ctx }) {
               plannedRunners:planned,
               onRunnerRemove:base=>planRunner(base,"out"),
               onRunnerSteal:stealFieldRunner,
-              onBallDrop:dropFieldBall,
-              onBallResult:updateFieldBallResult,
+              onBallDrop:(x,y)=>setBallDraft({...draftBall,key,x,y,placed:true}),
+              onBallResult:result=>setBallDraft({...draftBall,key,result}),
               onToggleBase:updateBases,
-              onClearBall:clearFieldBall,
+              onClearBall:()=>setBallDraft(null),
               onAdvanceAll:planAdvance}}
               /></VisualBoundary>
 

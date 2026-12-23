@@ -181,7 +181,8 @@ export default function LiveField({
   const [runnerAnimationId, setRunnerAnimationId] = useState(null);
   const [playPhase, setPlayPhase] = useState("idle");
   const fieldState = game?.fieldState || {};
-  const ball = fieldState.ball || { x: 50, y: 86, visible: false, result: "HIT", eventId: 0 };
+  const rawBall = fieldState.ball || { x: 50, y: 86, visible: false, result: "HIT", eventId: 0 };
+  const ball=interactive?rawBall:{...rawBall,visible:!!rawBall.visible&&!!fieldState.playEvent?.id&&rawBall.eventId===fieldState.playEvent.id};
   const bases = game?.bases || { first: false, second: false, third: false };
   const runnerEvent = fieldState.runnerEvent || null;
   const incomingPlay = fieldState.playEvent || null;

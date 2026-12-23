@@ -209,7 +209,7 @@ export function homerSeat(layout,seats,event,seed=''){
   Math.atan2(x-50,88-y):(crowdHash(seed+':'+event.id)%201-100)/95;
  const bearing=Math.min(1.08,Math.max(-1.08,aim));
  const target=layout.rail(bearing,25+(crowdHash(seed+':row:'+event.id)%90));
- return seats.reduce((best,seat)=>{
+ return seats.filter(seat=>!seat.wing).reduce((best,seat)=>{
    const spot=layout.position(seat);
    const distance=(target.x-spot.x)**2+(target.y-spot.y)**2;
    return !best||distance<best.distance?{seat,spot,distance}:best;
