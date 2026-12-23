@@ -218,7 +218,7 @@ export default function StadiumCrowd(props){const {plan,home,away,unified}=props
   const tradition=preview||tickTradition(entertainmentState,{plan,game,clock,dt,traditions,enabled:effects,blocked:Boolean(activeEvent||anticipation||mosaic||raffleBoard||stretch||protectedProgram||recognition),allowStart:!breaking||beat>2000});
   if(beforeSlots!==entertainmentState.played.length&&!latest.current.diagnostics)try{sessionStorage.setItem(`nmlb-traditions:${plan.key}`,JSON.stringify(entertainmentState.played));}catch{}
   drawBallparkScene(c,{layout,base:unifiedLayer,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,eventAge,scores,strikeouts,culture,effects,
-   raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,pregame:beforeGame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,archival:latest.current.archiveMoment,plazaName:latest.current.plazaName,lineup,budget,fireworksShow,drawPerson:person,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,diagnostics:latest.current.diagnostics,onCameraReservation:ids=>{reservedCameraIds=ids;}});
+   raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,pregame:beforeGame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,archival:latest.current.archiveMoment,plazaName:latest.current.plazaName,lineup,budget,fireworksShow,drawPerson:person,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,nextPitch:latest.current.nextPitch,wallNow,diagnostics:latest.current.diagnostics,onCameraReservation:ids=>{reservedCameraIds=ids;}});
   return;
  }
  // Draw static venue, then blend its digital ribbon boards at inning changes.

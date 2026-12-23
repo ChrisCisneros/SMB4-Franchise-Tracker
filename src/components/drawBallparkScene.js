@@ -52,10 +52,6 @@ export function paintPark(layout,plan,sky,home,colors){
  }
  const plazaColor=light?'#a48777':'#574b54';
  polygon(c,[{x:0,y:348},{x:W,y:348},{x:W,y:H},{x:0,y:H}],plazaColor);
- // Ground both auxiliary scoreboard structures behind the grandstands.
- for(const x of [42,185,1022,1162])curve(c,[{x,y:83},{x,y:348}],'#354552',5);
- for(const [a,b] of [[42,185],[1022,1162]])curve(c,[{x:a,y:96},{x:b,y:96}],'#435461',3);
-
  for(const lane of layout.sideLanes||[]){
   curve(c,[layout.gate,...lane.slice().reverse()],'#39454c',22);
   curve(c,[layout.gate,...lane.slice().reverse()],'#a99b88',16);
@@ -173,7 +169,7 @@ export function paintPark(layout,plan,sky,home,colors){
 
 export function drawBallparkScene(c,scene){
  const {layout,base,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
-  eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,diagnostics,onCameraReservation}=scene;
+  eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
  c.drawImage(base,0,0);
  const {board,gate,plaza,concourse}=layout;
  drawClubDecor(c,{layout,home,palette,plan,game,clock,reduced});
@@ -360,7 +356,7 @@ export function drawBallparkScene(c,scene){
  if(plazaName&&!raffleBoard)words(c,plazaName,plaza.x,plaza.y+31,9,'#fff2d8',155);
  const boardEvent=homePresentation(activeEvent);
  const boardAnticipation=anticipation?.side==='home'?anticipation:null;
- drawJumbotron(c,{board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,fireworksShow,culture,sponsor,effects,beat});
+ drawJumbotron(c,{board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});
  drawAuxiliaryBoards(c,{scores,strikeouts,plan,game,clock,reduced,palette});
  if(sponsor&&!raffleBoard&&!activeEvent&&sponsor!==wallBrand?.name){box(c,board.x-75,board.y+65,150,16,'#26313b',2);words(c,sponsor,board.x,board.y+76,10,'#fff1d2',142);}
  const mounts=flagMounts(board,flags.length);

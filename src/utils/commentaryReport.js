@@ -40,3 +40,11 @@ export function commentaryReport(game,away='AWY',home='HME'){
  const line=side=>`${labels[side]}: ${Object.entries(stats[side]).map(([k,v])=>`${k} (${v})`).join(', ')}, Errors (${num(game[side+'Errors'])})`;
  return [line('home'),line('away'),'',...(partial?['Partial play history: event counts are minimum recorded totals; score, errors and available strikeout wall are from the current game.','']:[]),'Important moments:',...moments.map(x=>'- '+x),...(!moments.length?['- No notable recorded events yet.']:[]),'',`${game.status==='Final'?'Final':'Score'}: ${away} ${num(game.awayScore)}–${num(game.homeScore)} ${home} · ${game.inningStatus||`${game.half||'Top'} ${game.inning||1}`}`].join('\n');
 }
+
+// The scoring controls reset after a save; the saved final remains the report source
+// until a complete new matchup is loaded.
+export function selectCommentaryGame(currentGame,lastFinalGame){
+ if(currentGame?.awayTeamId&&currentGame?.homeTeamId)return currentGame;
+ if(lastFinalGame?.awayTeamId&&lastFinalGame?.homeTeamId)return lastFinalGame;
+ return currentGame||null;
+}

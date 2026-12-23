@@ -1,3 +1,4 @@
+import {seedReport} from "../utils/commentaryReport";
 import {fixtureNight} from '../utils/gameNightUtils';
 import {makeLeaguePlan,scheduleSettings} from '../utils/leagueSchedule';
 import {advanceHistory,finalSequence,nextFinalStamp} from '../utils/makingHistory';
@@ -149,6 +150,7 @@ export default function createGameFinalizationController({
     const booking=plan712?.games.find(g=>!g.f&&g.d===plan712.today&&g.a===currentGame.awayTeamId&&g.h===currentGame.homeTeamId);
     const visitMeta=plan712&&!anchorGame?{leagueSlot:plan712.today,...(booking?.masterKey?{masterKey:booking.masterKey}:{}),...(booking?{projectedDemand:booking.demand,scheduledFirstPitch:booking.time||''}:{})}:{};
     const promotionSnapshot = anchorGame && seasonGameNumber ? getScheduledGameNight(data, seasonGameNumber) : plan712?(currentGame.promotion||(booking?.promo?fixtureNight(booking.promo):null)):null;
+    const reportSnapshot = seedReport(currentGame);
     const finishedGame = {
   ...currentGame,
   ...visitMeta,
@@ -171,6 +173,8 @@ export default function createGameFinalizationController({
   walkoffDetectionVersion: 2,
   ballparkFinalAt: Date.now(),
   operations: finalizeOperations(data,{...currentGame,...visitMeta,seasonName:data.activeSeasonName,seasonGameNumber,promotion:promotionSnapshot},data.teams||[],promotionSnapshot),
+  commentaryEvents: reportSnapshot.events,
+  commentaryPartial: reportSnapshot.partial,
   history: [],
   playLog: (currentGame.playLog || []).slice(0, 60),
 };

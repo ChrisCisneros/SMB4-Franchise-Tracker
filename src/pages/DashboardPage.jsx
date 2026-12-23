@@ -1,3 +1,4 @@
+import CommentaryReportPanel from "../components/CommentaryReportPanel";
 import {NMLB_BRAND} from '../config/nmlbBrand';
 import {gameClockSummary} from '../utils/ballparkDay';
 import VisualBoundary from '../components/VisualBoundary';
@@ -258,6 +259,7 @@ export default function DashboardPage({ ctx }) {
   }, [data.games, teams, favoriteTeam, activeSeason]);
 
   return <div className={`dashboard-v3 dashboard-v3-home dashboard-v4 dashboard-v4-${ctx.offseason?"offseason":v4Theme} ${ctx.offseason?"":broadcastThemeClasses(broadcastTheme)}`} style={{'--theme-away':awayColors?.main||'#2563eb','--theme-home':homeColors?.main||'#ef4444',...(ctx.offseason?{}:broadcastThemeStyle(broadcastTheme))}}>
+    {controlsUnlocked&&lastFinalGame?.awayTeamId&&lastFinalGame?.homeTeamId&&!(currentGame?.awayTeamId&&currentGame?.homeTeamId)&&<CommentaryReportPanel key={`final-${lastFinalGame.id||lastFinalGame.finalizedAt}`} game={lastFinalGame} away={lastFinalAwayTeam?.abbr} home={lastFinalHomeTeam?.abbr} completed/>}
     {!ctx.offseason&&!isPostseason&&<NMLBClassicPreflight data={data} teams={teams} playoffPicture={playoffPicture||[]} />}
     {!ctx.offseason&&v65Command.pulse.week>=7&&<section className="v65-final-week-hero card"><div><small>NMLB V6.5 · FINAL WEEK COMMAND</small><h2>{v65Command.selectionReady?'THE FIELD IS SET':v65Command.pulse.week>=8?'FINAL WEEK':'THE PUSH'}</h2><p>{v65Command.unresolved?`${v65Command.unresolved} postseason spot${v65Command.unresolved===1?'':'s'} still unresolved. Every final can change the map.`:'October has its field. The league is ready for the Selection Show.'}</p></div><div className="v65-field-meter"><strong>{v65Command.claimed}/{v65Command.totalSpots}</strong><span>SPOTS CLAIMED</span><i><b style={{width:`${v65Command.totalSpots?Math.round(v65Command.claimed/v65Command.totalSpots*100):0}%`}}/></i></div><div className="v65-tonight-stakes">{v65Command.pressure.slice(0,4).map(x=><span className={`tone-${x.tone}`} key={x.team.id}><b>{x.team.abbr}</b><strong>{x.label}</strong><em>{x.detail}</em></span>)}</div></section>}
     {!ctx.offseason&&v65Command.events.length>0&&<section className="v65-changed-tonight card"><div><small>WHAT CHANGED TONIGHT?</small><h3>{v65Command.events[0].headline}</h3><p>{v65Command.events[0].detail}</p></div><div>{v65Command.events.slice(0,4).map(e=><span key={e.id}><b>{e.teamAbbr}</b>{e.label}</span>)}</div></section>}
@@ -327,7 +329,7 @@ export default function DashboardPage({ ctx }) {
             </div> : <div className="v3-opening-stage"><div className="v3-opening-ball">⚾</div><div><div className="v3-eyebrow">{ctx.offseason?"SEASON BREAK":"OPENING DAY MODE"}</div><h3>{ctx.offseason?"The next chapter awaits.":`${activeSeason} is ready.`}</h3><p>{ctx.offseason?"There is no active broadcast. Visit the Hall of Records to relive the season.":"Set the first matchup in Live Controls and the dashboard will become a live broadcast center."}</p></div>{defendingChampion&&<div className="v3-defending"><span>Defending Champion</span><strong>🏆 {defendingChampion.abbr}</strong></div>}</div>}
 
           {hasLiveMatchup && (<>
-            <div className="dashboard-live-stage connected-dashboard-stage">
+            <div className={`dashboard-live-stage connected-dashboard-stage${gameDaySocial.phase!=='idle'?' nmlb-side-wire':''}`}>
               <div className="dashboard-field-column">
                 {seasonWatches(data).filter(w=>[homeTeam?.abbr,awayTeam?.abbr].includes(w.teamAbbr)).slice(0,2).map(w=><div className="v763-delay-banner" key={w.id}><strong>Season record watch · {w.holder}</strong><span>{w.label} · {w.value} / {w.target} · {w.state}</span></div>)}
                 {currentGame.status==='Delay'&&<div role="status" className="v763-delay-banner"><strong>{currentGame.delayReason||'Play paused'}</strong><span>Waiting for the operator to resume play</span></div>}
@@ -341,8 +343,8 @@ export default function DashboardPage({ ctx }) {
                   fieldProps={{battingColors:battingBaseColors,fieldingColors:currentGame.half==='Top'?homeColors:awayColors,
                     park:attendanceForecast?.park,crowdHeat:gameDaySocial.chatterScore,
                     crowdFull:liveOps?Math.round(liveOps.occupancy*100):attendanceForecast?.pctFull||0}}/></VisualBoundary>
-                {gameDaySocial.phase!=='idle' && <div className="dashboard-live-social-panel"><VisualBoundary label="Game-day social"><GameDaySocial social={gameDaySocial} compact paused={Boolean(activeCeremony)} onOpenFandom={()=>setPage?.('fandom')} /></VisualBoundary></div>}
               </div>
+              {gameDaySocial.phase!=='idle' && <aside className="dashboard-live-social-panel"><VisualBoundary label="Game-day social"><GameDaySocial social={gameDaySocial} compact paused={Boolean(activeCeremony)} onOpenFandom={()=>setPage?.('fandom')} /></VisualBoundary></aside>}
             </div>
           </>)}
 

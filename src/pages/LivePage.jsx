@@ -4,7 +4,8 @@ import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
 import { renderInningCell } from "../utils/gameDisplay";
 import LiveField from "../components/LiveField";
-import {commentaryReport} from "../utils/commentaryReport";
+import {selectCommentaryGame} from "../utils/commentaryReport";
+import CommentaryReportPanel from "../components/CommentaryReportPanel";
 import { buildBallparkProfile } from "../utils/ballparkLifeUtils";
 
 export default function LivePage({ ctx }) {
@@ -20,11 +21,10 @@ export default function LivePage({ ctx }) {
   const key=draftKey(currentGame);
   const planned=runnerDraft.key===key?runnerDraft.moves:{};
   const [ballDraft,setBallDraft]=useState(null);
-  const [copyState,setCopyState]=useState('');
   const draftBall=ballDraft?.key===key?ballDraft:null;
   const operatorGame={...currentGame,fieldState:{...currentGame.fieldState,ball:{x:draftBall?.x??50,y:draftBall?.y??86,result:draftBall?.result||'HIT',visible:!!draftBall?.placed,eventId:0}}};
-  const report=commentaryReport(currentGame,awayTeam?.abbr,homeTeam?.abbr);
-  async function copyReport(){try{await navigator.clipboard.writeText(report);setCopyState('Copied!');}catch{setCopyState('Select and copy the text below.');}}
+  const reportGame=selectCommentaryGame(currentGame,ctx.lastFinalGame);
+  const completedReport=reportGame===ctx.lastFinalGame&&Boolean(ctx.lastFinalGame);
 
   function planRunner(origin,destination){
     if(currentGame.status==='Delay'||(origin!=='batter'&&!currentGame.bases?.[origin]))return;
@@ -106,7 +106,7 @@ export default function LivePage({ ctx }) {
             </div>
           </div>
 
-          <details className="card"><summary>Commentary report · copy recorded game details</summary><button type="button" onClick={copyReport}>Copy report</button> <span role="status">{copyState}</span><textarea readOnly value={report} rows={9} style={{width:'100%',fontFamily:'monospace',marginTop:8}} aria-label="Commentary report"/></details>
+          {reportGame&&<CommentaryReportPanel key={completedReport?`final-${reportGame.id||reportGame.finalizedAt}`:'live'} game={reportGame} away={completedReport?ctx.lastFinalAwayTeam?.abbr:awayTeam?.abbr} home={completedReport?ctx.lastFinalHomeTeam?.abbr:homeTeam?.abbr} completed={completedReport}/>}
           <section className="card v763-interruptions"><strong>Game interruptions</strong><small>{currentGame.status==='Delay' ? `PLAY PAUSED · ${currentGame.delayReason||'Delay'}` : 'Operator-controlled presentation; no automatic stoppages.'}</small><div className="inline-buttons">{['Injury Delay','Rain Delay','Pitching Change','Mound Visit','Replay Review','Ejection','Equipment Delay','Other Delay'].map(reason=><button key={reason} disabled={!['Live','Delay'].includes(currentGame.status)} onClick={()=>ctx.setGameInterruption(reason)}>{reason}</button>)}<button disabled={currentGame.status!=='Delay'} onClick={()=>ctx.setGameInterruption('')}>Resume Play</button></div></section>
           <fieldset disabled={currentGame.status==='Delay'} className="v763-scoring-lock">
           <div className="live-instant-play-strip card">
