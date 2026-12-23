@@ -1,3 +1,4 @@
+import {legacyShirt} from '../utils/legacyDay.js';
 import {drawClubDecor,drawAuxiliaryBoards,drawJumbotron,clubMark} from './stadiumEntertainmentGraphics';
 import {cameraEventKey,selectCameraFans,homePresentation} from '../utils/stadiumEntertainment';
 import {mosaicPixel} from '../utils/parkAtmosphere';
@@ -181,7 +182,7 @@ export function drawBallparkScene(c,scene){
   const blend=reduced?1:1-Math.exp(-Math.max(0,dt||16)/180);
   const smooth={};for(const key of ['stand','arms','sway'])smooth[key]=prior[key]+((detail[key]||0)-prior[key])*blend;
   poseMemory?.set(seat.i,smooth);
-  drawPerson(c,seat,0,0,colorFor(seat),{...detail,...smooth,alpha:point.alpha??1});
+  drawPerson(c,seat,0,0,colorFor(seat),{...detail,...smooth,shirtOverride:detail.shirtOverride||legacyShirt(plan,seat),alpha:point.alpha??1});
   c.restore();
  };
  const deskX=plaza.x,deskY=plaza.y-12;
@@ -271,7 +272,7 @@ export function drawBallparkScene(c,scene){
    carrying:carry?.has(seat.i),foodKind:seat.look%3,eating,mealFraction:Math.max(.25,1-mealAge/90000),
    merch:bags?.has(seat.i)?(seat.look%2?0:2):-1,phone:idle&&mode===3&&seat.look%5===0&&!eating,talk:idle&&(mode===2||mode===3)&&!eating,sad,
    ...localTradition,rippleCard:localTradition?.color?(localTradition.shirtColor||palette.home.main):localTradition?.card?(localTradition.cardPhase?palette.home.alt:palette.home.main):null,flag:localTradition?.flag||wave&&seat.look%13===0||free&&idle&&mode===1&&seat.side==='home'&&seat.look%9===0,ball:souvenirOwners.has(seat.i)||localToss?.i===seat.i&&tossAge>=1700,
-   shirtOverride:plan.founders&&seat.look%9<4?'#8958cd':null},seat.wing ? .77+seat.r*.036 : .72);
+   shirtOverride:legacyShirt(plan,seat)},seat.wing ? .77+seat.r*.036 : .72);
   if(onCamera){dot(c,point.x,point.y-5,12,'#ffe3a355');if(seat.i===cameraFans[0]?.i){box(c,point.x-27,point.y-30,54,12,'#fff4db',3);words(c,beat<1600?'IS THAT ME?':program==='LUCKY SEAT'?'I WON!':"THAT'S ME!",point.x,point.y-21,8,'#23313c',50);emitMoment(`camera:${cameraId}`,program==='LUCKY SEAT'?`Lucky Seat winner in ${sectionName(seat)}, row ${seat.r+1}, seat ${seat.c+1}.`:`Fan spotlight in ${sectionName(seat)} · ${program}.`,game);}}
   else if(idle&&(mode===2||mode===3)&&!eating&&!signIds.has(seat.i)&&seat.look%11===0){const msg=['What a game!','Did you see that?','Nice seats!',`Go ${seat.side==='away'?away.abbr:home.abbr}!`][seat.look%4];box(c,point.x-30,point.y-26,60,12,'#fff8df',3);words(c,msg,point.x,point.y-17,7,'#27323a',56);}
   // One spectator per logical seat; no overlapping visual clones.
@@ -354,6 +355,11 @@ export function drawBallparkScene(c,scene){
  if(lineup[2]?.name)ribbon(c,lineup[2],concourse.x,concourse.y+25,130,0);
  if(lineup[4]?.name)ribbon(c,lineup[4],gate.x,gate.y+25,130,0);
  if(plazaName&&!raffleBoard)words(c,plazaName,plaza.x,plaza.y+31,9,'#fff2d8',155);
+ // Closing shift: only after departing crowds have had time to clear. These are visual staff, not ticket holders.
+ if(game.status==='Final'&&game.ballparkFinalAt&&!fireworksShow&&Number(wallNow||Date.now())-Number(game.ballparkFinalAt)>120000&&Number(ops?.inside||0)<Math.max(200,Number(plan.attendance||0)*.08)){
+  const center=layout.fieldVertices.reduce((a,p)=>({x:a.x+p.x/layout.fieldVertices.length,y:a.y+p.y/layout.fieldVertices.length}),{x:0,y:0});
+  for(let i=0;i<3;i++){const x=center.x+(i-1)*54+Math.sin((reduced?0:clock)/2400+i)*14,y=center.y+Math.cos((reduced?0:clock)/2800+i)*9;if(!pointOnField({x,y},layout.fieldVertices))continue;box(c,x-3,y-4,6,9,'#e7b94a',1);dot(c,x,y-7,3,'#d6b18c');curve(c,[{x:x+3,y:y-1},{x:x+11,y:y+9}],'#af956b',1.5);curve(c,[{x:x+7,y:y+9},{x:x+15,y:y+9}],'#bcac87',2);}
+ }
  const boardEvent=homePresentation(activeEvent);
  const boardAnticipation=anticipation?.side==='home'?anticipation:null;
  drawJumbotron(c,{board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});

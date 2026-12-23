@@ -1,3 +1,4 @@
+import {isLegacy,rewindEvents} from './anniversaryExpansion.js';
 // Compact, deterministic editorial copy. No fabricated play details.
 export const issueKey=(season,slot)=>encodeURIComponent(season).replace(/\./g,'%2E')+'-day-'+String(slot+1).padStart(3,'0');
 export function editorial(games,teams=[]){
@@ -6,5 +7,8 @@ export function editorial(games,teams=[]){
  const close=rows.filter(r=>r.margin===1),walks=rows.filter(r=>r.walk),extras=rows.filter(r=>r.extra),lead=rows[0];
  const headline=walks.length>=2?'Walk-offs steal the spotlight':close.length>=3?'A day on the narrowest of margins':extras.length>=2?'Baseball refuses to end on schedule':lead?lead.walk?`${lead.win} has the last word`:lead.extra?`${lead.win} outlasts ${lead.lose} in ${lead.innings}`:lead.margin>=10?`${lead.win} runs away with the result`:`${lead.win} takes the honours`:'The diamond awaits';
  const body=rows.length?`Across ${rows.length} recorded final${rows.length===1?'':'s'}, ${close.length} came down to a single run, ${walks.length} ended in verified walk-offs and ${extras.length} went beyond nine innings. ${close.length>=3?'The narrow margins were the defining thread: a single run could have changed the complexion of much of the slate. ':walks.length?'The home clubs had the last word in the most dramatic finishes. ':''}${walks.length?'Walk-off watch: '+walks.map(r=>r.score).join('; ')+'. ':''}${extras.length?'Extra-inning battles: '+extras.map(r=>`${r.score} (${r.innings} innings)`).join('; ')+'. ':''} ${lead?`The editorial desk leads with ${lead.score}${lead.walk?', a verified walk-off':lead.extra?', settled in extra innings':''}.`:''}`:'No completed games have been recorded for this league day.';
- return {headline,body,rows,close:close.length,walkoffs:walks.length,extras:extras.length,leadId:lead?.id||''};
+ const legacyGames=games.filter(isLegacy);const details=games.flatMap(g=>rewindEvents(g).filter(e=>e.walkoff||e.type==='delay'||e.runs>=3).map(e=>({g,e}))).slice(0,6);
+ const notes=details.map(({g,e})=>`${name(g.awayTeamId)} at ${name(g.homeTeamId)}: ${e.half||''} ${e.inning}, ${e.type==='delay'?(e.text||'recorded delay'):e.walkoff?'recorded walk-off':`${e.runs} runs on a ${e.type==='homerun'?'home run':e.type||'scoring play'}`} (${e.awayAfter}–${e.homeAfter}).`);
+ const expandedBody=body+(legacyGames.length?` Legacy Day notebook: ${legacyGames.length} completed holiday game${legacyGames.length===1?'':'s'} recorded so far. The league-wide celebration belongs to every franchise, regardless of the result.`:'')+(notes.length?' From the recorded play logs: '+notes.join(' '):'');
+ return {headline:legacyGames.length?`Legacy Day: ${headline}`:headline,body:expandedBody,rows,close:close.length,walkoffs:walks.length,extras:extras.length,leadId:lead?.id||''};
 }

@@ -1,3 +1,4 @@
+import {isLegacyDay,LEGACY_COLORS} from './legacyDay.js';
 const clean=(s='')=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const hash=(s='')=>[...String(s)].reduce((n,c)=>((n*33)^c.charCodeAt(0))>>>0,5381);
 
@@ -46,6 +47,10 @@ export function resolveBroadcastTheme({data={},teams=[],currentGame={},rivalry=n
   if(activeCeremony){
     return {id:`ceremony-${clean(activeCeremony.type||'special')}`,kind:'ceremony',priority:100,label:'CEREMONY BROADCAST',detail:activeCeremony.title||'League ceremony',icon:'✨',ceremony:activeCeremony};
   }
+  if(isLegacyDay(data,currentGame,teams,promo,currentGame.ballparkPlan||{},n)){
+    const giveaway=promo?.giveaway||promo?.displayName||promo?.name;
+    return {id:'legacy-day',kind:'season-event',priority:95,label:'LEGACY DAY BROADCAST',detail:giveaway?`Purple & gold · ${giveaway}`:'Celebrating the history of the NMLB',icon:'◆',secondaryPromo:promo};
+  }
   if(promo){
     const id=clean(promo.id||promo.name||promo.type||'special-night');
     const label=String(promo.displayName||promo.name||'Special Night').toUpperCase();
@@ -68,7 +73,7 @@ export function broadcastThemeClasses(theme={}){
 
 export function broadcastThemeStyle(theme={}){
   const packages={regular:['#35205c','#6c4ca0','#d7c3ff'],offseason:['#685384','#967eb8','#f0e6ff'],rivalry:['#461a24','#a72d3f','#ff9a93'],'game-of-week':['#193d60','#366e9d','#b7dcff'],allstar:['#20564d','#32877c','#a6f1d9'],opening:['#35205c','#6c4ca0','#e6cf8b'],postseason:['#222228','#6d5428','#ebc978'],championship:['#302113','#a77926','#ffe0a0'],interleague:['#213b68','#5a4d86','#d1e7ff']};
-  const [a,b,c]=theme.kind==='special-night'?nightPalette(theme):(packages[theme.id]||(theme.kind==='ceremony'?['#3d2c18','#a37c2d','#f5d695']:nightPalette(theme)));
+  const [a,b,c]=theme.id==='legacy-day'?LEGACY_COLORS:theme.kind==='special-night'?nightPalette(theme):(packages[theme.id]||(theme.kind==='ceremony'?['#3d2c18','#a37c2d','#f5d695']:nightPalette(theme)));
   return {
     '--theme-night-a':a,
     '--theme-night-b':b,

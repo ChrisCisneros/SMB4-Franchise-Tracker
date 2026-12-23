@@ -1,0 +1,5 @@
+.nmlb-anniversary-emblem{display:inline-block;flex:0 0 auto;object-fit:contain;width:62px;height:auto;vertical-align:middle;filter:drop-shadow(0 2px 4px #12091e55)}
+.nmlb-anniversary-header{width:66px;margin-inline:3px 5px;align-self:center}
+.nmlb-anniversary-ballpark{width:40px;max-width:100%;margin-inline-start:auto}
+.nmlb-anniversary-chronicle{width:57px;display:block;margin:6px auto 2px;filter:none}
+@media(max-width:760px){.nmlb-anniversary-header{width:49px}.nmlb-anniversary-ballpark{width:35px}.nmlb-anniversary-chronicle{width:48px}}

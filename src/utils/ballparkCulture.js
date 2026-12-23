@@ -11,7 +11,7 @@ export function scoreboardDay(data={},game={},league={}){
  const anchor=known.find(g=>g.num&&g.num===Number(game.seasonGameNumber)&&g.a===game.awayTeamId&&g.h===game.homeTeamId);
  return anchor?.d??league.today??0;
 }
-export function outOfTown(data={},game={},teams=[],league={}){
+function calendarOutOfTown(data={},game={},teams=[],league={}){
  const lookup=id=>teams.find(t=>t.id===id)?.abbr||'?';
  const season=game.seasonName||data.activeSeasonName,day=scoreboardDay(data,game,league);
  const isCurrent=g=>g===game||Boolean(game.id&&g.id===game.id||game.ballparkSessionId&&g.ballparkSessionId===game.ballparkSessionId);
@@ -32,6 +32,39 @@ export function outOfTown(data={},game={},teams=[],league={}){
  }
  for(const g of records){if(matched.has(g)||g.leagueSlot!==day&&g.leagueSlot!==day-1||g.leagueSlot===day-1&&g.status!=='Final')continue;add(g.id||`${g.leagueSlot}:${g.awayTeamId}:${g.homeTeamId}:${g.date}`,`${g.leagueSlot===day?'TODAY':'PREV'} · ${result(g)}`);}
  return rows;
+}
+// The scoreboard follows the commissioner's game-entry order, which can differ
+// from estimated calendar dates. Only reveal results in the current/recent block.
+export function outOfTown(data={},game={},teams=[],league={}){
+ const anchor=league.anchor??teams.find(t=>t.abbr===String(data.leagueExtras?.calendarAnchorTeamAbbr||'SF').toUpperCase())?.id;
+ const master=league.master||[];
+ const configured=data.leagueExtras?.leaguePlan;
+ const ordered=Boolean(configured?.order?.length&&(!configured.season||configured.season===data.activeSeasonName));
+ if(!anchor||!master.length||!ordered||game.gameType==='playoff')return calendarOutOfTown(data,game,teams,league);
+ const rows=master.filter(f=>f&&f.a!=null&&f.h!=null&&f.a!==f.h);
+ const club=f=>f.a===anchor||f.h===anchor;
+ const season=game.seasonName||data.activeSeasonName;
+ const validFinal=f=>f?.status==='Final'&&(!f.seasonName||!season||f.seasonName===season);
+ const sameGame=f=>Boolean(f.f&&(f.f===game||game.id&&f.f.id===game.id||game.ballparkSessionId&&f.f.ballparkSessionId===game.ballparkSessionId));
+ const currentIsAnchor=game.awayTeamId===anchor||game.homeTeamId===anchor;
+ const number=Number(game.seasonGameNumber)||0;
+ let boundary=currentIsAnchor?rows.findIndex(f=>club(f)&&(sameGame(f)||game.masterKey&&f.masterKey===game.masterKey)): -1;
+ if(boundary<0&&currentIsAnchor&&number)boundary=rows.findIndex(f=>club(f)&&Number(f.num||f.f?.seasonGameNumber)===number&&f.a===game.awayTeamId&&f.h===game.homeTeamId);
+ if(boundary<0&&currentIsAnchor&&game.status!=='Final')boundary=rows.findIndex(f=>club(f)&&!f.f&&f.a===game.awayTeamId&&f.h===game.homeTeamId);
+ if(boundary<0){for(let i=0;i<rows.length;i++)if(club(rows[i])&&validFinal(rows[i].f))boundary=i;}
+ let previous=-1;for(let i=0;i<boundary;i++)if(club(rows[i]))previous=i;
+ const next=rows.findIndex((f,i)=>i>boundary&&club(f));
+ if(boundary<0&&next<0)return calendarOutOfTown(data,game,teams,league);
+ const lookup=id=>teams.find(t=>t.id===id)?.abbr||'?';
+ const result=g=>`${lookup(g.awayTeamId)} ${g.awayScore??0}  ${lookup(g.homeTeamId)} ${g.homeScore??0} F`;
+ const output=[],seen=new Set();
+ for(let i=previous+1;i<(next<0?rows.length:next);i++){
+  const f=rows[i];if(club(f)||sameGame(f))continue;
+  const key=f.masterKey||f.f?.id||`row:${i}`;if(seen.has(key))continue;seen.add(key);
+  if(i<boundary&&validFinal(f.f))output.push(`RECENT · ${result(f.f)}`);
+  else output.push(`NEXT · ${lookup(f.a)} @ ${lookup(f.h)} ${f.time||f.f?.scheduledFirstPitch||'TBD'}${f.kind==='Projected'?'*':''}`);
+ }
+ return output;
 }
 export function nextHomePitch(data={},game={},teams=[],league={}){
  const day=scoreboardDay(data,game,league), current= (league.games||[]).find(f=>f.f&&(game.id&&f.f.id===game.id||game.ballparkSessionId&&f.f.ballparkSessionId===game.ballparkSessionId));

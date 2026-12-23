@@ -1,3 +1,4 @@
+import AnniversaryExpansion from './AnniversaryExpansion';
 import OrganizationalHonors from './OrganizationalHonors';
 import {MemoryDesk,ClubMarket,ManagerRoom} from './MemoryDesk'
 import LeagueCalendar from './LeagueCalendar';
@@ -14,7 +15,7 @@ import './LeagueStation.css';
 
 const money=x=>Number(x||0).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 const score=(g,teams)=>[g.awayTeamId,g.awayScore,'–',g.homeScore,g.homeTeamId].map((v,i)=>i===0||i===4?teams.find(t=>t.id===v)?.abbr||'?':v).join(' ');
-const tabs=['Today','Calendars','Museum','Front offices','Markets','Supporters','Heritage','Time Machine','Rivalries','Honors'];
+const tabs=['Today','Calendars','Museum','Front offices','Markets','Supporters','Heritage','Time Machine','Rivalries','Honors','League explorer'];
 const allEvents=s=>[...new Map([...s.events,...s.moves].map(e=>[e.id,e])).values()];
 function Report({e,teams}){
  const t=teams.find(t=>t.id===e.teamId),h=worldHash(e.teamId);
@@ -177,6 +178,7 @@ export default function LeagueStation({ctx}){
  {tab==='Heritage'&&<Heritage {...{t,s,data,teams,finals}}/>}
  {tab==='Time Machine'&&<Archive {...{data,teams}}/>}
  {tab==='Rivalries'&&<RivalryCenter {...{data,teams,t}}/>}
+ {tab==='League explorer'&&<AnniversaryExpansion ctx={ctx} club={t.id}/>}
  {tab==='Honors'&&<><OrganizationalHonors ctx={ctx}/><Honors {...{s,teams,data}}/></>}
  </section>;
 }

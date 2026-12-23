@@ -1,3 +1,4 @@
+import {legacyPresentation} from './legacyDay.js';
 import {fieldTimeline} from './fieldMotion.js';
 export const HOMER_REVEAL_MS=fieldTimeline({type:'homerun',kind:'batted'}).runnersAt;
 export function homerAnticipation(event,now=Date.now()){
@@ -8,7 +9,7 @@ export function homerAnticipation(event,now=Date.now()){
 }
 // No simulated purchases, stats, or game outcomes are modified by these decorations.
 export function eventDecor(plan={},game={}){
- if(plan.founders&&!game.ceremonyMessage)return {kind:'heritage',colors:['#632bbd','#ffd568','#fff'],icon:'◆',name:'NMLB Legacy Day'};
+ if(legacyPresentation(plan,game)&&!game.ceremonyMessage)return {kind:'heritage',colors:['#632bbd','#ffd568','#fff'],icon:'◆',name:'NMLB Legacy Day'};
  const name=String(game.ceremonyMessage||plan.promoName||game.promotion?.name||''),id=String(plan.promoId||game.promotion?.id||'');
  const text=`${id} ${name}`.toLowerCase();if(!name&&!id)return null;
  let kind='community',colors=['#8464bd','#e6d6ac','#ece3f5'],icon='*';

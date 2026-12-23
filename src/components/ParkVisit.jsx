@@ -1,3 +1,4 @@
+import {legacyShirt} from '../utils/legacyDay';
 import {landscapeShapes,venueArchitecture} from '../utils/venueLayout';
 import {eventDecor} from '../utils/ballparkRefinement';
 import {shopMenu,openCounters} from '../utils/parkVisit';
@@ -20,10 +21,10 @@ function staticScene(plan,shops,color,gate,closed,trophies,records,abbr,sky){con
  if(s.closed){rect(c,x+6,45,176,103,'#354153');for(let y=50;y<145;y+=8)rect(c,x+6,y,176,2,'#1e2837');rect(c,x+22,81,144,28,'#301f31');text(c,s.closed.toUpperCase(),x+94,100,12,'#ffd182')}
  else if(s.price){rect(c,x+5,136,178,15,'#161d2b');text(c,'AVG $'+Number(s.price).toFixed(2)+'  •  '+(s.staff||0)+' ON SHIFT',x+94,147,9,'#f7d688')}
  c.restore();});if(!gate){rect(c,245,265,322,66,'#26303c');text(c,'FRANCHISE HERITAGE',406,279,11,'#ecd19a');if(trophies.length){trophies.slice(-5).forEach((t,i)=>{const x=280+i*53;if(t.gold){for(let j=0;j<7;j++)line(c,x+j*3,310,x-4+j*4,288+Math.abs(j-3)*2,'#e5bb68',1.5);rect(c,x-2,310,25,3,'#b88e43');}else{line(c,x,288,x,313,'#c5d3e0',1.5);c.fillStyle=color;c.beginPath();c.moveTo(x+2,289);c.lineTo(x+29,298);c.lineTo(x+2,307);c.closePath();c.fill();c.strokeStyle='#c5d3e0';c.lineWidth=1;c.stroke();text(c,t.label.split(' ')[0],x+10,300,7,'#fff');}text(c,t.season,x+9,324,9);});}else text(c,'TEAM MEMORIES',406,304,12);rect(c,12,265,220,66,'#222d38');text(c,'WALL OF LEGENDS',122,279,10,'#e9ca86');records.slice(0,2).forEach((r,i)=>{text(c,`${r.stat.toUpperCase()} · ${r.value}`,122,295+i*15,10);});rect(c,580,265,220,66,'#222d38');text(c,'FAN LOUNGE · GAME MONITOR',690,279,10,'#e9ca86');rect(c,662,286,56,28,'#47765b');line(c,690,289,690,311,'#dce5c5',1);}for(let i=0;i<4;i++)line(c,20+i*198,321,192+i*198,321,'#89939c',1);text(c,gate?(closed?'WAITING FOR GATES TO OPEN':'TICKET SCANNING · ENTRY'):'CONCESSIONS · TEAM STORE · SHARED GAME CLOCK',406,342,12);const decor=eventDecor(plan);if(decor){for(let i=0;i<12;i++){const x=24+i*65;c.fillStyle=decor.colors[i%decor.colors.length];c.beginPath();c.moveTo(x,154);c.lineTo(x+32,154);c.lineTo(x+16,171);c.closePath();c.fill();}rect(c,250,184,312,18,'#252738');text(c,decor.name.toUpperCase(),406,197,10,decor.colors[1]);}return cv;}
-function visitor(c,s,x,y,color,awayColor,stage,kind,t,gate,showGift,{child=false,reaction=false,companion=false,item=""}={}){
+function visitor(c,s,x,y,color,awayColor,stage,kind,t,gate,showGift,{child=false,reaction=false,companion=false,item="",holidayShirt=null}={}){
  const small=child||s.look%23===0,scale=small?.75:1,moving=!reaction&&(stage==='approach'||stage==='departure'),step=moving?Math.sin(t/130+s.i)*4:0,skin=['#d9a780','#95674b','#ecc9aa'][s.look%3];
  c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle='#30343b88';c.beginPath();c.ellipse(0,17,9,3,0,0,Math.PI*2);c.fill();
- line(c,-4,12,-4+step,21,'#313743',4);line(c,4,12,4-step,21,'#313743',4);const shirt=stage==='departure'&&item==='Jersey'?color:s.side==='home'?[color,color,color,'#7a8088','#d8c2a2','#35455b','#9e744e'][s.look%7]:s.side==='away'?[awayColor,awayColor,'#a6a8ae','#484f61','#b39a78'][s.look%5]:['#607e92','#a2846b','#566c57','#685779','#c9bca6'][s.look%5];rect(c,-8,0,16,16,shirt);circle(c,0,-6,6,skin);if(s.look%3===0){rect(c,-6,-10,13,4,shirt);rect(c,-1,-7,10,2,shirt);}else if(s.look%5===0){rect(c,-6,-11,12,3,'#604a38');}
+ line(c,-4,12,-4+step,21,'#313743',4);line(c,4,12,4-step,21,'#313743',4);const shirt=holidayShirt||(stage==='departure'&&item==='Jersey'?color:s.side==='home'?[color,color,color,'#7a8088','#d8c2a2','#35455b','#9e744e'][s.look%7]:s.side==='away'?[awayColor,awayColor,'#a6a8ae','#484f61','#b39a78'][s.look%5]:['#607e92','#a2846b','#566c57','#685779','#c9bca6'][s.look%5]);rect(c,-8,0,16,16,shirt);circle(c,0,-6,6,skin);if(s.look%3===0){rect(c,-6,-10,13,4,shirt);rect(c,-1,-7,10,2,shirt);}else if(s.look%5===0){rect(c,-6,-11,12,3,'#604a38');}
  if(stage==='departure'&&!companion&&item==='Jersey'){text(c,String(1+s.look%99),0,12,10,'#fff',900);line(c,-7,2,7,2,'#ffe0ab',1)}
  if(stage==='departure'&&!companion&&item==='Cap'){rect(c,-6,-12,13,5,color);rect(c,-5,-8,15,2,'#f2d293')}
  if(s.look%17===0&&!child){rect(c,-10,0,4,12,'#343b43');line(c,-6,0,-4,10,'#c6c4bd',1);}
@@ -49,7 +50,7 @@ export default function ParkVisit({plan,game,ops,home,away,tab,quality,diagnosti
   const observer=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(es=>{visible=es[0]?.isIntersecting??true;visibility();}):null;observer?.observe(cv);document.addEventListener('visibilitychange',visibility);
   function draw(t){frame=0;if(disposed||!visible||document.hidden)return;wake();const budget=visualBudget(latest.current.quality,media.matches,average);if(t-last<budget.interval-1)return;const dt=last?Math.min(100,t-last):33;last=t;
    const now=Date.now(),{game,ops,plan}=latest.current;const age=Math.max(0,now-Number(game.ballparkGatesAt||game.ballparkStartedAt||now)),closed=gate&&['Warmup','Not Started'].includes(game.status)&&Boolean(game.ballparkGatesAt)&&age<60000;
-   const sceneKey=`${closed}:${latest.current.sky}:${plan.promoId||''}:${plan.promoName||''}:${game.ceremonyMessage||''}`;if(!bg||bgClosed!==sceneKey){bg=staticScene(game.ceremonyMessage?{...plan,promoName:game.ceremonyMessage,promoId:'championship-ceremony'}:plan,shops,color,gate,closed,trophies,records,abbr,latest.current.sky);bgClosed=sceneKey;}
+   const sceneKey=`${closed}:${latest.current.sky}:${plan.founders||false}:${plan.promoId||''}:${plan.promoName||''}:${game.ceremonyMessage||''}`;if(!bg||bgClosed!==sceneKey){bg=staticScene(game.ceremonyMessage?{...plan,promoName:game.ceremonyMessage,promoId:'championship-ceremony'}:plan,shops,color,gate,closed,trophies,records,abbr,latest.current.sky);bgClosed=sceneKey;}
    const dpr=Math.min(budget.dpr,Math.max(1,(window.devicePixelRatio||1)*cv.clientWidth/W));const w=Math.round(W*dpr),h=Math.round(H*dpr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
    c.setTransform(w/W,0,0,h/H,0,0);c.drawImage(bg,0,0,W,H);
    if(gate){
@@ -77,8 +78,8 @@ export default function ParkVisit({plan,game,ops,home,away,tab,quality,diagnosti
     const point=reaction?previous:{x:previous.x+(target.x-previous.x)*rate,y:previous.y+(target.y-previous.y)*rate};positions.set(s.i,point);
     const gift=plan.giveawayStock>0&&s.i%3===0&&ops.giveaways>0;
     handover(c,center,169,color,kind,gate,stage,gift);
-    visitor(c,s,point.x,point.y,color,awayColor,stage.stage,kind,media.matches?0:t,gate,gift,{reaction,item:menus[kind][s.look%4]||shops[kind]?.item});
-    if(s.look%13===0){visitor(c,s,point.x-19,point.y+6,color,awayColor,stage.stage,kind,media.matches?0:t,gate,false,{child:true,companion:true,reaction});}
+    visitor(c,s,point.x,point.y,color,awayColor,stage.stage,kind,media.matches?0:t,gate,gift,{reaction,holidayShirt:legacyShirt(plan,s),item:menus[kind][s.look%4]||shops[kind]?.item});
+    if(s.look%13===0){visitor(c,s,point.x-19,point.y+6,color,awayColor,stage.stage,kind,media.matches?0:t,gate,false,{child:true,companion:true,reaction,holidayShirt:legacyShirt(plan,s)});}
    }
    // A staff restock route is independent of customer lines and never affects modeled purchases.
    if(budget.detail&&!gate&&!media.matches&&!cheer&&game.status!=='Final'&&t%44000<8500){const x=32+(t%44000)/8500*748;visitor(c,{i:1,look:9,side:'neutral'},x,245,'#d1a658','#d1a658','departure',0,t,false,false);rect(c,x+10,245,12,9,'#bda177');}

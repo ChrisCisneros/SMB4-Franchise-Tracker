@@ -1,3 +1,4 @@
+import AnniversaryEmblem from './components/AnniversaryEmblem';
 import {appendReport} from './utils/commentaryReport';
 import {EditorialPublisher} from './components/DailyEditorialDesk';
 import {Briefing} from './components/MemoryDesk'
@@ -1854,7 +1855,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <span className="version-pill version-pill-v3">v7.16.3</span>
+    <AnniversaryEmblem seasonName={data.activeSeasonName}/><span className="version-pill version-pill-v3">v7.16.3</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?(data.leagueExtras?.preparedSeason===data.activeSeasonName?" · PRESEASON PREPARATION":" · OFFSEASON"):data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>

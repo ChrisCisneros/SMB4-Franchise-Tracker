@@ -1,3 +1,4 @@
+import {legacyPresentation,LEGACY_COLORS} from './legacyDay.js';
 import {crowdHash,crowdBreak} from './crowdExperience.js';
 
 // Presentation state only; never mutate a game, a ticket, or a result.
@@ -5,7 +6,7 @@ export function entertainmentTheme(plan={},game={}){
  const id=String(plan.promoId||game.promotion?.id||'').toLowerCase();
  const name=String(plan.promoName||game.promotion?.name||'');
  const text=`${id} ${name}`.toLowerCase();
- if(plan.founders||/legacy day/.test(text))return {kind:'legacy',label:'LEGACY DAY',colors:['#512b83','#a879d8','#ffdf86']};
+ if(legacyPresentation(plan,game))return {kind:'legacy',label:'LEGACY DAY',colors:LEGACY_COLORS};
  if(/retro.scoreboard|throwback|scorecard|radio.night|retro.jersey|history.night|old.timers/.test(text))return {kind:'retro',label:name||'RETRO NIGHT',colors:['#191f16','#d8ab58','#ffdf94']};
  if(/video.game|80s|90s|neon/.test(text))return {kind:/video.game/.test(text)?'arcade':'neon',label:name||'NEON NIGHT',colors:['#211749','#79e5db','#f489cf']};
  if(/championship|champ.anniversary|ring.night|mini.trophy/.test(text)||game.ceremonyMessage)return {kind:'champion',label:game.ceremonyMessage||name,colors:['#392c1b','#c29a4b','#ffe6a1']};
