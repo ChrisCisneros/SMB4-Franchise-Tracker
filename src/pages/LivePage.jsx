@@ -414,8 +414,9 @@ export default function LivePage({ ctx }) {
           {showFieldMode && (
             <div className="field-command-layout">
               <VisualBoundary label="Operator field"><LiveField game={operatorGame} {...{
-              battingColors:battingBaseColors,
+              battingColors:currentGame.half==='Top'?awayColors:homeColors,
               fieldingColors:currentGame.half==='Top'?homeColors:awayColors,
+              homeColors,awayColors,
               park:activePark,
               interactive:true,
               onRunnerMove:planRunner,

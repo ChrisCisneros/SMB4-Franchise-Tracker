@@ -1,4 +1,4 @@
-import {postgameActors,pitchingActors,inningActors,gameResultEmotion,isBreak,clamp01,easing,dugout} from '../utils/onFieldLife.js';
+import {postgameActors,pitchingActors,inningActors,inningWarmupBalls,eventBattingSide,gameResultEmotion,isBreak,clamp01,easing,dugout} from '../utils/onFieldLife.js';
 import {sceneStyle} from '../utils/ballparkScene';
 import {FieldCrew} from './ParkScenes'
 import {foulLineEnd} from '../utils/ballparkDay';
@@ -26,11 +26,11 @@ function FieldLifeScene({game,mode,homeColors,awayColors,playEvent,playPhase,par
  const timestamp=Number(savedAt);const at=Number.isFinite(timestamp)&&timestamp>1e12?timestamp:localStart.current.at;
  const age=Math.max(0,Math.max(now,at)-at);
  const result=mode==='final'?gameResultEmotion(game):null;
- const moving=mode==='final'?age<(result?.duration||0)+12000:mode==='break'?age<12500:mode==='pitch'?true:age<15000;
+ const moving=mode==='final'?age<(result?.duration||0)+12000:mode==='break'?true:mode==='pitch'?true:age<15000;
  useEffect(()=>{if(!moving)return;let raf=0,last=0,alive=true;const frame=t=>{if(!alive)return;if(t-last>=50){last=t;setNow(Date.now());}raf=requestAnimationFrame(frame);};raf=requestAnimationFrame(frame);return()=>{alive=false;cancelAnimationFrame(raf);};},[eventKey,moving]);
- let actors=mode==='final'?postgameActors(game,age,parkPoints):mode==='pitch'?pitchingActors(game,age):mode==='break'?inningActors(game,Math.min(age,12500),parkPoints):[];
+ let actors=mode==='final'?postgameActors(game,age,parkPoints):mode==='pitch'?pitchingActors(game,age):mode==='break'?inningActors(game,age,parkPoints):[];
  if(mode==='homer'&&['flight','runners','settle'].includes(playPhase)){
-  const side=playEvent?.battingSide||playEvent?.side||((game?.half==='Bottom')?'home':'away'),gate=dugout(side,parkPoints);
+  const side=eventBattingSide(playEvent,game),gate=dugout(side,parkPoints);
   const travel=age<5000?easing(age/5000):age<11000?1:1-easing((age-11000)/3000);
   if(age<14000)actors=[0,1].map(i=>({id:`greet:${i}`,side,x:gate.x+(46+i*8-gate.x)*travel,y:gate.y+(89+i*4-gate.y)*travel,alpha:Math.min(1,age/700,(14000-age)/700),action:age>=5000&&age<11000?'celebrate':'walk',index:i}));
  }
@@ -38,7 +38,8 @@ function FieldLifeScene({game,mode,homeColors,awayColors,playEvent,playPhase,par
   const side=mode==='visit'?(game?.half==='Top'?'home':'away'):(game?.half==='Top'?'away':'home'),gate=dugout(side,parkPoints);
   const p=easing(age/4500);actors=[{id:'staff',side,x:gate.x+(48-gate.x)*p,y:gate.y+((mode==='visit'?72:87)-gate.y)*p,alpha:1,action:p<1?'walk':'sad',index:0,staff:true}];
  }
- return <div aria-hidden="true" style={{position:'absolute',inset:0,zIndex:6,pointerEvents:'none'}}>{actors.map(actor=>{const colors=actor.side==='home'?homeColors:awayColors;return <div key={actor.id} className="lb-fielder nmlb-field-life-actor" style={{position:'absolute',left:`${actor.x}%`,top:`${actor.y}%`,opacity:actor.alpha,transform:'translate(-50%,-50%)',transition:reduced?'none':'left 55ms linear, top 55ms linear, opacity 100ms linear','--uniform':actor.staff?'#456574':colors?.main||'#ece8db','--uniform-border':colors?.border||colors?.alt||'#465568',animation:'none',pointerEvents:'none'}}><FieldLifeGlyph actor={actor} age={age} reduced={reduced}/></div>;})}</div>;
+ const warmupBalls=mode==='break'&&!reduced?inningWarmupBalls(actors,age):[];
+ return <div aria-hidden="true" style={{position:'absolute',inset:0,zIndex:6,pointerEvents:'none'}}>{actors.map(actor=>{const colors=actor.side==='home'?homeColors:awayColors;return <div key={actor.id} className="lb-fielder nmlb-field-life-actor" style={{position:'absolute',left:`${actor.x}%`,top:`${actor.y}%`,opacity:actor.alpha,transform:'translate(-50%,-50%)',transition:reduced?'none':'left 55ms linear, top 55ms linear, opacity 100ms linear','--uniform':actor.staff?'#456574':colors?.main||'#ece8db','--uniform-border':colors?.border||colors?.alt||'#465568',animation:'none',pointerEvents:'none'}}><FieldLifeGlyph actor={actor} age={age} reduced={reduced}/></div>;})}{warmupBalls.map(ball=><i key={ball.id} className="lb-baseball" style={{position:'absolute',left:`${ball.x}%`,top:`${ball.y}%`,width:7,height:7,zIndex:10,transform:'translate(-50%,-50%)',pointerEvents:'none'}}/>)}</div>;
 }
 
 
@@ -408,7 +409,11 @@ export default function LiveField({
   const homerScene=!interactive&&!finalScene&&!breakScene&&playEvent?.type==='homerun'&&['flight','runners','settle'].includes(playPhase);
   const suppressPlayers=finalScene||breakScene;
   const lifeMode=finalScene?'final':pitchingScene?'pitch':breakScene?'break':visitScene?'visit':injuryScene?'injury':homerScene?'homer':'';
-  const lifeHome=homeColors||(game?.half==='Top'?fieldingColors:battingColors),lifeAway=awayColors||(game?.half==='Top'?battingColors:fieldingColors);
+  const lifeHome=homeColors||(game?.half==='Bottom'?battingColors:fieldingColors),lifeAway=awayColors||(game?.half==='Bottom'?fieldingColors:battingColors);
+  const colorsFor=side=>side==='home'?lifeHome:lifeAway;
+  const currentBattingSide=eventBattingSide(null,game);
+  const visualBattingSide=game?.status==='Live'&&playEvent&&['pitch','contact','flight','runners','settle'].includes(playPhase)?eventBattingSide(playEvent,game):currentBattingSide;
+  const uniformStyle=(side)=>{const colors=colorsFor(side);return {'--uniform':colors?.main||'#ece8db','--uniform-border':colors?.border||colors?.alt||'#465568','--runner-border':colors?.border||colors?.alt||'#465568'};};
   return (
     <div className={`live-field-shell ${ballparkBackdrop?'is-connected-park':''} ${compact ? "is-compact" : ""} ${interactive ? "is-interactive" : "is-broadcast"} ${hasParkGeometry ? "has-park-geometry" : ""} ${playEvent?.type?`play-${playEvent.type}`:''}`} style={fieldVars}>
       <div className="live-field-header">
@@ -487,13 +492,13 @@ export default function LiveField({
         <div className="field-mound">P</div>{!interactive&&park?.team?.abbr&&<div className="v77-field-mark" aria-hidden="true">{park.team.abbr}</div>}
 
         <div className="lb-field-brand" aria-hidden="true">NMLB · GAMECAST</div>{crowdFull>0&&<div className="net72-crowd" aria-label={`Simulated crowd: ${crowdFull}% full`}><span>◉ {crowdHeat>=75?"ELECTRIC":"CROWD"}</span><i style={{width:`${Math.min(100,Math.max(0,crowdFull))}%`}}/></div>}
-        {!pregameScene&&!suppressPlayers&&fielderPositions().filter(spot=>!pitchingScene||spot.id!=='P').map(spot=>{const moving=chase===spot.id;const receiver=throwBack&&spot.id===throwBack.receiver;const p=receiver?throwBack.to:spot.id==='C'?(moving?{x:targetX,y:targetY}:{x:spot.x,y:spot.y}):legalFielderPoint(moving?targetX:spot.x,moving?targetY:spot.y,parkPoints);return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''} ${receiver?'v771-glove':''} ${moving&&playPhase==='runners'&&playEvent?.highlight?/Diving|Sliding/.test(playEvent.highlight)?'v771-dive':/Robbed|Wall/.test(playEvent.highlight)?'v771-leap':'v771-glove':''} ${playPhase==='idle'&&game?.status!=='Delay'?'v771-idle-player':''}`} style={{left:`${p.x}%`,top:`${p.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`,'--idle-delay':`${spot.x*.07}s`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
+        {!pregameScene&&!suppressPlayers&&fielderPositions().filter(spot=>!pitchingScene||spot.id!=='P').map(spot=>{const moving=chase===spot.id;const receiver=throwBack&&spot.id===throwBack.receiver;const p=receiver?throwBack.to:spot.id==='C'?(moving?{x:targetX,y:targetY}:{x:spot.x,y:spot.y}):legalFielderPoint(moving?targetX:spot.x,moving?targetY:spot.y,parkPoints);return <div key={spot.id} className={`lb-fielder ${moving?'is-pursuing':''} ${receiver?'v771-glove':''} ${moving&&playPhase==='runners'&&playEvent?.highlight?/Diving|Sliding/.test(playEvent.highlight)?'v771-dive':/Robbed|Wall/.test(playEvent.highlight)?'v771-leap':'v771-glove':''} ${playPhase==='idle'&&game?.status!=='Delay'?'v771-idle-player':''}`} style={{...uniformStyle(visualBattingSide==='home'?'away':'home'),left:`${p.x}%`,top:`${p.y}%`,'--pursuit-ms':`${Math.max(450,flightMs-100)}ms`,'--idle-delay':`${spot.x*.07}s`}} aria-hidden="true"><PlayerGlyph/><span>{spot.id}</span></div>})}
 
         {!interactive&&ballparkBackdrop&&<>{['home','away'].map(side=>{const gate=dugout(side,parkPoints);return <div key={side} aria-hidden="true" style={{position:'absolute',left:`${gate.x}%`,top:`${gate.y}%`,transform:`translate(-50%,-50%) rotate(${gate.angle}deg)`,boxSizing:'border-box',width:'6%',height:'4%',border:'1px solid #a9b0ad',background:'#253340',borderTop:`3px solid ${(side==='home'?lifeHome:lifeAway)?.main||'#8b9ba1'}`,borderRadius:3,zIndex:2,textAlign:'center',fontSize:'clamp(5px,.55vw,8px)',fontWeight:800,color:'#faf1db',lineHeight:'1.1',whiteSpace:'nowrap',pointerEvents:'none'}}>{side==='home'?'HOME':'VISITORS'}</div>})}</>}
         {lifeMode&&<FieldLifeScene key={`${lifeMode}:${game?.ballparkSessionId||game?.id||matchupKey}`} game={game} mode={lifeMode} homeColors={lifeHome} awayColors={lifeAway} playEvent={playEvent} playPhase={playPhase} parkPoints={parkPoints}/>}
         {pregameScene&&<div className="bp76-pregame-scene" aria-label={pregameScene}>{!ballparkBackdrop&&<b>{pregameScene}</b>}{(pregameScene==='AUTOGRAPH SESSION'?[[32,79],[38,84],[65,79],[70,82]]:pregameScene==='FIELD PREPARATION'?[[39,69],[61,69],[50,53]]:['GATES OPEN','GATES CLOSED'].includes(pregameScene)?[]:[[50,70],[53,84],[35,44],[65,44],[50,32]]).map(([x,y],i)=><div key={i} className="bp76-pregame-person" style={{left:`${x}%`,top:`${y}%`,'--delay':`${i*.35}s`,'--uniform':pregameScene==='FIELD PREPARATION'?'#d0a54c':fieldingColors?.main,'--uniform-border':fieldingColors?.border||'#172130'}}><PlayerGlyph runner/>{pregameScene==='AUTOGRAPH SESSION'&&<span>✎</span>}{pregameScene==='FIELD PREPARATION'&&<span>▰</span>}</div>)}</div>}
         {interactive&&!playingRunners&&Object.keys(plannedRunners).length>0&&<svg className="v771-run-plan" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{Object.entries(plannedRunners).map(([origin,destination])=>{const target=destination==='out'?({first:'second',second:'third',third:'home'}[origin]):destination;const points=runnerRoute(origin==='batter'?'home':origin,target);return points.length>1?<g key={origin}><polyline points={points.map(p=>`${p.x},${p.y}`).join(' ')} fill="none" stroke="#ffe09a" strokeWidth=".8" strokeDasharray="2 2"/><circle cx={POSITIONS[target].x} cy={POSITIONS[target].y} r="3" fill="none" stroke="#ffe09a" strokeWidth=".7"/></g>:null;})}</svg>}
-        {inningBreak&&!interactive&&<>{toss&&Date.now()-toss.at<5000&&<div key={toss.id} className="v771-souvenir-toss" aria-label="Player tosses a souvenir baseball into the stands"/>}<div className="v771-groundkeeper" aria-hidden="true"><PlayerGlyph runner/><span>▰</span></div><div className="v771-warmup-throw warmup-a"/><div className="v771-warmup-throw warmup-b"/><div className="v771-warmup-throw warmup-c"/></>}
+        {inningBreak&&!interactive&&<>{!ballparkBackdrop&&toss&&Date.now()>=toss.at&&Date.now()-toss.at<5000&&<div key={toss.id} className="v771-souvenir-toss" aria-label="Player tosses a souvenir baseball into the stands"/>}<div className="v771-groundkeeper" aria-hidden="true" style={{'--uniform':'#d0a54c','--uniform-border':'#465568'}}><PlayerGlyph runner/><span>▰</span></div></>}
         {!suppressPlayers&&showTrail && (
           <svg className="field-play-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path d={trailPath} />
@@ -517,7 +522,7 @@ export default function LiveField({
         {!suppressPlayers&&!playingRunners && (
           <div
             className={`field-runner field-batter ${!drag&&playPhase==='idle'?'v771-batter-ready':''} ${drag?.kind === "runner" && drag.origin === "batter" ? "dragging" : ""}`}
-            style={runnerStyle("batter")}
+            style={{...runnerStyle("batter"),...uniformStyle(visualBattingSide)}}
             onPointerDown={(event) => startRunnerDrag("batter", event)}
             title="Drag batter to a base"
           >
@@ -529,7 +534,7 @@ export default function LiveField({
           <div
             key={base}
             className={`field-runner ${!drag&&playPhase==='idle'?'v771-runner-lead':''} ${drag?.kind === "runner" && drag.origin === base ? "dragging" : ""}`}
-            style={runnerStyle(base)}
+            style={{...runnerStyle(base),...uniformStyle(visualBattingSide)}}
             onPointerDown={(event) => startRunnerDrag(base, event)}
             title={interactive ? `Drag runner from ${POSITIONS[base].label}` : `Runner on ${POSITIONS[base].label}`}
           >
@@ -541,7 +546,7 @@ export default function LiveField({
           <div
             key={runnerEvent.id}
             className={`field-runner-ghost ${manualRoute.className} ${runnerEvent.scored ? "scored" : ""}`}
-            style={{...manualRoute.style,"--runner-duration":`${runnerDuration(runnerEvent)}ms`}}
+            style={{...manualRoute.style,...uniformStyle(eventBattingSide(runnerEvent,game)),"--runner-duration":`${runnerDuration(runnerEvent)}ms`}}
           >
             <PlayerGlyph runner/><span className="lb-runner-label">R</span>
           </div>
@@ -554,7 +559,7 @@ export default function LiveField({
             <div
               key={`${playEvent.id}-${index}`}
               className={`field-runner-ghost field-play-runner ${routed.className} ${move.scored ? "scored" : ""} ${move.out ? "runner-out" : ""}`}
-              style={{ ...routed.style, "--runner-delay": `${index * 65}ms`,"--runner-duration":`${runnerDuration(move)}ms` }}
+              style={{ ...routed.style, ...uniformStyle(eventBattingSide(playEvent,game)), "--runner-delay": `${index * 65}ms`,"--runner-duration":`${runnerDuration(move)}ms` }}
             >
               <PlayerGlyph runner/><span className="lb-runner-label">{move.batter ? "B" : "R"}</span>
             </div>

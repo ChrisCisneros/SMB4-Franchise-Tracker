@@ -84,7 +84,39 @@ const mound={x:50,y:70},plate={x:50,y:88};
 const defense=[mound,{x:50,y:92},{x:69,y:65},{x:59,y:55},{x:41,y:55},{x:31,y:65},{x:30,y:32},{x:50,y:24},{x:70,y:32}];
 export function postgameActors(g,age,parkPoints){const result=gameResultEmotion(g);if(!result||age<0||age>=result.duration+12000)return [];const fielding=other(battingSide(g)),actors=[];const center=result.walkoff?plate:mound;for(const side of ['home','away'])for(let i=0;i<9;i++){const gate=dugout(side,parkPoints),start=side===fielding?defense[i]:i===0?plate:{x:gate.x+(side==='home'?1:-1)*(1+(i%3)*.7),y:gate.y-1-Math.floor(i/3)*1.2};const delay=i*240;const t=age-delay;const win=side===result.winner;const angle=i*Math.PI*2/9;const dest={x:center.x+Math.cos(angle)*6,y:center.y+Math.sin(angle)*8};let point,alpha=1,action='walk';if(!win){const linger=result.level>=3?3500:1000;const f=clamp01((t-linger)/9500);point=lerp(start,gate,f);alpha=1-clamp01((f-.82)/.18);action=t<linger?'sad':'walk';}else if(t<9000){point=lerp(start,dest,clamp01(t/9000));}else if(t<result.duration){point=dest;action='celebrate';}else {const f=clamp01((t-result.duration)/10000);point=lerp(dest,gate,f);alpha=1-clamp01((f-.82)/.18);}if(alpha>.001)actors.push({id:`${side}:${i}`,side,...point,alpha,action,index:i});}return actors;}
 export function pitchingActors(g,age){if(g.status!=='Delay'||!/pitching change/i.test(g.delayReason||''))return [];const side=other(battingSide(g));if(age<5200){const t=clamp01(age/5200);return [{id:'outgoing',side,...lerp(mound,plate,t),alpha:1-clamp01((t-.78)/.22),action:'walk',index:0}];}const t=clamp01((age-5200)/7500);return [{id:'incoming',side,...lerp({x:50,y:9},mound,t),alpha:Math.min(1,t*6),action:t<1?'walk':'warmup',index:1}];}
-export function inningActors(g,age,parkPoints){if(g.status!=='Live'||!isBreak(g)||age<0||age>12500)return [];const outgoing=/^mid/i.test(g.inningStatus)?'home':'away',incoming=other(outgoing);return defense.flatMap((p,i)=>{const delay=i*110;const a=clamp01((age-delay)/5200),b=clamp01((age-5500-delay)/6100);const out={id:'out:'+i,side:outgoing,...lerp(p,dugout(outgoing,parkPoints),a),alpha:1-clamp01((a-.8)/.2),action:'walk',index:i};const enter={id:'in:'+i,side:incoming,...lerp(dugout(incoming,parkPoints),p,b),alpha:Math.min(1,b*5),action:b<1?'walk':'warmup',index:i};return [out,enter].filter(x=>x.alpha>.001);});}
+// The incoming defense stays on the field until the break actually ends.
+export const CHANGEOVER_READY_MS=5500+6100+(defense.length-1)*110;
+export function inningActors(g,age,parkPoints){
+ if(g.status!=='Live'||!isBreak(g)||age<0)return [];
+ const outgoing=/^mid/i.test(g.inningStatus)?'home':'away',incoming=other(outgoing);
+ return defense.flatMap((p,i)=>{
+  const delay=i*110,a=clamp01((age-delay)/5200),b=clamp01((age-5500-delay)/6100);
+  const out={id:'out:'+i,side:outgoing,...lerp(p,dugout(outgoing,parkPoints),a),alpha:1-clamp01((a-.8)/.2),action:'walk',index:i};
+  const enter={id:'in:'+i,side:incoming,...lerp(dugout(incoming,parkPoints),p,b),alpha:Math.min(1,b*5),action:b<1?'walk':age>=CHANGEOVER_READY_MS?'warmup':'ready',index:i};
+  return [out,enter].filter(x=>x.alpha>.001);
+ });
+}
+// Throws exist only between visible, stationary incoming defenders. No free-floating CSS loops.
+export function inningWarmupBalls(actors,age){
+ if(age<CHANGEOVER_READY_MS)return [];
+ const ready=new Map(actors.filter(a=>a.action==='warmup'&&a.alpha>=1).map(a=>[a.id,a]));
+ return [[6,7],[4,2],[0,1]].flatMap(([i,j],index)=>{
+  const a=ready.get('in:'+i),b=ready.get('in:'+j);
+  if(!a||!b||a.side!==b.side)return [];
+  const elapsed=age-CHANGEOVER_READY_MS-350-index*650;
+  if(elapsed<0)return [];
+  const cycle=elapsed%3400,returning=cycle>=1700,t=(cycle%1700-350)/950;
+  if(t<0||t>1)return [];
+  const from=returning?b:a,to=returning?a:b;
+  return [{id:'warmup:'+index,x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t-Math.sin(Math.PI*t)*2}];
+ });
+}
+// A queued play retains its original batting side even if the game has advanced to the next half.
+export function eventBattingSide(event,g={}){
+ const side=event?.battingSide||event?.side;
+ return side==='home'||side==='away'?side:event?.half==='Top'?'away':event?.half==='Bottom'?'home':battingSide(g);
+}
+
 
 // Scoring graphics rely on the committed event, not the operator's draft ball position.
 export function scoringPresentation(g={},now=Date.now()){

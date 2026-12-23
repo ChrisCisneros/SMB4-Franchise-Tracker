@@ -57,9 +57,12 @@ const venueDeals=activeSponsorships(data,home.id,effective.seasonName||data.acti
 const venueAds=venueDeals.filter(d=>["Outfield wall","Stadium entrance","Concourse","Jumbotron"].includes(d.placement));
 const sponsorStatus=<p className="bp73-sponsor-status">{home.abbr} stadium sponsors: {venueAds.length?venueAds.map(d=>`${sponsorCompany(d.companyId)?.name||d.companyId} (${d.placement})`).join(" · "):"No active stadium advertising contracts recorded"}</p>;
 const crowd=<StadiumCrowd unified={layout} plazaName={naming?.provider||plaza.name} data={data} key={home.id+':'+away.id+':'+plan.key} previewTradition={preview?traditionPreview:null} previewProgram={preview?previewProgram:''} previewMosaic={preview&&mosaicPreview} diagnostics={preview} active={tab==='stands'} quality={prefs.quality||'Adaptive'} flags={preview&&previewFlags?Array.from({length:12},(_,i)=>({season:i+1,type:i%3===0?'WS':'NL'})):championshipFlags(data,home)} scores={boardScores} culture={cultureProfile(home.abbr)} now={now} nextPitch={nextPitch} fireworksShow={show} pregame={pregameProgram(effective,now)} strikeouts={homeStrikeouts(effective)} plan={plan} sky={sky} atmosphere={atmosphere} ops={ops} home={home} away={away} game={effective} signs={prefs.signs} effects={prefs.effects} celebration={celebration} onMoment={onMoment} onRafflePhase={setRafflePhase}/>;
-const connectedField=<LiveField game={effective} park={park} battingColors={getTeamColorsByAbbr(effective.half==='Top'?away.abbr:home.abbr)}
- fieldingColors={getTeamColorsByAbbr(effective.half==='Top'?home.abbr:away.abbr)} compact {...fieldProps}
- ballparkBackdrop={crowd} homeRunDestination={homeRunDestination} homeColors={getTeamColorsByAbbr(home.abbr)} awayColors={getTeamColorsByAbbr(away.abbr)}/>;
+// Use the saved look for each club, including a completed game or a selected postseason look.
+const gameHomeColors=getTeamColorsByAbbr(home.abbr,effective.homeLook?.mode||'primary',effective.homeLook?.index||0);
+const gameAwayColors=getTeamColorsByAbbr(away.abbr,effective.awayLook?.mode||'primary',effective.awayLook?.index||0);
+const connectedField=<LiveField game={effective} park={park} compact {...fieldProps}
+ battingColors={effective.half==='Bottom'?gameHomeColors:gameAwayColors} fieldingColors={effective.half==='Bottom'?gameAwayColors:gameHomeColors}
+ ballparkBackdrop={crowd} homeRunDestination={homeRunDestination} homeColors={gameHomeColors} awayColors={gameAwayColors}/>;
 if(fieldLab)return connectedField;
 if(fieldProps?.interactive)return <div className="connected-park-operator">{connectedField}{sponsorStatus}
 {rafflePhase&&rafflePhase.key===plan.key&&<p role="status">50/50 · Ticket {rafflePhase.winning} · Section {rafflePhase.section} · {rafflePhase.phase}</p>}</div>;
