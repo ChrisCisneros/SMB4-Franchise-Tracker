@@ -3,8 +3,8 @@ import {crowdHash,crowdBreak} from './crowdExperience.js';
 
 // Presentation state only; never mutate a game, a ticket, or a result.
 export function entertainmentTheme(plan={},game={}){
- const id=String(plan.promoId||game.promotion?.id||'').toLowerCase();
- const name=String(plan.promoName||game.promotion?.name||'');
+ const id=String(plan.promoId??game.promotion?.id??'').toLowerCase();
+ const name=String(plan.promoName??game.promotion?.name??'');
  const text=`${id} ${name}`.toLowerCase();
  if(legacyPresentation(plan,game))return {kind:'legacy',label:'LEGACY DAY',colors:LEGACY_COLORS};
  if(/retro.scoreboard|throwback|scorecard|radio.night|retro.jersey|history.night|old.timers/.test(text))return {kind:'retro',label:name||'RETRO NIGHT',colors:['#191f16','#d8ab58','#ffdf94']};

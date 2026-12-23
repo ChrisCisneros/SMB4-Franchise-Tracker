@@ -6,7 +6,7 @@ import OffDayPark from '../components/OffDayPark';
 import {seasonWatches} from "../utils/seasonRecords";
 import {getCurrentGameNight} from '../utils/gameNightUtils';
 import BallparkLive from '../components/BallparkLive';
-import {buildOperationsPlan,liveOperations} from '../utils/leagueOperations';
+import {resolveOperationsPlan,liveOperations} from '../utils/leagueOperations';
 import React, { useEffect, useMemo, useState } from "react";
 import { BaseDiamond } from "../components/GameWidgets";
 import { getVisibleInnings, renderInningCell } from "../utils/gameDisplay";
@@ -183,7 +183,7 @@ export default function DashboardPage({ ctx }) {
   const v4Rivalry = currentGame?.awayTeamId&&currentGame?.homeTeamId ? v4Rivalries.find(r=>(r.teamAId===currentGame.awayTeamId&&r.teamBId===currentGame.homeTeamId)||(r.teamBId===currentGame.awayTeamId&&r.teamAId===currentGame.homeTeamId)) : null;
   const attendanceForecast = useMemo(()=>buildAttendanceForecast(data,teams,forecastHome?.id,forecastAway?.id,todaySlot?.promo,v4Rivalry),[data.leagueExtras?.ballparks,data.activeSeasonName,currentGame?.id,currentGame?.date,currentGame?.status,teams,forecastHome?.id,forecastAway?.id,todaySlot?.promo,v4Rivalry]);
   const gameConditions = useMemo(()=>buildGameConditions(data,currentGame,forecastHome,forecastAway),[data.activeSeasonName,currentGame,forecastHome,forecastAway]);
-  const opsPlan=useMemo(()=>currentGame.ballparkPlan||buildOperationsPlan(data,currentGame,teams,getCurrentGameNight(data,teams)),[currentGame.ballparkPlan,currentGame.homeTeamId,currentGame.awayTeamId,currentGame.date,currentGame.seasonGameNumber,currentGame.gameType,currentGame.playoffSeriesId,teams,data.activeSeasonName,data.seasonHistory,data.leagueExtras?.ballparks,gameDaySocial?.promo]);
+  const opsPlan=useMemo(()=>resolveOperationsPlan(data,currentGame,teams,currentGame.promotion||getCurrentGameNight(data,teams)),[currentGame.ballparkPlan,currentGame.ballparkSessionId,currentGame.id,currentGame.status,currentGame.leagueSlot,currentGame.promotion,data.games,data.leagueExtras?.seasonCalendar,data.leagueExtras?.seasonDayIndex,data.leagueExtras?.gameNightSchedule,currentGame.homeTeamId,currentGame.awayTeamId,currentGame.date,currentGame.seasonGameNumber,currentGame.gameType,currentGame.playoffSeriesId,teams,data.activeSeasonName,data.seasonHistory,data.leagueExtras?.ballparks,gameDaySocial?.promo]);
   const liveOps=liveOperations(opsPlan,currentGame,dashboardClock);
   const attendanceCount = liveOps?.inside??attendanceForecast?.actual??attendanceForecast?.projected??0;
   const attendanceCapacity = opsPlan?.capacity||attendanceForecast?.park?.capacity||0;

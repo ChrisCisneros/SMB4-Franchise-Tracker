@@ -1,25 +1,38 @@
-import {normalizeSeasonCalendar,calendarNumbers,isCalendarAnchorGame,inferredLeagueDayIndex} from './seasonCalendarUtils.js';
+import {normalizeSeasonCalendar,calendarNumbers,isCalendarAnchorGame,inferredLeagueDayIndex,anchorRegularFinals} from './seasonCalendarUtils.js';
 
-// A league holiday is independent of a club's promotional giveaway.
+// A league holiday belongs to a calendar slot, not a carried-over promotion.
 export const LEGACY_COLORS=['#512b83','#a879d8','#ffdf86'];
+export const LEGACY_SLOT=12;
 const named=value=>/(?:legacy|founders[’']?)\s+day/i.test(String(value||''))||/^(?:legacy|founders)$/.test(String(value||'').toLowerCase());
+export const isLegacyPromotion=(promo={})=>Boolean(promo&&[promo.id,promo.promoId,promo.promoName,promo.name,promo.displayName].some(named));
+const validSlot=n=>Number.isInteger(n)&&n>=0&&n<56;
 export function legacyPresentation(plan={},game={},promo=null){
  if(plan.previewThemeOverride)return plan.previewThemeOverride==='legacy';
  if(game.gameType==='playoff'||plan.playoff)return false;
- return Boolean(plan.founders||game.ballparkPlan?.founders||game.operations?.plan?.founders||[plan.promoId,plan.promoName,game.promotion?.id,game.promotion?.name,game.promotion?.displayName,promo?.id,promo?.promoId,promo?.name,promo?.displayName].some(named));
+ // The resolved plan is authoritative, including an explicit false.
+ if(typeof plan.founders==='boolean')return plan.founders;
+ if(validSlot(game.leagueSlot))return game.leagueSlot===LEGACY_SLOT;
+ const stored=game.operations?.plan||game.ballparkPlan;
+ if(typeof stored?.founders==='boolean')return stored.founders;
+ return Boolean(isLegacyPromotion(plan)||isLegacyPromotion(game.promotion)||isLegacyPromotion(promo));
 }
 export function isLegacyDay(data={},game={},teams=[],promo=null,plan={},gameNumber=0){
  if(game.gameType==='playoff'||plan.playoff)return false;
- if(legacyPresentation(plan,game,promo))return true;
- if(Number.isInteger(game.leagueSlot)&&game.leagueSlot>=0)return game.leagueSlot===12;
+ if(validSlot(game.leagueSlot))return game.leagueSlot===LEGACY_SLOT;
  const hasMatchup=Boolean(game.homeTeamId&&game.awayTeamId);
  const anchor=!hasMatchup||isCalendarAnchorGame(game,data,teams);
- const n=Number(game.seasonGameNumber||gameNumber||0);
- if(anchor&&n>0){const slot=normalizeSeasonCalendar(data).findIndex(cell=>calendarNumbers(cell).includes(n));if(slot>=0)return slot===12;}
- // Historical finals must not inherit the present day's celebration.
- if(game.status==='Final')return false;
- return inferredLeagueDayIndex(data,teams)===12;
+ const final=game.status==='Final';
+ const stored=game.operations?.plan||game.ballparkPlan;
+ if(anchor&&(!final||!game.seasonName||!data.activeSeasonName||game.seasonName===data.activeSeasonName)){
+  const n=Number(game.seasonGameNumber||gameNumber||(final?(plan.gameNumber||stored?.gameNumber||0):anchorRegularFinals(data,teams).length+1));
+  if(n>0){const slot=normalizeSeasonCalendar(data).findIndex(cell=>calendarNumbers(cell).includes(n));if(slot>=0)return slot===LEGACY_SLOT;}
+ }
+ // Unmapped historical games use their own saved record, never today's date.
+ if(final)return legacyPresentation(Object.keys(plan).length?plan:(stored||{}),game,promo);
+ return inferredLeagueDayIndex(data,teams)===LEGACY_SLOT;
 }
+// Ignore stale holiday promotions outside their scheduled day; unrelated events survive.
+export function promotionForLegacyDay(promo,holiday){return !holiday&&isLegacyPromotion(promo)?null:promo;}
 export function legacyShirt(plan={},seat={}){
  if(!plan.founders||!Number.isFinite(seat.look)||seat.i<0||seat.look%100>=45)return null;
  return ['#7437ad','#8d4ed0','#ab78dd','#5c2689'][Math.floor(seat.look/100)%4];

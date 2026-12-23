@@ -1,4 +1,4 @@
-import {isLegacyDay,LEGACY_COLORS} from './legacyDay.js';
+import {isLegacyDay,LEGACY_COLORS,promotionForLegacyDay} from './legacyDay.js';
 const clean=(s='')=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const hash=(s='')=>[...String(s)].reduce((n,c)=>((n*33)^c.charCodeAt(0))>>>0,5381);
 
@@ -51,6 +51,7 @@ export function resolveBroadcastTheme({data={},teams=[],currentGame={},rivalry=n
     const giveaway=promo?.giveaway||promo?.displayName||promo?.name;
     return {id:'legacy-day',kind:'season-event',priority:95,label:'LEGACY DAY BROADCAST',detail:giveaway?`Purple & gold · ${giveaway}`:'Celebrating the history of the NMLB',icon:'◆',secondaryPromo:promo};
   }
+  promo=promotionForLegacyDay(promo,false);
   if(promo){
     const id=clean(promo.id||promo.name||promo.type||'special-night');
     const label=String(promo.displayName||promo.name||'Special Night').toUpperCase();

@@ -1,6 +1,5 @@
 import {stadiumStakes} from '../utils/stadiumStakes';
 import AnniversaryEmblem from './AnniversaryEmblem';
-import {isLegacyDay} from '../utils/legacyDay';
 import {plazaAgreement,activeSponsorships,sponsorCompany} from '../utils/sponsorships';
 import {plazaProfile} from '../utils/plazaProfiles';
 import LiveField from './LiveField';
@@ -23,10 +22,10 @@ import {championshipFlags,outOfTown,nextHomePitch,cultureProfile,homeStrikeouts,
 import React,{useEffect,useMemo,useState} from 'react';
 import StadiumCrowd from './StadiumCrowd';
 import {getTeamColorsByAbbr,TEAM_COLOR_BASE_MAP} from '../config/teamColors';
-import {buildOperationsPlan,liveOperations,formatNumber,celebrationFor} from '../utils/leagueOperations';
+import {resolveOperationsPlan,liveOperations,formatNumber,celebrationFor} from '../utils/leagueOperations';
 import {crowdAtmosphere,stadiumSky} from '../utils/crowdExperience';
 import {buildGameConditions} from '../utils/ballparkLifeUtils';
-import {getCurrentGameNight,GAME_NIGHT_BANK} from '../utils/gameNightUtils';
+import {GAME_NIGHT_BANK} from '../utils/gameNightUtils';
 const prefsKey='nmlb76-connected-park';
 function readPrefs(){
  const defaults={enabled:true,signs:true,effects:true};
@@ -42,7 +41,7 @@ export default function BallparkLive({data,teams,game,preview=false,initiallyOpe
  const district=data.leagueExtras?.nmlbAutonomy?.businesses?.[home?.id];
  const districtShops=district?.shops;
  const effective=useMemo(()=>effectiveGame?{...effectiveGame,visitShops:districtShops}:effectiveGame,[effectiveGame,districtShops]);
- const basePlan=useMemo(()=>{const saved=(game?.operations?.plan?.key?game.operations.plan:null)||game?.ballparkPlan||buildOperationsPlan(data,game,teams,game?.promotion||getCurrentGameNight({...data,currentGame:game},teams));return saved&&isLegacyDay(data,game,teams,game?.promotion,saved)?{...saved,founders:true}:saved;},[game?.operations?.plan,game?.ballparkPlan,game?.leagueSlot,game?.promotion,game?.status,data.leagueExtras?.seasonDayIndex,data.leagueExtras?.seasonCalendar,game?.homeTeamId,game?.awayTeamId,game?.date,game?.seasonGameNumber,game?.playoffSeriesId,game?.gameType,data.activeSeasonName,data.leagueExtras?.ballparks,data.leagueExtras?.gameNightSchedule,teams,data.seasonHistory]);const plan=preview&&basePlan?{...basePlan,...(stage==='fireworks'?{promoId:'fireworks',promoName:'Fireworks Night'}:{}),previewAwayGroup:mosaicPreview==='away',sky:previewSky||basePlan.sky,
+ const basePlan=useMemo(()=>resolveOperationsPlan(data,game,teams,game?.promotion),[game?.operations?.plan,game?.ballparkPlan,game?.ballparkSessionId,game?.id,game?.leagueSlot,game?.promotion,game?.status,data.games,data.leagueExtras?.seasonDayIndex,data.leagueExtras?.seasonCalendar,game?.homeTeamId,game?.awayTeamId,game?.date,game?.seasonGameNumber,game?.playoffSeriesId,game?.gameType,data.activeSeasonName,data.leagueExtras?.ballparks,data.leagueExtras?.gameNightSchedule,teams,data.seasonHistory]);const plan=preview&&basePlan?{...basePlan,...(stage==='fireworks'?{promoId:'fireworks',promoName:'Fireworks Night'}:{}),previewAwayGroup:mosaicPreview==='away',sky:previewSky||basePlan.sky,
  ...(previewTheme?{previewThemeOverride:previewTheme,promoId:previewTheme,promoName:GAME_NIGHT_BANK.find(t=>t.id===previewTheme)?.name||(previewTheme==='legacy'?'Legacy Day':''),promoType:GAME_NIGHT_BANK.find(t=>t.id===previewTheme)?.type||'',founders:previewTheme==='legacy'}:{}),...(previewDeck==='actual'?{}:{market:{...basePlan.market,working:previewDeck==='construction',state:{...basePlan.market?.state,capacityIncrease:1200}}})}:basePlan;const show=plan&&fireworksActive(plan,effective,now);const momentKey=plan?.key||'';const localMoments=momentState.key===momentKey?momentState.entries:[];const gameMoments=[...recordedBallparkMoments(game,home,away),...localMoments].slice(0,16);function onMoment(moment){setMomentState(old=>{const list=old.key===momentKey?old.entries:[];if(list.some(m=>m.id===moment.id))return old;return {key:momentKey,entries:[moment,...list].slice(0,16)};});}const baseOps=liveOperations(plan,effective,now);const viewFill=preview&&(mosaicPreview||traditionPreview||previewCrowd==='sellout')?1:preview&&previewCrowd==='sparse'?.2:null;
 const stagedSeats=viewFill===null||!plan?0:Math.round(plan.capacity*viewFill);
 const homeInside=Math.round(stagedSeats*(plan?.homeShare||0)),awayInside=Math.round(stagedSeats*(plan?.awayShare||0));

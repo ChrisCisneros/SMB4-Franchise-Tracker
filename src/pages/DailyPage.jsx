@@ -1,20 +1,16 @@
 import {DailySlate} from '../components/LeagueCalendar';
 import {gameDetailLabel} from '../utils/makingHistory';
+import {latestSimulationBatch, notableSimulationGames} from '../utils/simulationReview';
 import React, { useMemo, useState } from "react";
 import { teamOptionLabel } from "../utils/standingsUtils";
 
 export default function DailyPage({ ctx }) {
   const { addDailyRows, applyBulkResultsInput, applyDailyResults, bulkResultsInput, bulkWarnings, clearDailyRow, data, getDailyRowIssue, numberedTeams, setBulkResultsInput, setData, syncLeagueExtrasToFirebase, teams, updateDailyRow } = ctx;
   const [reviewFilter, setReviewFilter] = useState("all");
-  const recentNotableGames = useMemo(() => (data.games || []).filter((game) => game?.status === "Final" && (game.quickEntry || game.source === "simulation")).filter((game) => {
-    const innings = Number(game.innings || game.inning || 9);
-    const margin = Math.abs(Number(game.awayScore || 0) - Number(game.homeScore || 0));
-    const total = Number(game.awayScore || 0) + Number(game.homeScore || 0);
-    const notable = innings >= 12 || margin <= 1 || game.walkoff || total >= 14;
-    const promoted = (data.leagueExtras?.simulationHighlights || []).some((x) => x.gameId === game.id);
-    return reviewFilter === "promoted" ? notable && promoted : reviewFilter === "unreviewed" ? notable && !promoted : notable;
-  }).slice(0, 18), [data.games, data.leagueExtras?.simulationHighlights, reviewFilter]);
+  const latestBatch = useMemo(() => latestSimulationBatch(data.games || [], data.activeSeasonName), [data.games, data.activeSeasonName]);
+  const recentNotableGames = useMemo(() => notableSimulationGames(latestBatch, data.leagueExtras?.simulationHighlights || [], reviewFilter), [latestBatch, data.leagueExtras?.simulationHighlights, reviewFilter]);
   const promoteGame = (game) => {
+    if (!latestBatch.some(g => g.id === game.id)) return;
     const away = teams.find((team) => team.id === game.awayTeamId);
     const home = teams.find((team) => team.id === game.homeTeamId);
     if (!away || !home) return;
@@ -139,8 +135,8 @@ export default function DailyPage({ ctx }) {
                 </div>
               </div>
               <section className="card v66-simulation-review">
-                <div className="daily-header-row"><div><div className="operator-kicker">V6.6 · SIMULATION REVIEW</div><h2>Final Week Classics Desk</h2><p className="muted">Simulation results still count automatically. Promote only the games that deserve permanent NMLB coverage.</p></div><div className="operator-segmented">{[["all","All"],["unreviewed","Unreviewed"],["promoted","Promoted"]].map(([value,label])=><button key={value} className={reviewFilter===value?"is-active":""} onClick={()=>setReviewFilter(value)}>{label}</button>)}</div></div>
-                <div className="v66-simulation-grid">{recentNotableGames.length ? recentNotableGames.map((game) => { const away=teams.find((team)=>team.id===game.awayTeamId); const home=teams.find((team)=>team.id===game.homeTeamId); const innings=Number(game.innings||game.inning||9); return <article key={game.id}><div><small>{isPromoted(game)?"PROMOTED":"NOTABLE FINAL"}</small><strong>{away?.abbr||"AWY"} {game.awayScore} · {home?.abbr||"HME"} {game.homeScore}</strong><span>{gameDetailLabel(game)}{game.walkoff?" · WALK-OFF":""}{Math.abs(Number(game.awayScore||0)-Number(game.homeScore||0))<=1?" · ONE-RUN GAME":""}</span></div>{isPromoted(game)?<b className="v66-reviewed-pill">✓ IN NEWS</b>:<button type="button" onClick={()=>promoteGame(game)}>Promote to News</button>}</article>; }) : <p className="muted">No notable simulated finals are waiting for review.</p>}</div>
+                <div className="daily-header-row"><div><div className="operator-kicker">V6.6 · SIMULATION REVIEW</div><h2>Final Week Classics Desk</h2><p className="muted">Only the latest submitted results appear here. All finals still count automatically; older promotions remain in News. {latestBatch.length > 0 ? `Latest submission: ${latestBatch.length} game${latestBatch.length === 1 ? "" : "s"}.` : ""}</p></div><div className="operator-segmented">{[["all","All"],["unreviewed","Unreviewed"],["promoted","Promoted"]].map(([value,label])=><button key={value} className={reviewFilter===value?"is-active":""} onClick={()=>setReviewFilter(value)}>{label}</button>)}</div></div>
+                <div className="v66-simulation-grid">{recentNotableGames.length ? recentNotableGames.map((game) => { const away=teams.find((team)=>team.id===game.awayTeamId); const home=teams.find((team)=>team.id===game.homeTeamId); const innings=Number(game.innings||game.inning||9); return <article key={game.id}><div><small>{isPromoted(game)?"PROMOTED":"NOTABLE FINAL"}</small><strong>{away?.abbr||"AWY"} {game.awayScore} · {home?.abbr||"HME"} {game.homeScore}</strong><span>{gameDetailLabel(game)}{game.walkoff?" · WALK-OFF":""}{Math.abs(Number(game.awayScore||0)-Number(game.homeScore||0))<=1?" · ONE-RUN GAME":""}</span></div>{isPromoted(game)?<b className="v66-reviewed-pill">✓ IN NEWS</b>:<button type="button" onClick={()=>promoteGame(game)}>Promote to News</button>}</article>; }) : <p className="muted">{latestBatch.length ? "No notable finals in this submission match the selected filter." : "Submit results to review notable games from that batch. Older games remain in league history."}</p>}</div>
               </section>
             </div>
   );

@@ -3,7 +3,7 @@ import {activeSponsorships} from './sponsorships';
 import {fanIdentity as resident} from './livingWorld';
 import {buildLeagueInsights,contextualReaction} from './leagueIntelligence';
 import {crowdBreak,stretchActive,souvenirEvent} from './crowdExperience';
-import {buildOperationsPlan,liveOperations,formatNumber} from './leagueOperations';
+import {resolveOperationsPlan,liveOperations,formatNumber} from './leagueOperations';
 import {buildAttendanceForecast} from './ballparkLifeUtils';
 import {sponsorCampaigns,clubCulture} from './networkCulture';
 import {upcomingConfirmed} from './gameNightUtils';
@@ -137,7 +137,7 @@ export function buildLivingBallpark(data={},teams=[],playoffPicture=[],now=Date.
  const c=active?gameContext(active,away,home,now):null;const bucket=Math.floor(now/(phase==='live'?45000:phase==='offday'?60000:30000));
  const gameKey=active?`${season}:${active.startedAt||active.date||''}:${away.id}:${home.id}:${active.seasonGameNumber||active.playoffSeriesId||''}`:`${season}:${off?'offseason':day.slotIndex}`;
  const gameNumber=active&&[active.awayTeamId,active.homeTeamId].includes(getCalendarAnchorTeam(data,teams)?.id)&&active.gameType!=='playoff'?Number(active.seasonGameNumber||anchorRegularFinals(data,teams).length+(phase==='postgame'?0:1)):0;
- const operationsPlan=c?(active.operations?.plan||active.ballparkPlan||buildOperationsPlan(data,active,teams,gameNumber?getScheduledGameNight(data,gameNumber):null)):null;
+ const operationsPlan=c?(resolveOperationsPlan(data,active,teams,active.promotion||(gameNumber?getScheduledGameNight(data,gameNumber):null))):null;
  const ops=operationsPlan?liveOperations(operationsPlan,active,now):null;
  const token=c?.token||gameKey,base=`${gameKey}:${phase}:${token}:${bucket}`,posts=[];
  if(c){const big=Boolean(c.swing>=2||c.leadChanged||['home run','double play','triple'].includes(c.label));const officialText=phase==='warmup'?`${away.abbr} at ${home.abbr}. Pregame coverage.`:phase==='delay'?`Play paused. ${c.score}.`:phase==='postgame'?`FINAL · ${c.score}.`:c.intermission?`Time to catch our breath. ${c.score}.`:pick([`Still plenty of baseball left. ${c.score}.`,`Here's where we stand: ${c.score}.`,`On to the next at-bat. ${c.score}.`],token);
@@ -158,7 +158,7 @@ posts.push(post(fan,pick(['I caught it! I still can’t feel my fingers.','Every
  if(!off&&!isNmlbPostseason(data)&&(!c||phase==='warmup'||crowdBreak(active))){
   const slate=upcomingConfirmed(data,teams)
   const watch=slate.find(g=>g.stakes.length)||slate.find(g=>g.national)
-  if(day.slotIndex>=9&&day.slotIndex<=12&&bucket%3===0){
+  if((c?operationsPlan?.founders:day.slotIndex>=9&&day.slotIndex<=12)&&bucket%3===0){
    const memory=pick(cultureFacts(data,home),season+'founding')
    posts.splice(1,0,post(fanIdentity(home,7),'Purple and gold for Legacy Day! '+(memory||'Who’s staying for the fireworks?'),season+':founders:'+home.id))
   }else if(watch&&bucket%3===1){

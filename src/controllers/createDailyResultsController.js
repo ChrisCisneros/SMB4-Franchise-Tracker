@@ -181,6 +181,7 @@ function nextStreak(result, current = "") {
       const published=plan.master.filter(g=>g.kind==='Listed'&&g.d>=0).map(g=>[g.masterKey,g.d,g.promo||'',g.time||'']);
       let nextExtras={...prev.leagueExtras,leaguePlan:{...scheduleSettings(prev),draw,published}};
 
+      const simulationBatchId = crypto.randomUUID();
       rowsToApply.forEach((row) => {
         const awayScore = Number(row.awayScore);
         const homeScore = Number(row.homeScore);
@@ -224,7 +225,7 @@ function nextStreak(result, current = "") {
         const finished={
           id: crypto.randomUUID(), date: prev.dailyResultsDate,
           awayTeamId: row.awayTeamId, homeTeamId: row.homeTeamId,
-          awayScore, homeScore, status: "Final", quickEntry: true,
+          awayScore, homeScore, status: "Final", quickEntry: true, simulationBatchId,
           gameType: "regular", inning: Number(row.innings || 9), innings: Number(row.innings || 9),
           extraInnings: Number(row.innings || 9) > 9, walkoff: Boolean(row.walkoff),
           winnerTeamId: awayWon?row.awayTeamId:row.homeTeamId, loserTeamId:awayWon?row.homeTeamId:row.awayTeamId, margin:Math.abs(margin), totalRuns:awayScore+homeScore,
