@@ -1,3 +1,4 @@
+import {EditorialPublisher} from './components/DailyEditorialDesk';
 import {Briefing} from './components/MemoryDesk'
 import {Checkpoints} from './components/CommissionerMemory'
 import LeagueStation from './components/LeagueStation';
@@ -1936,6 +1937,7 @@ const dashboardStories = [
       {page === "bracketAdmin" && controlsUnlocked && <BracketAdminPage ctx={pageContext} />}
 
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
+      <EditorialPublisher data={presentationData} teams={teams} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
       <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
       <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.16.3</span><span>Every game writes history.</span></footer>
       {!awardsBroadcast.active&&!awardsBroadcast.offseason&&<OpeningDayWelcome opening={awardsBroadcast.opening}/> }
