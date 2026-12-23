@@ -42,11 +42,17 @@ export function drawClubDecor(c,{layout,home,palette,plan,game,clock=0,reduced=f
   const p=layout.rail(section.start+(section.end-section.start)*.18,151);
   if(p.x<220||p.x>980||p.y<72||Math.abs(p.x-board.x)<board.w/2+35&&Math.abs(p.y-board.y)<76)continue;
   pennant(c,p.x,p.y-22,28,15,colors,home.abbr,t,i<2);
+  if(theme.kind==='legacy'){const q=layout.rail(section.start+(section.end-section.start)*.72,151);if(q.x>=220&&q.x<=980&&q.y>=72&&!(Math.abs(q.x-board.x)<board.w/2+35&&Math.abs(q.y-board.y)<76))pennant(c,q.x,q.y-22,30,15,[theme.colors[0],theme.colors[2]],'LD',t,i<2);}
  }
  // Colored fascia and a permanent club wordmark. No replacement of championship banners.
  rect(c,gate.x-73,gate.y-12,146,3,palette.home.main,1);
  rect(c,gate.x-73,gate.y-9,146,2,palette.home.alt,1);
- if(theme.kind!=='club'&&theme.label){rect(c,gate.x-70,gate.y-29,140,12,theme.colors?.[0]||'#243441',2);text(c,theme.label.toUpperCase(),gate.x,gate.y-20,8,theme.colors?.[2]||'#fff',134);}
+ if(theme.kind==='legacy'){
+  // Fit the holiday banner to the gate facade, avoiding adjacent concourse signs.
+  rect(c,gate.x-79,gate.y-12,158,24,'#512b83',3);rect(c,gate.x-77,gate.y-10,154,2,'#ffdf86',1);
+  star(c,gate.x-69,gate.y-1,4,'#ffdf86');star(c,gate.x+69,gate.y-1,4,'#ffdf86');
+  text(c,'HAPPY LEGACY DAY!',gate.x,gate.y+2,12,'#fff1d0',132);text(c,'BALLPARK ENTRANCE',gate.x,gate.y+10,7,'#ffdf86',142);
+ }else if(theme.kind!=='club'&&theme.label){rect(c,gate.x-70,gate.y-29,140,12,theme.colors?.[0]||'#243441',2);text(c,theme.label.toUpperCase(),gate.x,gate.y-20,8,theme.colors?.[2]||'#fff',134);}
 }
 export function drawAuxiliaryBoards(c,{scores=[],strikeouts=[],plan,game,clock=0,reduced=false,palette}){
  const theme=entertainmentTheme(plan,game),retro=theme.kind==='retro',bg=retro?'#201e15':theme.kind==='legacy'?'#281d40':'#192633',ink=retro?'#f3cf7a':'#fff1d6',trim=retro?'#9e8050':theme.kind==='legacy'?theme.colors[0]:palette.home.main;
@@ -82,7 +88,7 @@ function icon(c,kind,x,y,ink,accent,t){
  star(c,x,y,16,ink,t/2400);
 }
 export function drawJumbotron(c,s){
- const {board,home,away,game,plan,palette,clock=0,reduced,activeEvent,program,tradition,mosaic,anticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans=[],drawPerson,colorFor,archival,fireworksShow,culture={},sponsor,effects=true,beat=0,nextPitch,wallNow}=s;
+ const {board,home,away,game,plan,palette,clock=0,reduced,activeEvent,program,tradition,mosaic,anticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans=[],drawPerson,colorFor,archival,holidayTrivia,fireworksShow,culture={},sponsor,effects=true,beat=0,nextPitch,wallNow}=s;
  const theme=entertainmentTheme(plan,game),retro=theme.kind==='retro',arcade=theme.kind==='arcade',pixel=retro||arcade,paused=game.status==='Delay';
  const t=reduced?0:clock, x=board.x, y=board.y,w=board.w;
  const [dark,accent,ink]=theme.colors||['#182a3b',palette.home.main,'#fff4df'];
@@ -96,20 +102,20 @@ export function drawJumbotron(c,s){
  let title='',subtitle='',kind='ball';
  if(final&&!fireworksShow){
  const summary=gameClockSummary(game),age=Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt||wallNow||Date.now()));
- const messages=[['FINAL',`${away.abbr} ${game.awayScore||0} - ${home.abbr} ${game.homeScore||0}`],['THANK YOU, FANS!',Number(game.homeScore)>Number(game.awayScore)?`${clubMark(home)} WIN!`:'THANKS FOR SUPPORTING '+clubMark(home)],...(summary?[['GAME TIME',`${summary.partial?'PARTIAL · ':''}${summary.duration} · END ${summary.finish}`]]:[]),['NEXT HOME GAME',nextPitch?`${nextPitch.sameDay?'TODAY':nextPitch.tomorrow?'TOMORROW':nextPitch.day} ${nextPitch.time||'TIME TBD'} VS ${nextPitch.opponent||'TBD'}${nextPitch.projected?'*':''}`:'SEE YOU AT THE NEXT HOME GAME!'],['SAFE TRAVELS!', 'SEE YOU AT THE BALLPARK']];
- [title,subtitle]=messages[Math.floor(age/8000)%messages.length];kind=title==='GAME TIME'?'ball':title==='NEXT HOME GAME'?'flag':'star';
+ const messages=[['FINAL',`${away.abbr} ${game.awayScore||0} - ${home.abbr} ${game.homeScore||0}`],['THANK YOU, FANS!',Number(game.homeScore)>Number(game.awayScore)?`${clubMark(home)} WIN!`:'THANKS FOR SUPPORTING '+clubMark(home)],...(summary?[['GAME TIME',`${summary.partial?'PARTIAL · ':''}${summary.duration} · END ${summary.finish}`]]:[]),['NEXT HOME GAME',nextPitch?`${nextPitch.sameDay?'TODAY':nextPitch.tomorrow?'TOMORROW':nextPitch.day} ${nextPitch.time||'TIME TBD'} VS ${nextPitch.opponent||'TBD'}${nextPitch.projected?'*':''}`:'SEE YOU AT THE NEXT HOME GAME!'],...(theme.kind==='legacy'?[['THANK YOU FOR CELEBRATING!', 'OUR LEGACY · ONE LEAGUE · ONE GAME']]:[]),['SAFE TRAVELS!', 'SEE YOU AT THE BALLPARK']];
+ [title,subtitle]=messages[Math.floor(Math.max(0,age-(theme.kind==='legacy'&&age>=120000?120000:0))/8000)%messages.length];kind=title==='GAME TIME'?'ball':title==='NEXT HOME GAME'?'flag':'star';
  }else if(paused){title=String(game.delayReason||'PLAY PAUSED').toUpperCase();subtitle=/injury/i.test(title)?'PLEASE BE PATIENT':/rain|weather/i.test(title)?'WAITING FOR PLAY TO RESUME':'PLAY TEMPORARILY SUSPENDED';kind=/injury/i.test(title)?'medical':'rain';}
  else if(raffleBoard){title=`50/50 · ${raffle?.winning||''}`;subtitle=raffleStage(raffleAge,raffleFinish);kind='ticket';}
  else if(activeEvent&&!final){title=activeEvent.label||'GREAT PLAY!';subtitle=activeEvent.type==='homerun'?`${clubMark(home)} GO DEEP!`: /STRIKEOUT/.test(title)?'SIT HIM DOWN!':activeEvent.highlight?'THAT’S OUR TEAM!':`${home.abbr} BASEBALL`;kind=/STRIKEOUT/.test(title)?'K':/FOUL/.test(title)?'ball':'star';}
  else if(anticipation&&!final){title=anticipation.label;subtitle='WATCH THE FLIGHT';kind='ball';}
- else if(!final&&(tradition||mosaic)){title=mosaic?'CROWD CARD DISPLAY':tradition;subtitle=`${clubMark(home)} · ALL TOGETHER NOW`;kind=/CLAP|STOMP|RATTLE/.test(title)?'clap':/FLAG|TOWEL|OUT|RIPPLE|CARD/.test(title)?'flag':'rally';}
- else if(displayProgram){title=displayProgram;kind=/KISS/.test(title)?'heart':/CAM|SIGN|LUCKY/.test(title)?'star':/TRIVIA/.test(title)?'trivia':/FOOD/.test(title)?'food':/STRETCH|DANCE|MASCOT/.test(title)?'music':/ITEM|CHALLENGE|MESSAGE/.test(title)?'gift':'ball';
-  subtitle=title==='LUCKY SEAT'?(cameraFans[0]?`${cameraFans[0].wing?(cameraFans[0].wing==='left'?'3B WING':'1B WING'):`SEC ${101+cameraFans[0].section}`} · ROW ${cameraFans[0].r+1} · SEAT ${cameraFans[0].c+1}`:'WAITING FOR A FAN'):title==='KISS CAM'?'SEND SOME LOVE!':title==='BALLPARK TRIVIA'?(beat<13000?'HOW MANY OUTS IN A FULL INNING?':'ANSWER: SIX OUTS!'):title==='FOOD OF THE DAY'?culture.food:title==='ITEM OF THE DAY'?culture.item:title==='FAN MESSAGE'?'HAPPY BIRTHDAY, BASEBALL FAN!':title==='SEVENTH-INNING STRETCH'?'TAKE ME OUT TO THE BALL GAME':cameraFans.length?'LIVE FROM THE STANDS':sponsor?`PRESENTED BY ${sponsor}`:clubMark(home);
+ else if(!final&&(tradition||mosaic)){title=mosaic==='legacy'?'LEGACY DAY MOSAIC':mosaic?'CROWD CARD DISPLAY':tradition;subtitle=mosaic==='legacy'?'PURPLE & GOLD · ONE LEAGUE':`${clubMark(home)} · ALL TOGETHER NOW`;kind=/CLAP|STOMP|RATTLE/.test(title)?'clap':/FLAG|TOWEL|OUT|RIPPLE|CARD/.test(title)?'flag':'rally';}
+ else if(displayProgram){title=displayProgram;kind=title==='HAPPY LEGACY DAY!'?'flag':/KISS/.test(title)?'heart':/CAM|SIGN|LUCKY/.test(title)?'star':/TRIVIA/.test(title)?'trivia':/FOOD/.test(title)?'food':/STRETCH|DANCE|MASCOT/.test(title)?'music':/ITEM|CHALLENGE|MESSAGE/.test(title)?'gift':'ball';
+  subtitle=title==='HAPPY LEGACY DAY!'?'ONE LEAGUE · PURPLE & GOLD':title==='LEGACY DAY TRIVIA'?(beat<12000?holidayTrivia?.question||'WHICH COLORS CELEBRATE LEGACY DAY?':holidayTrivia?.answer||'ANSWER: PURPLE & GOLD'):title==='LUCKY SEAT'?(cameraFans[0]?`${cameraFans[0].wing?(cameraFans[0].wing==='left'?'3B WING':'1B WING'):`SEC ${101+cameraFans[0].section}`} · ROW ${cameraFans[0].r+1} · SEAT ${cameraFans[0].c+1}`:'WAITING FOR A FAN'):title==='KISS CAM'?'SEND SOME LOVE!':title==='BALLPARK TRIVIA'?(beat<13000?'HOW MANY OUTS IN A FULL INNING?':'ANSWER: SIX OUTS!'):title==='FOOD OF THE DAY'?culture.food:title==='ITEM OF THE DAY'?culture.item:title==='FAN MESSAGE'?'HAPPY BIRTHDAY, BASEBALL FAN!':title==='SEVENTH-INNING STRETCH'?'TAKE ME OUT TO THE BALL GAME':cameraFans.length?'LIVE FROM THE STANDS':sponsor?`PRESENTED BY ${sponsor}`:clubMark(home);
  }
  else if(pressure){title=batting==='away'?'EVERYBODY CLAP!':'GET ON YOUR FEET!';subtitle=batting==='away'?'TWO STRIKES · MAKE SOME NOISE':'LET’S GO '+clubMark(home);kind=batting==='away'?'clap':'rally';}
- else if(fireworksShow){title=theme.kind==='legacy'?'LEGACY DAY FIREWORKS':'FIREWORKS NIGHT';subtitle='THANK YOU FOR JOINING US';kind='star';}
+ else if(fireworksShow){const age=Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt||wallNow||Date.now()));title=age<15000?`FIREWORKS IN ${Math.ceil((15000-age)/1000)}s`:theme.kind==='legacy'?'LEGACY DAY FIREWORKS':'FIREWORKS NIGHT';subtitle=age<15000?'STAY FOR THE SHOW':theme.kind==='legacy'?'THANK YOU FOR CELEBRATING OUR LEGACY!':'THANK YOU FOR JOINING US';kind='star';}
  else if(effects&&archival&&game.status==='Live'&&clock%90000<8000){title='ON THIS DAY';subtitle=archival.replace(/^ON THIS DAY\s*[·-]\s*/i,'');kind='star';}
- if(!title&&theme.kind==='legacy'&&['Not Started','Warmup'].includes(game.status)&&clock%30000<7000){title='HAPPY LEGACY DAY!';subtitle='ONE LEAGUE · PURPLE & GOLD';kind='flag';}
+ if(!title&&effects&&theme.kind==='legacy'&&(['Not Started','Warmup'].includes(game.status)&&clock%30000<7000||game.status==='Live'&&clock%135000>=95000&&clock%135000<102000)){title='HAPPY LEGACY DAY!';subtitle='ONE LEAGUE · PURPLE & GOLD';kind='flag';}
  if(!title&&effects&&anniversaryForGame(plan,game)&&game.status==='Live'&&clock%150000>=110000&&clock%150000<116000){title=`${anniversaryForGame(plan,game)} SEASONS OF NMLB`;subtitle='EVERY GAME WRITES HISTORY';kind='star';}
  if(title){
   const left=x-w/2+7,top=y-26,bw=w-14,bh=62;

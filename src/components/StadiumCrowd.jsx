@@ -1,3 +1,4 @@
+import {legacyPresentation,legacyMosaicEligible,legacyTrivia} from '../utils/legacyDay';
 import {newEntertainmentState,tickTradition} from '../utils/stadiumEntertainment';
 import {activeSponsorships} from '../utils/sponsorships';
 import {sceneWidth,sceneHeight,sceneWalkDuration,sceneTripAt,arrivalItinerary,itineraryDuration} from '../utils/ballparkScene';
@@ -95,12 +96,13 @@ export default function StadiumCrowd(props){const {plan,home,away,unified}=props
   }
   return '';
  },[props.game?.date,props.data?.seasonHistory,home.id]);
- latest.current={...props,residents,archiveMoment}
+ const holidayTrivia=useMemo(()=>legacyTrivia(props.data,plan,props.game),[props.data?.seasonHistory,props.data?.teams,props.data?.activeSeasonName,plan.season,props.game?.seasonName]);
+ latest.current={...props,residents,archiveMoment,holidayTrivia}
  const watched=residents.get(inspection?.i)
  const seatedRegulars=seats.filter(s=>residents.has(s.i)&&seatedTarget(s,plan,props.ops)&&!visitActivity(s,props.game,props.now||Date.now()).shopping)
  useEffect(()=>setInspection(null),[plan.key])
  const palette=useMemo(()=>({home:brandPalette(home.abbr),away:brandPalette(away.abbr),neutral:{main:'#aab5be',alt:'#eee',abbr:'NMLB'}}),[home.abbr,away.abbr]);
- useEffect(()=>{const cv=canvas.current,c=cv?.getContext('2d');if(!c)return;const motion=window.matchMedia('(prefers-reduced-motion: reduce)');let frame=0,visible=true,stopped=false,lastDraw=0,last=performance.now(),clock=0,nextTrip=800,breakKey='',breakAt=0,eventKey='',eventAt=0,souvenir=null,adsKey='',adsOld=null,adsNew=null,adAt=0,staticBg=null,staticHorizon=null,lastSky='',lastStatus='',finalAt=0;let vendorSeat=null,vendorRound=-1,unifiedLayer=null,unifiedKey='';const bags=new Set(),trips=new Map(),visibility=new Map(),carry=new Set(),departed=new Set(),poseMemory=new Map(),present=new Set();let crowdInitialized=false,nextFlow=0;const mosaicStoreKey='nmlb-card-stunt:'+plan.key;let mosaicAt=-Infinity,mosaicPlayed=false,mosaicCards=[],mosaicMode='',mosaicSide='home',mosaicAttempt=-Infinity,lastMosaicPreview=null;try{mosaicPlayed=sessionStorage.getItem(mosaicStoreKey)==='1';}catch{}let serial=0,lastProgram='',cameraKey='',cameraSeat=null;const meals=new Map(),souvenirOwners=new Set(),momentsSeen=new Set(),catchLocks=new Map(),cameraLocks=new Map(),entertainmentState=newEntertainmentState();let reservedCameraIds=new Set();try{const saved=JSON.parse(sessionStorage.getItem(`nmlb-traditions:${plan.key}`)||"[]");if(Array.isArray(saved)&&!latest.current.diagnostics)entertainmentState.played=saved;}catch{}let tossScene=null,tossKey="",heldEvent=null,raffleAge=-1,raffleSeat=null,rafflePhase='',raffleSaved=-1,raffleFinish=raffleArrival,raffleRoute=null,unifiedMosaicStart=0;const mascot=mascotProfile(home.abbr);const emitMoment=(id,text,game)=>{if(momentsSeen.has(id))return;momentsSeen.add(id);latest.current.onMoment?.({id,phase:game.inningStatus||`${game.half||"Top"} ${game.inning||1}`,text,simulated:true});};
+ useEffect(()=>{const cv=canvas.current,c=cv?.getContext('2d');if(!c)return;const motion=window.matchMedia('(prefers-reduced-motion: reduce)');let frame=0,visible=true,stopped=false,lastDraw=0,last=performance.now(),clock=0,nextTrip=800,breakKey='',breakAt=0,eventKey='',eventAt=0,souvenir=null,adsKey='',adsOld=null,adsNew=null,adAt=0,staticBg=null,staticHorizon=null,lastSky='',lastStatus='',finalAt=0;let vendorSeat=null,vendorRound=-1,unifiedLayer=null,unifiedKey='';const bags=new Set(),trips=new Map(),visibility=new Map(),carry=new Set(),departed=new Set(),poseMemory=new Map(),present=new Set();let crowdInitialized=false,nextFlow=0;const mosaicStoreKey=(legacyPresentation(plan,props.game)?'nmlb-legacy-card-stunt:':'nmlb-card-stunt:')+plan.key;let mosaicAt=-Infinity,mosaicPlayed=false,mosaicCards=[],mosaicMode='',mosaicSide='home',mosaicAttempt=-Infinity,lastMosaicPreview=null;try{mosaicPlayed=sessionStorage.getItem(mosaicStoreKey)==='1';}catch{}let serial=0,lastProgram='',cameraKey='',cameraSeat=null;const meals=new Map(),souvenirOwners=new Set(),momentsSeen=new Set(),catchLocks=new Map(),cameraLocks=new Map(),entertainmentState=newEntertainmentState();let reservedCameraIds=new Set();try{const saved=JSON.parse(sessionStorage.getItem(`nmlb-traditions:${plan.key}`)||"[]");if(Array.isArray(saved)&&!latest.current.diagnostics)entertainmentState.played=saved;}catch{}let tossScene=null,tossKey="",heldEvent=null,raffleAge=-1,raffleSeat=null,rafflePhase='',raffleSaved=-1,raffleFinish=raffleArrival,raffleRoute=null,unifiedMosaicStart=0;const mascot=mascotProfile(home.abbr);const emitMoment=(id,text,game)=>{if(momentsSeen.has(id))return;momentsSeen.add(id);latest.current.onMoment?.({id,phase:game.inningStatus||`${game.half||"Top"} ${game.inning||1}`,text,simulated:true});};
  const observe=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;if(visible){last=performance.now();wake();}else{cancelAnimationFrame(frame);frame=0;}}):null;
  if(observe)observe.observe(cv);
  let average=0,frames=0,sampleAt=0;function wake(){if(!stopped&&!frame&&visible&&!document.hidden&&latest.current.active!==false)frame=requestAnimationFrame(t=>{const before=performance.now();try{draw(t);if(lastDraw===t){average=smoothCost(average,performance.now()-before);frames++;if(!sampleAt)sampleAt=t;if(t-sampleAt>=1000){if(diagnostics.current)diagnostics.current.textContent=`${Math.round(frames*1000/(t-sampleAt))} FPS · ${average.toFixed(1)} ms draw · Grandstand`;frames=0;sampleAt=t;}}}catch(error){stopped=true;cancelAnimationFrame(frame);frame=0;setFailure(error);}})}
@@ -203,22 +205,24 @@ export default function StadiumCrowd(props){const {plan,home,away,unified}=props
   const recognition=game.specialRecognition&&Date.now()-game.specialRecognition.at<30000?game.specialRecognition.label:'';
   const preview=latest.current.previewTradition;
   const mosaicMode=latest.current.previewMosaic;
-  if(!mosaicPlayed&&effects&&!activeEvent&&breaking&&clock-breakAt>11500&&mosaicEligible(plan,game)){
+  const holiday=legacyPresentation(plan,game);
+  const holidayMosaic=holiday&&legacyMosaicEligible(plan,game);
+  if(!mosaicPlayed&&effects&&!activeEvent&&!anticipation&&!raffleBoard&&!recognition&&!stretch&&game.status==='Live'&&breaking&&(holiday?holidayMosaic&&clock-breakAt>(/^end\s+6$/i.test(game.inningStatus)?9000:1500):clock-breakAt>11500&&mosaicEligible(plan,game))){
    mosaicAt=clock;mosaicPlayed=true;
    try{sessionStorage.setItem(mosaicStoreKey,'1');}catch{}
   }
   if(mosaicMode!==lastMosaicPreview){lastMosaicPreview=mosaicMode;unifiedMosaicStart=clock;}
-  const mosaic=mosaicMode||(clock-mosaicAt<22000?'full':false);
+  const mosaic=mosaicMode||(clock-mosaicAt<22000?(holiday?'legacy':'full'):false);
   const mosaicAge=clock-(mosaicMode?unifiedMosaicStart:mosaicAt);
   const beat=clock-breakAt;
   const traditions=culture.traditions||[];
   const program=latest.current.previewProgram||recognition||beforeGame|| (breaking?(game.ceremonyMessage||breakProgram(plan,game,beat)):'');
-  const protectedProgram=Boolean(latest.current.previewProgram)||/CAM|LUCKY SEAT|BEST SIGN|STRETCH|CHAMPION/.test(program||'');
+  const protectedProgram=Boolean(latest.current.previewProgram)||/CAM|LUCKY SEAT|BEST SIGN|STRETCH|CHAMPION|LEGACY DAY/.test(program||'');
   const beforeSlots=entertainmentState.played.length;
   const tradition=preview||tickTradition(entertainmentState,{plan,game,clock,dt,traditions,enabled:effects,blocked:Boolean(activeEvent||anticipation||mosaic||raffleBoard||stretch||protectedProgram||recognition),allowStart:!breaking||beat>2000});
   if(beforeSlots!==entertainmentState.played.length&&!latest.current.diagnostics)try{sessionStorage.setItem(`nmlb-traditions:${plan.key}`,JSON.stringify(entertainmentState.played));}catch{}
   drawBallparkScene(c,{layout,base:unifiedLayer,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,eventAge,scores,strikeouts,culture,effects,
-   raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,pregame:beforeGame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,archival:latest.current.archiveMoment,plazaName:latest.current.plazaName,lineup,budget,fireworksShow,drawPerson:person,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,nextPitch:latest.current.nextPitch,wallNow,diagnostics:latest.current.diagnostics,onCameraReservation:ids=>{reservedCameraIds=ids;}});
+   raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,pregame:beforeGame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,archival:latest.current.archiveMoment,holidayTrivia:latest.current.holidayTrivia,plazaName:latest.current.plazaName,lineup,budget,fireworksShow,drawPerson:person,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,nextPitch:latest.current.nextPitch,wallNow,diagnostics:latest.current.diagnostics,onCameraReservation:ids=>{reservedCameraIds=ids;}});
   return;
  }
  // Draw static venue, then blend its digital ribbon boards at inning changes.

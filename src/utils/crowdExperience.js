@@ -1,3 +1,4 @@
+import {legacyBreakProgram} from './legacyDay.js';
 import {seatingLayout,seatGeometry,awayClubBlock} from './venueLayout.js';
 // Presentation-only simulation. Never changes game or financial records.
 export const clamp01=x=>Math.max(0,Math.min(1,x));
@@ -45,6 +46,7 @@ export function breakProgram(plan,g,elapsed){
  if(/^mid\s+8$/i.test(phase))return elapsed<35000?'KISS CAM':'';
  if(stretchActive(g))return elapsed<60000?'SEVENTH-INNING STRETCH':'';
  if(/^mid\s+5$/i.test(phase))return elapsed<28000?'LUCKY SEAT':'';
+ const holiday=legacyBreakProgram(plan,g,elapsed);if(holiday)return holiday;
  const pool=entertainment.filter(p=>p!=='LUCKY SEAT');
  const i=crowdHash(`${plan.key}:${phase}`);
  if(elapsed>52000)return '';

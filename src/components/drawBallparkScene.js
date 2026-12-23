@@ -1,4 +1,5 @@
-import {legacyShirt} from '../utils/legacyDay.js';
+import {fireworksPhase} from '../utils/parkVisit.js';
+import {LEGACY_COLORS,legacyShirt,legacyPresentation} from '../utils/legacyDay.js';
 import {drawClubDecor,drawAuxiliaryBoards,drawJumbotron,clubMark} from './stadiumEntertainmentGraphics';
 import {cameraEventKey,selectCameraFans,homePresentation} from '../utils/stadiumEntertainment';
 import {mosaicPixel} from '../utils/parkAtmosphere';
@@ -170,7 +171,7 @@ export function paintPark(layout,plan,sky,home,colors){
 
 export function drawBallparkScene(c,scene){
  const {layout,base,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
-  eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
+  eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,holidayTrivia,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
  c.drawImage(base,0,0);
  const {board,gate,plaza,concourse}=layout;
  drawClubDecor(c,{layout,home,palette,plan,game,clock,reduced});
@@ -241,7 +242,7 @@ export function drawBallparkScene(c,scene){
  const cells=mosaicCells(seats,mosaic);
  const cardPalette=mosaic==='away'?palette.away:palette.home;
  if(mosaic&&cells.ids.size&&mosaicAge>=1400){
-  emitMoment(`mosaic:${game.inningStatus}:${mosaic}`,`${mosaic==='away'?away.abbr:home.abbr} fans raised a coordinated card mosaic.`,game);
+  emitMoment(`mosaic:${game.inningStatus}:${mosaic}`,mosaic==='legacy'?'Supporters raised a purple-and-gold Legacy Day card mosaic.':`${mosaic==='away'?away.abbr:home.abbr} fans raised a coordinated card mosaic.`,game);
  }
  const signCycle=Math.floor(clock/19000),signAge=clock%19000;
  const signIds=new Set(signs&&!mosaic&&!tradition&&!activeEvent&&signAge<12500?occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i)&&!carry?.has(s.i)&&s.i!==raffleSeat?.i).sort((a,b)=>crowdHash(`${plan.key}:sign:${signCycle}:${a.i}`)-crowdHash(`${plan.key}:sign:${signCycle}:${b.i}`)).slice(0,4).map(s=>s.i):[]);
@@ -279,7 +280,7 @@ export function drawBallparkScene(c,scene){
   if(up>0){
    const lit=mosaic==='full'?mosaicPixel(home.abbr,seat.r,seat.c):(seat.r+seat.c)%2===0;
    const flipped=mosaicAge>10500+seat.c*25;
-   const color=lit?'#fff3cb':flipped?cardPalette.alt:cardPalette.main;
+   const color=mosaic==='legacy'?((seat.r+Math.floor(seat.c/2)+(flipped?1:0))%3===0?LEGACY_COLORS[2]:(seat.r%2?LEGACY_COLORS[0]:LEGACY_COLORS[1])):lit?'#fff3cb':flipped?cardPalette.alt:cardPalette.main;
    const width=12;
    box(c,point.x-width*up/2,point.y-8-5*up,width*up,10*up,color,1);
   }
@@ -331,12 +332,12 @@ export function drawBallparkScene(c,scene){
   if(raffleAge>=11000&&raffleAge<17000)box(c,point.x+5,point.y-11,6,4,'#fff1c4',1);
   banner=`50/50 ${raffle.winning} · ${raffleStage(raffleAge,raffleFinish)}`;
  }
- if((fireworksShow||activeEvent?.fireworks&&eventAge<6500)&&!reduced){
+ if((fireworksShow&&fireworksPhase(game,wallNow||Date.now())!=='COUNTDOWN'||activeEvent?.fireworks&&eventAge<6500)&&!reduced){
   for(let i=0;i<3;i++){
    const t=(clock/1900+i*.37)%1,x=260+i*345,y=65+i%2*26;
    for(let j=0;j<14;j++){
     const a=j*Math.PI/7;
-    dot(c,x+Math.sin(a)*t*55,y+Math.cos(a)*t*44,Math.max(.7,3*(1-t)),i%2?'#f1d292':'#a8b9ff');
+    dot(c,x+Math.sin(a)*t*55,y+Math.cos(a)*t*44,Math.max(.7,3*(1-t)),legacyPresentation(plan,game)?LEGACY_COLORS[(i+j)%3]:i%2?'#f1d292':'#a8b9ff');
    }
   }
  }
@@ -362,7 +363,7 @@ export function drawBallparkScene(c,scene){
  }
  const boardEvent=homePresentation(activeEvent);
  const boardAnticipation=anticipation?.side==='home'?anticipation:null;
- drawJumbotron(c,{board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});
+ drawJumbotron(c,{board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,holidayTrivia,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});
  drawAuxiliaryBoards(c,{scores,strikeouts,plan,game,clock,reduced,palette});
  if(sponsor&&!raffleBoard&&!activeEvent&&sponsor!==wallBrand?.name){box(c,board.x-75,board.y+65,150,16,'#26313b',2);words(c,sponsor,board.x,board.y+76,10,'#fff1d2',142);}
  const mounts=flagMounts(board,flags.length);
@@ -393,7 +394,7 @@ function mosaicCells(seats,mode){
  if(!mosaicCache.has(seats))mosaicCache.set(seats,new Map());
  const modes=mosaicCache.get(seats);
  if(!modes.has(mode)){
-  const rows=mode==='full'?seats:mode?mosaicGroup(seats,mode):[];
+  const rows=mode==='full'||mode==='legacy'?seats:mode?mosaicGroup(seats,mode):[];
   modes.set(mode,{ids:new Set(rows.map(seat=>seat.i))});
  }
  return modes.get(mode);
