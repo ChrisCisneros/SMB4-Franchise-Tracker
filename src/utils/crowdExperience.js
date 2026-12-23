@@ -48,6 +48,7 @@ export function breakProgram(plan,g,elapsed){
  if(stretchActive(g))return elapsed<60000?'SEVENTH-INNING STRETCH':'';
  if(/^mid\s+5$/i.test(phase))return elapsed<28000?'LUCKY SEAT':'';
  const holiday=legacyBreakProgram(plan,g,elapsed);if(holiday)return holiday;
+ if(!plan.founders&&/^end\s+(2|5)$/i.test(phase))return elapsed<24000?'FAN MESSAGE':'';
  const pool=entertainment.filter(p=>p!=='LUCKY SEAT');
  const i=crowdHash(`${plan.key}:${phase}`);
  if(elapsed>52000)return '';

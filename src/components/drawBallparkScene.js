@@ -170,12 +170,12 @@ export function paintPark(layout,plan,sky,home,colors){
 }
 
 export function drawBallparkScene(c,scene){
- const {situational,layout,base,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
+ const {situational,layout,base,plan,game,ops,palette,fanPalette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
   eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,holidayTrivia,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
  c.drawImage(base,0,0);
  const {board,gate,plaza,concourse}=layout;
  drawClubDecor(c,{layout,home,palette,plan,game,clock,reduced});
- const colorFor=seat=>palette[seat.side]||palette.neutral;
+ const colorFor=seat=>fanPalette?.[seat.side]||palette[seat.side]||palette.neutral;
  const pose=(seat,point,detail={},scale=.72)=>{
   if(point.hidden||!Number.isFinite(point.x)||!Number.isFinite(point.y)||point.x<0||point.x>W||point.y<0||point.y>H||pointOnField({x:point.x,y:point.y+3},layout.fieldVertices))return;
   c.save();c.translate(point.x,point.y);c.scale(scale,scale);

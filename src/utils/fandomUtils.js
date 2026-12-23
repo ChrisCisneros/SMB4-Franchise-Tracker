@@ -1,3 +1,4 @@
+import {fanCollections} from './fanStyle.js';
 import {worldFinals,rivalryEvidence} from './livingWorld';
 import { buildV4TeamMetrics, personalityForMetric } from './v4Utils';
 import { buildHeadToHead } from './historyUtils';
@@ -125,10 +126,10 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
     const base=typeBase[String(x.type||'TEE').toUpperCase()]||28;
     const scope=scopeMultiplier[x.scope]||1;
     const seasonal=x.scope==='postseason'?1.4:x.scope==='championship'?1.18:x.scope==='meme'?1.25:1;
-    const variance=.82+seeded(`${x.id}-sales`)*.36;
+    const variance=(.82+seeded(`${x.id}-sales`)*.36)*(x.lookMode==='cityConnect'?1.4:1);
     const sales7d=Math.max(1,Math.round(base*(.55+demand/58)*scope*seasonal*variance));
     const salesToday=Math.max(0,Math.round(sales7d*(.11+seeded(`${x.id}-today`)*.11)));
-    const rawTrend=Math.round((demand-50)*1.45+streakBoost*1.7+(x.scope==='postseason'?85:0)+(x.scope==='championship'?32:0)+(x.scope==='meme'?22:0));
+    const rawTrend=Math.round((demand-50)*1.45+streakBoost*1.7+(x.scope==='postseason'?85:0)+(x.scope==='championship'?32:0)+(x.scope==='meme'?22:0)+(x.lookMode==='cityConnect'?24:0));
     const trendPct=Math.max(-72,Math.min(260,rawTrend));
     const demandLabel=demand>=86?'WHITE HOT':demand>=72?'SURGING':demand>=58?'STRONG':demand>=44?'STEADY':demand>=30?'COOLING':'COLD';
     return {demand,sales7d,salesToday,trendPct,demandLabel,weeklyRevenue:sales7d*Number(x.price||0)};
@@ -148,14 +149,22 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
       ['HOODIE',`${t.abbr} Heavyweight Clubhouse Hoodie`,'COLD WEATHER',58,84,'CLUBHOUSE','team','Heavy fleece pullover with oversized stitched crest and sleeve hit.'],
       ['BALL',`${t.abbr} Official Logo Baseball`,'DESK & SHELF',18,29,'OFFICIAL','team','Display baseball with team stamp, red seams and acrylic-style presentation stand.'],
     ].forEach(([type,name,tag,lo,hi,edition,scope,description])=>add({id:`${t.id}-${type.toLowerCase()}`,team:t,type,name,tag,price:price(`${t.id}-${type}`,lo,hi),edition,scope,collection:'TEAM SHOP',description,rarity:'CORE'}));
+    for(const look of fanCollections(t.abbr).filter(l=>l.mode!=='primary')){
+      const city=look.mode==='cityConnect', collection=city?'CITY CONNECT':'ALTERNATE COLLECTION';
+      for(const [type,label,lo,hi] of [['JERSEY','Replica Jersey',88,125],['CAP','Cap',32,44],['TEE','Fan Tee',26,38],['HOODIE','Hoodie',55,80]]){
+        const id=`${t.id}-look-${look.mode}-${look.index}-${type.toLowerCase()}`;
+        add({id,team:t,palette:look.palette,lookMode:look.mode,type,name:`${t.abbr} ${look.label} ${label}`,tag:city?'FAN FAVORITE':'CLUB COLORWAY',price:price(id,lo,hi),edition:look.label,scope:'team',collection,description:`Official ${look.label} colorway in the club’s configured colors.`,rarity:'CORE'});
+      }
+    }
     if(streakN>=3&&String(t.streak||'').startsWith('W')) add({id:`${t.id}-streak`,team:t,type:'TEE',name:`${t.abbr} ${t.streak} “KEEP IT ROLLING” Tee`,tag:'48 HOUR DROP',price:price(`${t.id}-streak`,29,39),edition:'LIMITED',scope:'meme',collection:'MEME DROP',memeText:'KEEP IT ROLLING',memeSub:`${t.streak} AND COUNTING`,description:`A blink-and-you-miss-it shirt celebrating the current ${t.streak} heater.`,rarity:'LIMITED',stock:stock(`${t.id}-streak`,8,64)});
     if(x.approval<38) add({id:`${t.id}-pain`,team:t,type:'TEE',name:`${t.abbr} “I SURVIVED THIS WEEK” Tee`,tag:'FAN THERAPY',price:32,edition:'MEME',scope:'meme',collection:'MEME DROP',memeText:'I SURVIVED THIS WEEK',memeSub:`${t.abbr} BASEBALL`,description:'For the fanbase that has seen enough and will absolutely be back tomorrow.',rarity:'LIMITED'});
 
     const pic=playoffPicture.find(p=>p.league===t.league);
     const ps=pic?getPostseasonStatus(t,pic):null;
     if(['z','y','w','x'].includes(ps?.marker)){
-      add({id:`${t.id}-post-cap`,team:t,type:'CAP',name:`${t.abbr} Postseason Locker Room Cap`,tag:'POSTSEASON',price:42,edition:ps.marker==='z'?'#1 SEED':ps.marker==='y'?'DIVISION CHAMPS':ps.marker==='w'?'WILD CARD':'PLAYOFFS',scope:'postseason',collection:'POSTSEASON',description:'October-style cap with metallic postseason side patch and locker-room color treatment.',rarity:'SEASONAL',stock:stock(`${t.id}-post-cap`,20,110)});
-      add({id:`${t.id}-post-hoodie`,team:t,type:'HOODIE',name:`${t.abbr} Postseason Bound Hoodie`,tag:'OCTOBER COLLECTION',price:72,edition:'POSTSEASON',scope:'postseason',collection:'POSTSEASON',description:'Heavyweight postseason hoodie made for nervous scoreboard watching.',rarity:'SEASONAL'});
+      const postPalette=fanCollections(t.abbr,{includePost:true}).find(l=>l.mode==='post')?.palette;
+      add({id:`${t.id}-post-cap`,team:t,palette:postPalette,type:'CAP',name:`${t.abbr} Postseason Locker Room Cap`,tag:'POSTSEASON',price:42,edition:ps.marker==='z'?'#1 SEED':ps.marker==='y'?'DIVISION CHAMPS':ps.marker==='w'?'WILD CARD':'PLAYOFFS',scope:'postseason',collection:'POSTSEASON',description:'October-style cap with metallic postseason side patch and locker-room color treatment.',rarity:'SEASONAL',stock:stock(`${t.id}-post-cap`,20,110)});
+      add({id:`${t.id}-post-hoodie`,team:t,palette:postPalette,type:'HOODIE',name:`${t.abbr} Postseason Bound Hoodie`,tag:'OCTOBER COLLECTION',price:72,edition:'POSTSEASON',scope:'postseason',collection:'POSTSEASON',description:'Heavyweight postseason hoodie made for nervous scoreboard watching.',rarity:'SEASONAL'});
     }
   });
 
