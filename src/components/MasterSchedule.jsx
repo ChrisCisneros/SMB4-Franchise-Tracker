@@ -2,7 +2,7 @@ import HistoryCheck from './HistoryCheck'
 import {protectedCalendarGames} from '../utils/seasonCalendarUtils'
 import React,{useMemo,useState,useRef} from 'react'
 import {dayLabel,makeLeaguePlan,scheduleSettings,includesClub} from '../utils/leagueSchedule'
-import {insertBatch,keyOf} from '../utils/masterOrder'
+import {insertBatch,keyOf,correctListedMatchup} from '../utils/masterOrder'
 import {GAME_NIGHT_BANK} from '../utils/gameNightUtils'
 import {getTeamColorsByAbbr} from '../config/teamColors'
 import './MasterSchedule.css'
@@ -12,12 +12,26 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
  const [night,setNight]=useState(g.promo||'')
  const [to,setTo]=useState(g.position),[day,date]=useState(pref.day??''),[promo,event]=useState(pref.promo??'auto'),[time,clock]=useState(pref.time||'')
  const [away,visiting]=useState(''),[home,hosting]=useState(''),[innings,inn]=useState(''),[walkoff,walk]=useState(false)
+ const [awayClub,setAwayClub]=useState(g.a),[homeClub,setHomeClub]=useState(g.h)
+ const editableTeams=g.kind==='Listed'&&!g.f&&!g.num
+ const teamsChanged=editableTeams&&(awayClub!==g.a||homeClub!==g.h)
+ const teamPending=editableTeams&&ctx.data.dailyResultsRows.some(r=>!r.applied&&(r.fixture?.masterKey===key||(r.awayTeamId===g.a&&r.homeTeamId===g.h)))
+ const teamError=teamsChanged?(awayClub===homeClub?'Choose two different teams.':teamPending?'Clear the loaded Daily Results row for this game before correcting its teams.':''):''
  const legacy=g.f&&!g.num&&!Number.isInteger(g.f.leagueSlot)
  const canScore=!g.num&&!g.f&&g.d>=0&&plan.by.get(g.a).dates[g.d].every(r=>r===g||r.f||r.position>g.position)
  const pending=ctx.data.dailyResultsRows.some(r=>r.fixture?.masterKey===key||(r.awayTeamId===g.a&&r.homeTeamId===g.h))
  const row={awayTeamId:g.a,homeTeamId:g.h,awayScore:away,homeScore:home,walkoff,innings,inningsKnown:!!innings,masterKey:key,season:ctx.data.activeSeasonName,d:g.d}
  const valid=ctx.getDailyRowIssue(row,[row])==='ready'
+ function saveTeams(){
+  if(!teamsChanged||teamError||busy)return
+  try{
+   const next=correctListedMatchup(settings,g,ctx.teams,plan.anchor,awayClub,homeClub)
+   // Freeze the visible order even if the old saved list only had partial ordering.
+   save({...next,order:plan.master.map(keyOf)},false,{}, {keepEditor:true,preservePublished:true})
+  }catch(error){window.alert(error.message)}
+ }
  function change(){
+  if(teamsChanged)return
   const edit={}
   if(day!=='')edit.day=Number(day)
   if(!g.f){
@@ -41,6 +55,14 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
  {g.f&&<small>Final locked · Moving only changes the list</small>}
  {g.num&&<button onClick={openCalendar}>Edit {plan.by.get(plan.anchor).t.abbr} dates & promotions</button>}
  </div>
+ {editableTeams&&<div className="ms-team-correction" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,margin:'10px 0'}}>
+ <label>Away team <select aria-label="Correct away team" value={awayClub} disabled={busy||!ctx.controlsUnlocked} onChange={e=>setAwayClub(e.target.value)}>{ctx.numberedTeams.filter(t=>t.id!==plan.anchor).map(t=><option key={t.id} value={t.id}>{t.abbr} · {t.city} {t.name}</option>)}</select></label>
+ <span>@</span>
+ <label>Home team <select aria-label="Correct home team" value={homeClub} disabled={busy||!ctx.controlsUnlocked} onChange={e=>setHomeClub(e.target.value)}>{ctx.numberedTeams.filter(t=>t.id!==plan.anchor).map(t=><option key={t.id} value={t.id}>{t.abbr} · {t.city} {t.name}</option>)}</select></label>
+ <button type="button" className="ms-gold" disabled={busy||!ctx.controlsUnlocked||!teamsChanged||!!teamError} onClick={saveTeams}>Save teams</button>
+ {teamError&&<small role="alert">{teamError}</small>}
+ <small style={{flexBasis:'100%'}}>Correct the matchup in place. Game #{g.position} stays in the list; automatic dates may adjust.</small>
+ </div>}
  {(g.kind==='Listed'||legacy)&&<div>
  <select aria-label="Game date" value={day} onChange={e=>date(e.target.value)}>
  <option value="">{legacy?'Use history setting':'Automatic date'}</option>
@@ -50,7 +72,7 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
  <select aria-label="Promotion" value={promo} onChange={e=>event(e.target.value)}>
  <option value="auto">Automatic promotion</option><option value="">No promotion</option>
  {GAME_NIGHT_BANK.map(p=><option key={p.id} value={p.name}>{p.name}</option>)}</select></>}
- <button disabled={busy} onClick={change}>Save game</button>
+ <button disabled={busy||teamsChanged} onClick={change}>Save game</button>
  {!legacy&&<button disabled={busy} onClick={remove}>Remove</button>}
  </div>}
  {!!g.num&&!g.f&&g.num>protectedCalendarGames(ctx.data,ctx.teams)&&<div>
@@ -69,7 +91,7 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
  <input aria-label="Home runs" type="number" min="0" value={home} placeholder={plan.by.get(g.h).t.abbr} onChange={e=>hosting(e.target.value)}/>
  <input aria-label="Innings" type="number" min="1" max="30" value={innings} placeholder="Inn." onChange={e=>inn(e.target.value)}/>
  <label><input type="checkbox" checked={walkoff} onChange={e=>walk(e.target.checked)}/>Walk-off</label>
- <button disabled={busy||!valid} onClick={()=>{if(window.confirm('Apply '+plan.by.get(g.a).t.abbr+' '+away+' at '+plan.by.get(g.h).t.abbr+' '+home+' to the standings?'))ctx.applyDailyResults({masterResult:row})}}>Record final</button>
+ <button disabled={busy||!valid||teamsChanged} onClick={()=>{if(window.confirm('Apply '+plan.by.get(g.a).t.abbr+' '+away+' at '+plan.by.get(g.h).t.abbr+' '+home+' to the standings?'))ctx.applyDailyResults({masterResult:row})}}>Record final</button>
  </div>)}
  </div>
 }
@@ -118,10 +140,10 @@ export default function MasterSchedule({ctx,openCalendar}){
  const count=rows.filter(g=>g.f).length
  const code=id=>plan.by.get(id)?.t.abbr||'?'
  const visible=rows.filter(g=>(!filter||includesClub(g,filter))&&(status==='all'||(status==='final'?g.f:status==='undated'?g.d<0:!g.f)))
- async function save(next,restoring=false,patch={}){
+ async function save(next,restoring=false,patch={},options={}){
   if(!ctx.controlsUnlocked||saving.current)return false
   const leaguePlan={...next,season:data.activeSeasonName}
-  if(!restoring)delete leaguePlan.published
+  if(!restoring&&!options.preservePublished)delete leaguePlan.published
   saving.current=true;lock(true);report('Saving…')
   try{
    const extras={...data.leagueExtras,...patch,leaguePlan}
@@ -129,7 +151,7 @@ export default function MasterSchedule({ctx,openCalendar}){
    if(!await ctx.syncLeagueExtrasToFirebase(extras))throw Error()
    remember(old=>restoring?old.slice(1):patch.gameNightSchedule?[]:[{settings,finals:count},...old].slice(0,8))
    ctx.setData(prev=>({...prev,leagueExtras:{...prev.leagueExtras,...patch,leaguePlan}}))
-   report('Saved · calendars updated');edit('')
+   report(options.keepEditor?'Teams corrected · game number kept · calendars updated':'Saved · calendars updated');if(!options.keepEditor)edit('')
    return true
   }catch{report('Sync failed. Check the connection and reload before editing.');return false}
   finally{saving.current=false;lock(false)}
@@ -173,7 +195,7 @@ export default function MasterSchedule({ctx,openCalendar}){
  </div>
  <label><input disabled={busy} type="checkbox" checked={!!settings.estimatePast} onChange={e=>save({...settings,estimatePast:e.target.checked})}/> Estimate missing dates for older finals</label>
  {plan.issues.length>0&&<details><summary>Schedule checks · {plan.issues.length}</summary>{plan.issues.map((v,i)=><p key={i}>{v}</p>)}</details>}
- <p>Drag rows or open a matchup to move it, change its date, select a promotion or record a score. Use + to insert above a row.</p>
+ <p>Drag rows or open a matchup to move it, correct its teams, change its date, select a promotion or record a score. Use + to insert above a row.</p>
  <div className="ms-scroll" ref={list}>
  {visible.map(g=>{
   const key=keyOf(g)

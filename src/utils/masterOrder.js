@@ -134,3 +134,18 @@ export function insertBatch(rows,raw,teams,anchor,at,reuse){
  if(over)throw Error(over.abbr+' would exceed 40 games. Check repeat series and the insertion point.')
  return {order:result.map(keyOf),added,linked,next:at+incoming.length}
 }
+
+// Correct an unplayed list row in place; its identity and order never change.
+export function correctListedMatchup(settings,game,teams,anchor,a,h){
+ const key=keyOf(game),entries=settings.entries||[]
+ if(game.f||game.num||game.kind!=='Listed'||!entries.some(e=>e.id===key))throw Error('Only unplayed listed games can be corrected here.')
+ const valid=new Set(teams.map(t=>t.id))
+ if(!valid.has(a)||!valid.has(h)||a===h)throw Error('Choose two different teams.')
+ if(a===anchor||h===anchor)throw Error('Games involving the calendar club must be changed in Calendars.')
+ if(a===game.a&&h===game.h)return settings
+ const next={...settings,entries:entries.map(e=>e.id===key?{...e,a,h}:e)}
+ // Keep other published dates stable; the changed pairing must find a legal date.
+ // A manual date, time or promotion (settings.edits) remains attached to the row.
+ if(Array.isArray(settings.published))next.published=settings.published.filter(row=>row[0]!==key)
+ return next
+}
