@@ -29,7 +29,6 @@ import BracketPage from "./pages/BracketPage";
 import StandingsPage from "./pages/StandingsPage";
 import QuickPage from "./pages/QuickPage";
 import HistoryPage from "./pages/HistoryPage";
-import LeagueRecordsPage from "./pages/LeagueRecordsPage";
 import NewsPage from "./pages/NewsPage";
 import V4CenterPage from "./pages/V4CenterPage";
 import FandomPage from "./pages/FandomPage";
@@ -598,7 +597,7 @@ useEffect(() => {
     setData(prev => {
       const game=prev.currentGame;
       if (!game?.homeTeamId || !game?.awayTeamId || !['Live','Delay'].includes(game.status)) return prev;
-      const next=makeSafeGame({...game,status:reason?'Delay':'Live',delayReason:reason||''});
+      const next=makeSafeGame({...game,status:reason?'Delay':'Live',delayReason:reason||'',fieldState:{...game.fieldState,interruptionAt:reason?(game.status==='Delay'&&game.delayReason===reason&&game.fieldState?.interruptionAt?game.fieldState.interruptionAt:Date.now()):0}});
       Object.assign(next,appendReport(game,next));
       syncCurrentGameToFirebase(next);
       return {...prev,currentGame:next};
@@ -1882,8 +1881,7 @@ const dashboardStories = [
   <button className={`nav-core nav-bracket ${page === "bracket" ? "active" : ""}`} onClick={() => setPage("bracket")}>Postseason</button>
   <button className={`nav-core nav-league ${page === "league" ? "active" : ""}`} onClick={() => setPage("league")}>League Almanac</button>
   <button className={`nav-core nav-history ${page === "history" ? "active" : ""}`} onClick={() => setPage("history")}>History</button>
-  <button className={`nav-core nav-records ${page === "records" ? "active" : ""}`} onClick={() => setPage("records")}>Hall of Records</button>
-  <button className={`nav-core ${page === "commissioner" ? "active" : ""}`} onClick={()=>setPage("commissioner")}>NMLB Official</button>
+  <button className={`nav-core ${["commissioner","records","official-glory","official-milestones"].includes(page) ? "active" : ""}`} onClick={()=>setPage("commissioner")}>NMLB Official</button>
   {controlsUnlocked && <button className={`nav-core nav-office ${page === "office" ? "active" : ""}`} onClick={() => setPage("office")}>NMLB Office</button>}
 </nav>
 <Checkpoints enabled={controlsUnlocked} data={data}/><NetworkCommercial ads={globalCommercials} onNavigate={setPage}/>
@@ -1914,7 +1912,7 @@ const dashboardStories = [
 
 
      {page === "calendar" && <FandomPage key="calendar" ctx={{...pageContext,initialFanTab:'calendar'}}/>}
-      {page === "commissioner" && <CommissionerHome ctx={pageContext}/>}
+      {["commissioner","records","official-glory","official-milestones"].includes(page) && <CommissionerHome key={page} ctx={pageContext} initialTab={page==="records"?"records":page==="official-glory"?"glory":page==="official-milestones"?"milestones":"lobby"}/>}
       {page === "franchises" && <FranchiseLife ctx={pageContext}/>}
       {page === "life" && <><LeagueStation ctx={pageContext}/><details><summary>League pulse and franchise archive</summary><LeaguePulseDesk ctx={pageContext}/><HistoryFeed ctx={pageContext}/><FranchiseLife ctx={pageContext}/></details></>}
       {["merch","official-merch"].includes(page) && <FandomPage key={page} ctx={{...pageContext,initialFanTab:'merch',initialMerchScope:page==='official-merch'?'league':'team'}}/>}
@@ -1932,7 +1930,6 @@ const dashboardStories = [
 
       {page === "operations" && <OperationsCenter ctx={pageContext}/> }
       {page === "history" && <HistoryPage ctx={pageContext} />}
-      {page === "records" && <LeagueRecordsPage ctx={pageContext} />}
       {page === "news" && <NetworkHome ctx={pageContext} />}
       {page === "v4" && <V4CenterPage ctx={pageContext} />}
       {page === "fandom" && <FandomPage ctx={pageContext} />}

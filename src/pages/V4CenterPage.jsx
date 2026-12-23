@@ -37,9 +37,11 @@ function Meter({value,label}){const n=Math.max(0,Math.min(100,Number(value||0)))
 function TeamChip({team}){const c=getTeamColorsByAbbr(team?.abbr);return <span className="v4-team-chip" style={{'--v4-team':c.main,'--v4-border':c.border}}><i/>{team?.abbr||'TBD'}</span>}
 function SectionTitle({kicker,title,detail,action}){return <div className="v4-section-title"><div><small>{kicker}</small><h3>{title}</h3>{detail&&<p>{detail}</p>}</div>{action}</div>}
 
-export default function V4CenterPage({ctx}){
+export default function V4CenterPage({ctx,officialSection}){
   const {data,teams,playoffPicture,currentGame,controlsUnlocked,setData,syncLeagueExtrasToFirebase,syncGamesToFirebase,syncTeamsToFirebase,syncLastFinalGameToFirebase}=ctx;
-  const [tab,setTab]=useState('intelligence');
+  const [centerTab,setCenterTab]=useState('intelligence');
+  const tab=officialSection||centerTab;
+  const setTab=id=>{if(id==='museum')ctx.setPage('official-glory');else if(id==='records')ctx.setPage('official-milestones');else setCenterTab(id);};
   const [selectedTeamId,setSelectedTeamId]=useState(teams[0]?.id||'');
   const [ceremonyId,setCeremonyId]=useState('');
   const [inspectedHardware,setInspectedHardware]=useState(null);
@@ -218,12 +220,12 @@ export default function V4CenterPage({ctx}){
   });
 
   return <div className={`v4-page nmlb64-center-page tab-${tab}`}>
-    <section className="nmlb64-center-hero">
-      <div><div className="v4-kicker">NMLB · LEAGUE HEADQUARTERS</div><h1>NMLB Center</h1><p>The brain of Nicky's Major League Baseball: intelligence, stories, awards, records, culture, history and preserved snapshots of exactly what the league felt like.</p><div className="nmlb64-culture-tags"><span>{nmlbNarrative.era}</span><span>{isPostseason?'POSTSEASON LIVE':`WEEK ${culture.week}`}</span><span>{culture.predictions.phase.label}</span><span>{theme}</span></div><button type="button" className="theme-lab-quick-launch" onClick={()=>setTab('theme')}>Open Theme Lab</button></div>
+    {!officialSection&&<><section className="nmlb64-center-hero">
+      <div><div className="v4-kicker">NMLB · LEAGUE CENTER</div><h1>NMLB Center</h1><p>The brain of Nicky's Major League Baseball: intelligence, stories, awards, records, culture, history and preserved snapshots of exactly what the league felt like.</p><div className="nmlb64-culture-tags"><span>{nmlbNarrative.era}</span><span>{isPostseason?'POSTSEASON LIVE':`WEEK ${culture.week}`}</span><span>{culture.predictions.phase.label}</span><span>{theme}</span></div><button type="button" className="theme-lab-quick-launch" onClick={()=>setTab('theme')}>Open Theme Lab</button></div>
       <div className="nmlb64-center-pulse"><div><span>POWER #1</span><strong>{nmlbPower[0]?.team?.abbr||'—'}</strong></div><div><span>POWER INDEX</span><strong>{nmlbPower[0]?.score||0}</strong></div><div><span>STORED GAMES</span><strong>{(data.games||[]).length}</strong></div><div><span>ARCHIVED SEASONS</span><strong>{(data.seasonHistory||[]).length}</strong></div></div>
     </section>
     <section className="card v424-global-search"><div><small>GLOBAL LEAGUE SEARCH</small><input value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} placeholder="Search Cain, Season 3, SF vs LAD, 50th homer..."/></div>{searchResults.length>0&&<div className="v424-search-results">{searchResults.map(r=><button type="button" key={r.id} onClick={()=>{if(r.teamId)setSelectedTeamId(r.teamId);setTab(r.tab||'intelligence');setGlobalSearch('')}}><span>{r.type}</span><strong>{r.title}</strong><small>{r.detail}</small></button>)}</div>}</section>
-    <nav className="v4-tabbar nmlb64-center-tabs">{TABS.map(([id,label])=><button className={tab===id?'active':''} key={id} onClick={()=>setTab(id)}>{label}</button>)}</nav>
+    <nav className="v4-tabbar nmlb64-center-tabs">{TABS.filter(([id])=>!['museum','records'].includes(id)).map(([id,label])=><button className={tab===id?'active':''} key={id} onClick={()=>setTab(id)}>{label}</button>)}</nav></>}
 
     {tab==='intelligence'&&<div className="v4-stack"><LeaguePulseDesk ctx={ctx}/>
       {editorialPhase(data,teams).race&&<section className="card v65-center-command"><SectionTitle kicker="FINAL WEEK COMMAND" title={v65Command.selectionReady?'Selection Show Ready':`${v65Command.claimed}/${v65Command.totalSpots} Postseason Spots Claimed`} detail={v65Command.unresolved?`${v65Command.unresolved} spots remain unresolved. Race events are preserved when games finalize.`:'The postseason field is mathematically complete.'}/><div className="v65-center-grid"><div><small>LEAGUE PULSE</small><strong>{v65Pulse.leagueMood}</strong><span>{v65Pulse.hottestStory}</span></div><div><small>PRESSURE CLUB</small><strong>{v65Command.pressure[0]?.team?.abbr||'—'}</strong><span>{v65Command.pressure[0]?.label||'No immediate pressure point'}</span></div><div><small>OCTOBER READY</small><strong>{v65Ready[0]?.team?.abbr||'—'} · {v65Ready[0]?.readiness||0}%</strong><span>{v65Ready[0]?.label||'Race forming'}</span></div><div><small>WEEKLY RITUAL</small><strong>{v65Rituals[0]?.value||'—'}</strong><span>{v65Rituals[0]?.label}</span></div></div>{v65Command.events.length>0&&<div className="v65-event-ledger">{v65Command.events.slice(0,6).map(e=><span key={e.id}><b>{e.teamAbbr}</b><strong>{e.label}</strong><em>{e.headline}</em></span>)}</div>}</section>}

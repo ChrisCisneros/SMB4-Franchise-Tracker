@@ -170,7 +170,7 @@ export function paintPark(layout,plan,sky,home,colors){
 }
 
 export function drawBallparkScene(c,scene){
- const {layout,base,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
+ const {situational,layout,base,plan,game,ops,palette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
   eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,holidayTrivia,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
  c.drawImage(base,0,0);
  const {board,gate,plaza,concourse}=layout;
@@ -253,20 +253,23 @@ export function drawBallparkScene(c,scene){
   const triggered=Boolean(activeEvent)&&((activeEvent.side===seat.side)||(activeEvent.side==null&&near))&&seat.look%5!==0;
   const applauding=raffleSeat&&raffleAge>=22000&&raffleAge<30000&&seat.section===raffleSeat.section&&Math.abs(seat.c-raffleSeat.c)<3;
   const onCamera=cameraIds.has(seat.i);
-  const wave=(onCamera&&beat>=1600)||triggered||applauding||(hit&&seat.side===hitter&&seat.look%8===0);
+  const result=atmosphere?.result,finalAge=game.ballparkFinalAt?Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt)):Infinity;
+  const celebratingResult=effects&&result&&finalAge<result.duration&&seat.side===result.winner&&seat.look%(result.level>=3?9:3)!==0;
+  const standing=effects&&atmosphere?.standing&&seat.look%10!==0;
+  const wave=(onCamera&&beat>=1600)||triggered||applauding||celebratingResult||(standing&&seat.look%3!==0)||(hit&&seat.side===hitter&&seat.look%8===0);
   const localTradition=!wave&&tradition&&(/OUT$/.test(tradition)?seat.look%10!==0:seat.side==='home')?traditionPose(tradition,clock,seat):null;
   const up=signs&&cells.ids.has(seat.i)?mosaicLift(mosaicAge,seat,reduced):0;
   const free=!wave&&!localTradition&&up<=0;
   const phase=(clock+crowdHash(`idle:${seat.i}`)%31000)%(17000+seat.look%14000);
-  const idle=free&&!reduced&&phase<6500;
+  const idle=free&&!reduced&&!standing&&phase<6500+(atmosphere?.stakes?.boost||0)*85;
   const mode=crowdHash(`gesture:${seat.i}:${Math.floor((clock+crowdHash(`idle:${seat.i}`)%31000)/(17000+seat.look%14000))}`)%5;
   const idleClap=idle&&mode===0;
   const cheer=idle&&mode===1;
   const mealAge=clock-(meals?.get(seat.i)??clock);
   const eating=free&&carry?.has(seat.i)&&mealAge%7600<2500;
   const scooch=reduced?0:Math.max(0,...(rowTrips.get(`${seat.section}:${seat.r}`)||[]).map(p=>ease(1-Math.hypot(p.x-point.x,p.y-point.y)/25)));
-  const sad=free&&stillPlaying&&['strikeout','out'].includes(recent?.type)&&seat.side===hitter&&seat.look%7===0;
-  pose(seat,point,{stand:scooch?4*scooch:wave?5:cheer?3:idle&&mode===4?2:0,
+  const sad=free&&((stillPlaying&&['strikeout','out','calledstrikeout'].includes(recent?.type)&&seat.side===hitter&&seat.look%7===0)||(result&&finalAge<result.duration&&seat.side===result.loser&&seat.look%(result.level>=3?3:7)===0));
+  pose(seat,point,{stand:scooch?4*scooch:wave?5:standing?5:cheer?3:idle&&mode===4?2:0,
    sway:scooch?2.5*scooch:idle?Math.sin(clock/430+seat.i)*1.3:0,
    arms:wave||cheer?7+(reduced?0:Math.sin(clock/170+seat.i)*4):idleClap?3:0,
    clap:idleClap?.5+Math.sin(clock/145+seat.i)*.45:null,
@@ -341,6 +344,10 @@ export function drawBallparkScene(c,scene){
    }
   }
  }
+ const resultFx=atmosphere?.result,fxAge=game.ballparkFinalAt?Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt)):Infinity;
+ if(effects&&!reduced&&resultFx?.homeCelebrate&&resultFx.level>=3&&fxAge<Math.min(36000,resultFx.duration)){
+  for(let i=0;i<64;i++){const x=(i*173+Math.sin(clock/1300+i)*17+1200)%1200,y=32+(i*61+clock*(.025+i%5*.008))%300;c.save();c.translate(x,y);c.rotate(clock/380+i);box(c,-2,-3,4,7,[palette.home.main,palette.home.alt,'#e9c56f'][i%3],0);c.restore();}
+ }
  for(const section of layout.sections){
   const label=layout.sectionSign(section);
   box(c,label.x-21,label.y-10,42,15,'#33434b',2);
@@ -363,7 +370,7 @@ export function drawBallparkScene(c,scene){
  }
  const boardEvent=homePresentation(activeEvent);
  const boardAnticipation=anticipation?.side==='home'?anticipation:null;
- drawJumbotron(c,{board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,holidayTrivia,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});
+ drawJumbotron(c,{situational,atmosphere,board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,holidayTrivia,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});
  drawAuxiliaryBoards(c,{scores,strikeouts,plan,game,clock,reduced,palette});
  if(sponsor&&!raffleBoard&&!activeEvent&&sponsor!==wallBrand?.name){box(c,board.x-75,board.y+65,150,16,'#26313b',2);words(c,sponsor,board.x,board.y+76,10,'#fff1d2',142);}
  const mounts=flagMounts(board,flags.length);

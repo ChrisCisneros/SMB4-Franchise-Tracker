@@ -171,6 +171,7 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
     ['SOCKS','NMLB Royal Purple Game Socks','CLUBHOUSE ESSENTIAL',24,'LEAGUE ISSUE'],
   ].forEach(([type,name,tag,pr,edition])=>add({id:`league-${type.toLowerCase()}`,team:leagueTeam,palette:leaguePalette,type,name,tag,price:pr,edition,scope:'league',collection:'LEAGUE SHOP',description:"Official NMLB league issue in royal purple, white and black.",rarity:type==='JACKET'?'PREMIUM':'CORE'}));
 
+  add({id:'league-diamond-hall-jersey',team:leagueTeam,palette:{...leaguePalette,alt:'#d6b56b',text:'#fff4d5'},type:'JERSEY',name:'NMLB Diamond Hall Heritage Jersey',tag:'DIAMOND HALL',price:108,edition:'HERITAGE',scope:'archive',collection:'DIAMOND HALL',description:'Official purple-and-gold heritage jersey celebrating the NMLB Diamond Hall.',rarity:'ARCHIVE',jerseyLabel:'DIAMOND HALL'});
   const currentSeasonNo=Number(String(data.activeSeasonName||'').match(/\d+/)?.[0])||1;
   const nextAnniversary=Math.ceil(currentSeasonNo/5)*5;
   if(nextAnniversary>=5&&(currentSeasonNo===nextAnniversary||(data.presentationOffseason&&currentSeasonNo===nextAnniversary-1))){
@@ -195,6 +196,7 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
       ['HOODIE',`${champ.abbr} ${seasonName} Championship Clubhouse Hoodie`,82,'CHAMPIONS VAULT'],
       ['TEE',`${champ.abbr} ${seasonName} Championship Parade Tee`,38,'CHAMPIONS VAULT'],
     ];
+    add({id:`champ-${index}-${champ.id}-JERSEY`,team:champ,type:'JERSEY',name:`${champ.abbr} ${seasonName} Diamond Hall Champions Jersey`,tag:'DIAMOND HALL',price:139,edition:'CHAMPIONS VAULT',scope:'championship',collection:'CHAMPIONS VAULT',season:seasonName,seasonCode:shortSeason,championshipLabel:'WORLD CHAMPIONS',description:`Commemorative jersey design honoring the recorded ${seasonName} champion.`,rarity:'ARCHIVE'});
     vault.forEach(([type,name,pr,edition],i)=>add({id:`champ-${index}-${champ.id}-${type}`,team:champ,type,name,tag:i<2?'WORLD SERIES CHAMPIONS':'CHAMPIONS ARCHIVE',price:pr,edition,scope:'championship',collection:'CHAMPIONS VAULT',season:seasonName,seasonCode:shortSeason,championshipLabel:'WORLD CHAMPIONS',pennantLabel:'WS CHAMPS',description:`Official-looking commemorative piece honoring ${champ.abbr}'s ${seasonName} championship run.`,rarity:i>=4?'NUMBERED':'ARCHIVE',stock:stock(`champ-${index}-${type}`,i>=4?4:12,i>=4?40:120)}));
 
     const leagueChamps=[['AL', bracket?.al?.lc?.winnerTeamId], ['NL', bracket?.nl?.lc?.winnerTeamId]];
@@ -207,11 +209,12 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
   });
 
   (data.leagueExtras?.retiredNumbers||[]).forEach(x=>{const team=teams.find(t=>t.abbr===x.teamAbbr);if(team){
-    add({id:`ret-${x.id}`,team,type:'FRAME',name:`${x.name} ${x.title} Retirement Shadowbox`,tag:'LEGENDS COLLECTION',price:185,edition:'RETIREMENT',scope:'archive',collection:'LEGENDS & ARCHIVE',description:'Framed retirement-night display with plaque, signature panel and team-color matting.',rarity:'NUMBERED',stock:stock(`ret-${x.id}`,6,48)});
-    add({id:`ret-ball-${x.id}`,team,type:'SIGNED BALL',name:`${x.name} Commemorative Signed Baseball`,tag:'LEGENDS COLLECTION',price:135,edition:'SIGNATURE',scope:'archive',collection:'LEGENDS & ARCHIVE',description:'Display ball celebrating a permanent place in franchise history.',rarity:'COLLECTOR'});
+    add({id:`ret-${x.id}`,team,type:'FRAME',name:`${x.name} ${x.title} Retirement Shadowbox`,tag:'LEGENDS COLLECTION',price:185,edition:'RETIREMENT',scope:'archive',collection:'DIAMOND HALL',description:'Framed retirement-night display with plaque, signature panel and team-color matting.',rarity:'NUMBERED',stock:stock(`ret-${x.id}`,6,48)});
+    add({id:`ret-ball-${x.id}`,team,type:'SIGNED BALL',name:`${x.name} Commemorative Signed Baseball`,tag:'LEGENDS COLLECTION',price:135,edition:'SIGNATURE',scope:'archive',collection:'DIAMOND HALL',description:'Display ball celebrating a permanent place in franchise history.',rarity:'COLLECTOR'});
   }});
 
-  return products;
+  // Normalize legacy branding at presentation time, retaining product IDs and saved records.
+  return products.map(p=>{const next={...p};for(const key of ['name','tag','edition','collection','description','memeText','memeSub','championshipLabel','pennantLabel','jerseyLabel'])if(typeof next[key]==='string')next[key]=next[key].replace(/cooperstown/gi,'Diamond Hall');return next;});
 }
 
 export function buildProgramming(pulse,now=new Date()){

@@ -1,3 +1,4 @@
+import {finalOutStand,gameResultEmotion} from './onFieldLife.js';
 import {legacyBreakProgram} from './legacyDay.js';
 import {seatingLayout,seatGeometry,awayClubBlock} from './venueLayout.js';
 // Presentation-only simulation. Never changes game or financial records.
@@ -39,7 +40,7 @@ export const tripPath=s=>[[s.x,s.y],[s.x,s.y-10],[aisleX(s),s.y-10],[aisleX(s),3
 export function pathLength(path){return path.slice(1).reduce((v,p,i)=>v+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0)}
 export function pointOnPath(path,t){let distance=clamp01(t)*pathLength(path);for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(distance<=l||i===path.length-1){const f=l?clamp01(distance/l):0;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,dx:b[0]-a[0],dy:b[1]-a[1]};}distance-=l;}return {x:path[0][0],y:path[0][1],dx:0,dy:0};}
 export function tripPose(trip,now){const t=Math.max(0,now-trip.started),duration=trip.duration,hold=trip.hold;if(t<duration)return {...pointOnPath(trip.path,ease(t/duration)),walking:true,visible:true,carrying:false};if(trip.oneWay)return {visible:false,done:true};if(t<duration+hold)return {visible:false,done:false};if(t<duration*2+hold)return {...pointOnPath([...trip.path].reverse(),ease((t-duration-hold)/duration)),walking:true,visible:true,carrying:trip.kind==='food'||trip.kind==='store'};return {visible:false,done:true};}
-export const entertainment=['FAN CAM','BEST SIGN','BALLPARK TRIVIA','MASCOT MOMENT','SMILE CAM','DANCE CAM','SPONSORED FAN CHALLENGE','FAN MESSAGE','LUCKY SEAT','FOOD OF THE DAY','ITEM OF THE DAY'];
+export const entertainment=['FAN CAM','BEST SIGN','BALLPARK TRIVIA','MASCOT MOMENT','SMILE CAM','DANCE CAM','SPONSORED FAN CHALLENGE','FAN MESSAGE','LUCKY SEAT','FOOD OF THE DAY','ITEM OF THE DAY','CAP SHUFFLE','ATTENDANCE TODAY'];
 export function breakProgram(plan,g,elapsed){
  if(!crowdBreak(g))return '';
  const phase=String(g.inningStatus||'');
@@ -63,9 +64,9 @@ export function crowdAtmosphere(plan={},g={},home={},away={}){
  const live=g.status==='Live',extras=live&&inning>9,close=live&&inning>=5&&margin<=2;
  const rivalry=Number(plan.rivalryHeat)>=45,pressure=Boolean(g.bases?.first&&g.bases?.second&&g.bases?.third);
  const h=Number(g.homeScore)||0,a=Number(g.awayScore)||0,batting=g.half==='Bottom'?'home':'away';
- const energy=Math.round(Math.min(100,24+(division?17:0)+(rivalry?15:0)+(plan.playoff?18:0)+(plan.world?10:0)+(extras?28:0)+(close?23:0)+(live&&pressure?14:0)-(live&&margin>=8?20:0)+(plan.promoName?8:0)));
- const label=extras?'EXTRA-INNING TENSION':close?'CLOSE GAME':rivalry?'RIVALRY NIGHT':division?'DIVISION SHOWDOWN':plan.world?'WORLD SERIES':plan.playoff?'POSTSEASON':energy>=55?'CROWD BUZZ':'BALLPARK BUZZ';
- return {energy,label,division,rivalry,extras,close,pressure:live&&pressure,batting,homeNervous:live&&pressure&&batting==='away',awayNervous:live&&pressure&&batting==='home',live,homeEnergy:Math.max(0,Math.min(100,energy+(h>a?10:h<a?-10:0)+(live&&pressure&&batting==='home'?12:0))),awayEnergy:Math.max(0,Math.min(100,energy+(a>h?10:a<h?-10:0)+(live&&pressure&&batting==='away'?12:0)))};
+ const energy=Math.round(Math.min(100,24+(division?17:0)+(rivalry?15:0)+(plan.playoff?18:0)+(plan.world?10:0)+(extras?28:0)+(close?23:0)+(live&&pressure?14:0)-(live&&margin>=8?20:0)+(plan.promoName?8:0)+(plan.stadiumStakes?.boost||0)+(finalOutStand(g)?15:0)));
+ const label=plan.stadiumStakes?.race?.boost>=20?plan.stadiumStakes.race.label:plan.stadiumStakes?.record?.boost>=12?plan.stadiumStakes.record.label:extras?'EXTRA-INNING TENSION':close?'CLOSE GAME':rivalry?'RIVALRY NIGHT':division?'DIVISION SHOWDOWN':plan.world?'WORLD SERIES':plan.playoff?'POSTSEASON':energy>=55?'CROWD BUZZ':'BALLPARK BUZZ';
+ return {energy,label,division,rivalry,extras,close,standing:finalOutStand(g),result:gameResultEmotion(g),stakes:plan.stadiumStakes||{},pressure:live&&pressure,batting,homeNervous:live&&pressure&&batting==='away',awayNervous:live&&pressure&&batting==='home',live,homeEnergy:Math.max(0,Math.min(100,energy+(h>a?10:h<a?-10:0)+(live&&pressure&&batting==='home'?12:0))),awayEnergy:Math.max(0,Math.min(100,energy+(a>h?10:a<h?-10:0)+(live&&pressure&&batting==='away'?12:0)))};
 }
 export function stadiumSky(start, fallback='day',game={}){
  if(game.dayClock&&Number.isFinite(game.dayClock.start)){const t=((game.dayClock.start+game.dayClock.seconds/60)%1440+1440)%1440;return t>=19*60||t<6*60?'night':t>=17*60?'sunset':'day';}const m=String(start||'').match(/^(\d{1,2}):(\d{2})$/);if(!m)return fallback;
