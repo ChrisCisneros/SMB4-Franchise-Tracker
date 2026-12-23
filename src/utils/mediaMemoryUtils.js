@@ -1,3 +1,4 @@
+import {worldFinals,rivalryEvidence} from './livingWorld';
 import {buildLeagueInsights} from './leagueIntelligence';
 import { buildFanUniverse, weeklyMediaPackage } from './fandomUtils';
 import { buildHeadToHead } from './historyUtils';
@@ -152,8 +153,8 @@ export function buildOnThisDateMoments(data={},teams=[]){
 }
 
 export function buildFanbaseGrudges(data={},teams=[]){
-  const archivedGames=(data.seasonHistory||[]).flatMap(s=>s?.games||[]);
-  const h2h=buildHeadToHead([...(data.games||[]),...archivedGames],teams,data.seasonHistory||[]);
+  const finals=worldFinals(data);
+  const h2h=buildHeadToHead(finals,teams,data.seasonHistory||[]);
   const byPair=new Map(h2h.map(r=>[[r.teamAId,r.teamBId].sort().join('|'),r]));
   const rows=[];
   for(let i=0;i<teams.length;i++)for(let j=i+1;j<teams.length;j++){
@@ -163,12 +164,12 @@ export function buildFanbaseGrudges(data={},teams=[]){
     const sameDivision=a.league===b.league&&a.division===b.division;
     const sameLeague=a.league===b.league;
     const close=r.games?1-Math.abs(safe(r.aWins)-safe(r.bWins))/Math.max(1,r.games):0;
-    const pairGames=[...(data.games||[]),...archivedGames].filter(g=>g?.status==='Final'&&[g.awayTeamId,g.homeTeamId].includes(a.id)&&[g.awayTeamId,g.homeTeamId].includes(b.id));
+    const pairGames=finals.filter(g=>g?.status==='Final'&&[g.awayTeamId,g.homeTeamId].includes(a.id)&&[g.awayTeamId,g.homeTeamId].includes(b.id));
     const blowouts=pairGames.filter(g=>Math.abs(safe(g.awayScore)-safe(g.homeScore))>=8);
     const severeBlowouts=pairGames.filter(g=>Math.abs(safe(g.awayScore)-safe(g.homeScore))>=12);
     const maxMargin=pairGames.reduce((m,g)=>Math.max(m,Math.abs(safe(g.awayScore)-safe(g.homeScore))),0);
     const humiliation=blowouts.length*6+severeBlowouts.length*10+Math.max(0,maxMargin-10)*1.2;
-    const meetingHeat=safe(r.games)*7+safe(r.postseasonGames)*20+close*(r.games?22:0)+humiliation;
+    const meetingHeat=rivalryEvidence(pairGames).points+close*(r.games?10:0)+humiliation;
     const structural=sameDivision?30:sameLeague?14:5;
     const streakSpice=(String(a.streak||'').startsWith('W')||String(b.streak||'').startsWith('W'))?3:0;
     const intensity=Math.min(100,Math.round(structural+meetingHeat+streakSpice));

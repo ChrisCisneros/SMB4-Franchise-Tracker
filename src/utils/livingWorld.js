@@ -11,7 +11,23 @@ export function worldFinals(data){const seen=new Set();return [...(data.games||[
 export function fanAttends(fan,g,teamId){if(g.homeTeamId===teamId)return fan.role==='Diehard'||fan.role==='Season ticket holder'||worldHash(`${fan.id}:${g.id}:home`)%5!==0;return g.awayTeamId===teamId&&fan.role==='Traveler'&&worldHash(`${fan.id}:${g.id}:road`)%3===0;}
 export function fanJourneys(finals,team,season){const games=finals.filter(g=>(g.seasonName||season)===season&&(g.homeTeamId===team.id||g.awayTeamId===team.id));return Array.from({length:SUPPORTER_COUNT},(_,i)=>{const fan=fanIdentity(team.id,i),visits=games.filter(g=>fanAttends(fan,g,team.id)),parks=[...new Set(visits.map(g=>g.homeTeamId))],gifts=visits.filter(g=>Number(g.operations?.giveaways)>0&&worldHash(`${fan.id}:${g.id}:gift`)%3===0).map(g=>g.operations?.plan?.promoName||g.promotion?.name||'Game-day giveaway');return {...fan,visits:visits.length,parks,gifts,homeVisits:visits.filter(g=>g.homeTeamId===team.id).length,goal:fan.role==='Traveler'?30:fan.role==='Collector'?10:20,progress:fan.role==='Traveler'?parks.length:fan.role==='Collector'?gifts.length:visits.length};});}
 export function ownerProfile(team){const h=worldHash(`${team.id}:owner`);const styles=['Patient builder','Win-now ownership','Community first','Financial steward'];return {name:`${first[h%12]} ${last[Math.floor(h/12)%12]}`,style:styles[h%4],patience:[12,-8,7,0][h%4]};}
-export function rivalryRows(finals,teamId){const rows=new Map();for(const g of finals){if(g.homeTeamId!==teamId&&g.awayTeamId!==teamId)continue;const id=g.homeTeamId===teamId?g.awayTeamId:g.homeTeamId;const r=rows.get(id)||{id,games:0,playoffs:0,close:0};r.games++;if(g.gameType==='playoff')r.playoffs++;if(Math.abs(Number(g.homeScore)-Number(g.awayScore))<=2)r.close++;rows.set(id,r);}return [...rows.values()].map(r=>({...r,heat:Math.min(100,r.games*2+r.playoffs*6+r.close*2)})).sort((a,b)=>b.heat-a.heat);}
+// Shared rivalry evidence; derived from saved finals, never incremented on render.
+export function rivalryEvidence(games=[]){
+ const r={games:0,playoffs:0,close:0,oneRun:0,extras:0,walkoffs:0,championships:0,points:0};
+ for(const g of games){if(g.status!=='Final'||g.homeScore==null||g.awayScore==null)continue;
+  const margin=Math.abs(Number(g.homeScore)-Number(g.awayScore));if(!Number.isFinite(margin)||margin===0)continue;
+  const playoff=g.gameType==='playoff',championship=playoff&&['finals','worldSeries'].includes(g.playoffSeriesId),extra=g.inningsKnown!==false&&Number(g.innings??g.inning)>9,walk=g.walkoffVerified===true&&g.walkoff===true;
+  r.games++;r.playoffs+=Number(playoff);r.championships+=Number(championship);r.close+=Number(margin<=2);r.oneRun+=Number(margin===1);r.extras+=Number(extra);r.walkoffs+=Number(walk);
+  r.points+=2+(margin<=2?2:0)+(margin===1?1:0)+(extra?2:0)+(walk?3:0)+(playoff?6:0)+(championship?4:0);
+ }
+ return {...r,heat:Math.min(100,r.points)};
+}
+export function rivalryRows(finals,teamId){const rows=new Map();for(const g of finals){if(g.homeTeamId!==teamId&&g.awayTeamId!==teamId)continue;const id=g.homeTeamId===teamId?g.awayTeamId:g.homeTeamId;if(id===teamId)continue;const list=rows.get(id)||[];list.push(g);rows.set(id,list);}return [...rows].map(([id,list])=>({id,...rivalryEvidence(list)})).filter(r=>r.games).sort((a,b)=>b.points-a.points||b.games-a.games||String(a.id).localeCompare(String(b.id)));}
+export function leagueRivalries(data,teams,season='all'){
+ const finals=worldFinals(data).filter(g=>season==='all'||(g.seasonName||data.activeSeasonName)===season);
+ const map=new Map(teams.map(t=>[t.id,t]));
+ return teams.flatMap(team=>rivalryRows(finals,team.id).filter(r=>String(team.id)<String(r.id)&&map.has(r.id)).map(r=>({...r,team,opponent:map.get(r.id)}))).sort((a,b)=>b.points-a.points||b.games-a.games);
+}
 export function clubExhibits(data,team){const e=data.leagueExtras||{};const career=(e.majorPlayerRecords||[]).filter(r=>r.teamAbbr===team.abbr||r.teamId===team.id).filter(r=>e.recordCategorySettings?.career?.[r.stat]!==false).map(r=>({...r,holder:r.playerName||r.holder||r.name,book:'career'}));const manual=Object.values(e.seasonRecordEntries||{}).filter(r=>r.teamAbbr===team.abbr||r.teamId===team.id).filter(r=>['career','season'].includes(r.book)&&e.recordCategorySettings?.[r.book]?.[r.stat]!==false);const seen=new Set();return [...career,...manual].filter(r=>{const k=JSON.stringify([r.book,r.stat,r.holder,r.value,r.season,r.phase||'regular']);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,30);}
 export function editionDates(events,season){return [...new Set(events.filter(e=>e.season===season).map(e=>e.date||'Undated'))].sort().reverse();}
 // Attendance milestones count only stored simulation ledgers, never estimates for missing games.

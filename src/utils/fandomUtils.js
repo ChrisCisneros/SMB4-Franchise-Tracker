@@ -1,3 +1,4 @@
+import {worldFinals,rivalryEvidence} from './livingWorld';
 import { buildV4TeamMetrics, personalityForMetric } from './v4Utils';
 import { buildHeadToHead } from './historyUtils';
 import { getPostseasonStatus } from './standingsUtils';
@@ -28,7 +29,7 @@ function priorSeasonTeam(history,teamId){
 export function buildFanUniverse(data={},teams=[],playoffPicture=[]){
   const metrics=buildV4TeamMetrics(data,teams,playoffPicture);
   const history=data.seasonHistory||[];
-  const games=(data.games||[]).filter(g=>g?.status==='Final');
+  const games=worldFinals(data);
   const h2h=buildHeadToHead(games,teams,history);
   const teamStates=metrics.map(m=>{
     const prior=priorSeasonTeam(history,m.team.id);
@@ -44,7 +45,7 @@ export function buildFanUniverse(data={},teams=[],playoffPicture=[]){
     const atmosphere=heat>=82?'ELECTRIC':heat>=68?'PACKED HOUSE':heat>=52?'LOUD':heat>=36?'GOOD CROWD':'QUIET';
     return {...m,expected,actual,hype,approval,bandwagon,marketHeat:heat,mood,atmosphere,personality:personalityForMetric(m),history:historyRow};
   });
-  const rivalryRows=h2h.map(r=>{const close=r.games?1-Math.abs(r.teamAWins-r.teamBWins)/r.games:0;const heat=clamp(r.games*7+r.postseasonGames*15+close*20);return {...r,heat,label:heat>=80?'BLOOD FEUD':heat>=60?'HEATED':heat>=40?'RIVALRY':'FAMILIAR FOES'};}).sort((a,b)=>b.heat-a.heat);
+  const rivalryRows=h2h.map(r=>{const evidence=rivalryEvidence(r.meetings);const heat=evidence.heat;return {...r,...evidence,heat,label:heat>=80?'BLOOD FEUD':heat>=60?'HEATED':heat>=40?'RIVALRY':'FAMILIAR FOES'};}).sort((a,b)=>b.heat-a.heat);
   const avgParity=teamStates.length?teamStates.reduce((s,x)=>s+Math.abs(x.actual-.5),0)/teamStates.length:0;
   const leagueMood=avgParity<.08?'ANYBODY CAN WIN':teamStates[0]?.actual>=.72?'CAN ANYONE STOP THEM?':'THE RACE IS ON';
   return {teamStates,rivalries:rivalryRows,leagueMood};

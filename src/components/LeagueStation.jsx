@@ -5,7 +5,7 @@ import {Fans} from './SupporterCard';
 import React,{useMemo,useState} from 'react';
 import {getAutonomyState,appointManager} from '../utils/autonomyEngine';
 import {fanBook} from '../utils/supporterLife';
-import {worldFinals,franchiseOwner,rivalryRows,worldHash} from '../utils/livingWorld';
+import {worldFinals,franchiseOwner,rivalryRows,worldHash,leagueRivalries} from '../utils/livingWorld';
 import {getTeamColorsByAbbr} from '../config/teamColors';
 import {trophiesFor} from '../utils/plazaProfiles';
 import {HeritageExhibits} from './LivingWorldDesk';
@@ -14,7 +14,7 @@ import './LeagueStation.css';
 
 const money=x=>Number(x||0).toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 const score=(g,teams)=>[g.awayTeamId,g.awayScore,'–',g.homeScore,g.homeTeamId].map((v,i)=>i===0||i===4?teams.find(t=>t.id===v)?.abbr||'?':v).join(' ');
-const tabs=['Today','Calendars','Museum','Front offices','Markets','Supporters','Heritage','Time Machine','Honors'];
+const tabs=['Today','Calendars','Museum','Front offices','Markets','Supporters','Heritage','Time Machine','Rivalries','Honors'];
 const allEvents=s=>[...new Map([...s.events,...s.moves].map(e=>[e.id,e])).values()];
 function Report({e,teams}){
  const t=teams.find(t=>t.id===e.teamId),h=worldHash(e.teamId);
@@ -137,6 +137,12 @@ function Honors({s,teams,data}){
  const rows=[['Manager • above expectations',manager?.x.name],['Business • profit',shop?.name],['Concession • reputation',food?.name],['Crowd • attendance',crowd?.operations?.plan?.parkName],['Giveaway • distribution',gift?.operations?.plan?.promoName],['Broadcast • drama',classic&&score(classic,teams)],['Rivalry • intensity',rival?.[0]],['Supporter • visits',fan?.name],['Supporter club • leading member',contenders.find(f=>f.count===fan?.count&&f.club!=='Independent')?.club]];
  return <><h2>Convention Center • Community honors</h2><p>Simulated leaders for {s.season}. Official awards remain with the commissioner.</p><CommunityStage rows={rows} season={s.season}/><div className="ls-grid">{rows.map(([k,v])=><article key={k}><small>{k}</small><h3>{v||'Race forming'}</h3></article>)}</div></>;
 }
+function RivalryCenter({data,teams,t}){
+ const [scope,setScope]=useState('all'),[clubOnly,setClubOnly]=useState(false);
+ const rows=useMemo(()=>leagueRivalries(data,teams,scope),[data.games,data.seasonHistory,data.activeSeasonName,teams,scope]);
+ const visible=clubOnly?rows.filter(r=>r.team.id===t.id||r.opponent.id===t.id):rows;
+ return <><h2>Rivalry Center</h2><p>Live standings of competitive relationships, calculated from recorded finals. Close games, extra innings, verified walk-offs and postseason meetings add intensity.</p><label>Season <select value={scope} onChange={e=>setScope(e.target.value)}><option value="all">All seasons</option>{[...new Set([data.activeSeasonName,...(data.seasonHistory||[]).map(a=>a.seasonName||a.name)].filter(Boolean))].map(season=><option key={season}>{season}</option>)}</select></label> <label><input type="checkbox" checked={clubOnly} onChange={e=>setClubOnly(e.target.checked)}/> Only {t.abbr} matchups</label><div className="ls-grid">{visible.map(r=><article key={r.team.id+':'+r.id}><small>{r.games} meetings · {r.heat>=80?'Heated':r.heat>=40?'Established':r.games>=2?'Developing':'First chapter'}</small><h3>{r.team.abbr} vs {r.opponent.abbr}</h3><strong>{r.heat}/100 intensity</strong><progress value={r.heat} max={100}/><p>{r.oneRun} one-run · {r.close} within two runs · {r.extras} extra innings · {r.walkoffs} verified walk-offs · {r.playoffs} postseason · {r.championships} championship games</p><small>{r.points} lifetime evidence points in selected scope</small></article>)}</div>{!visible.length&&<p>No recorded matchups for this selection.</p>}</>;
+}
 export default function LeagueStation({ctx}){
  const {data,teams}=ctx,[tab,set]=useState('Today'),[club,choose]=useState(''),[filter,show]=useState('All');
  const t=teams.find(v=>v.id===club)||teams.find(v=>v.abbr===(data.leagueExtras?.calendarAnchorTeamAbbr||'SF'))||teams[0];
@@ -170,6 +176,7 @@ export default function LeagueStation({ctx}){
  {tab==='Supporters'&&<Fans key={t.id} {...{data,t,teams,s}}/>}
  {tab==='Heritage'&&<Heritage {...{t,s,data,teams,finals}}/>}
  {tab==='Time Machine'&&<Archive {...{data,teams}}/>}
+ {tab==='Rivalries'&&<RivalryCenter {...{data,teams,t}}/>}
  {tab==='Honors'&&<><OrganizationalHonors ctx={ctx}/><Honors {...{s,teams,data}}/></>}
  </section>;
 }
