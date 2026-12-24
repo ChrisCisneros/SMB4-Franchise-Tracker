@@ -2,6 +2,7 @@ import {finalOutStand,gameResultEmotion} from './onFieldLife.js';
 import {legacyBreakProgram} from './legacyDay.js';
 import {seatingLayout,seatGeometry,awayClubBlock} from './venueLayout.js';
 // Presentation-only simulation. Never changes game or financial records.
+import {commissionerSeat} from './fanStyle.js';
 export const clamp01=x=>Math.max(0,Math.min(1,x));
 export const ease=x=>{x=clamp01(x);return x*x*(3-2*x)};
 export function crowdHash(text){let x=2166136261;for(const c of String(text))x=Math.imul(x^c.charCodeAt(0),16777619);x^=x>>>16;x=Math.imul(x,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);return (x^(x>>>16))>>>0;}
@@ -32,7 +33,8 @@ export function crowdSeats(plan){const out=[],layout=seatingLayout(plan);for(let
    seat.regular=true
   }
  }
- for(const side of ['home','away','neutral']){const priority=s=>s.rank*(s.tier===1?1.8:s.tier===0?1.12:.82);const group=out.filter(s=>s.side===side).sort((a,b)=>priority(a)-priority(b));group.forEach((s,i)=>{s.index=i;s.total=group.length});[...group].sort((a,b)=>Number(b.style===0)-Number(a.style===0)||a.rank-b.rank).forEach((s,i)=>{s.loyalIndex=i;})}return out;
+ const commissioner=commissionerSeat(out,plan);if(commissioner){commissioner.commissioner=true;commissioner.regular=false;commissioner.style=0;commissioner.look=84265;}
+ for(const side of ['home','away','neutral']){const priority=s=>s.commissioner?-1:s.rank*(s.tier===1?1.8:s.tier===0?1.12:.82);const group=out.filter(s=>s.side===side).sort((a,b)=>priority(a)-priority(b));group.forEach((s,i)=>{s.index=i;s.total=group.length});[...group].sort((a,b)=>Number(b.style===0)-Number(a.style===0)||a.rank-b.rank).forEach((s,i)=>{s.loyalIndex=i;})}return out;
 }
 export function seatedTarget(seat,plan,ops){const share=ops.inside?ops.seated/ops.inside:0,inside={home:ops.homeInside,away:ops.awayInside,neutral:ops.neutralInside},original=plan.capacity*(seat.side==='home'?plan.homeShare:seat.side==='away'?plan.awayShare:plan.neutralShare);return (ops.departure?.[seat.side]>.05?seat.loyalIndex:seat.index)<Math.round(seat.total*share*inside[seat.side]/Math.max(1,original));}
 export function aisleX(s){return s.aisle??(s.c%10<5?26+s.section*190:26+(s.section+1)*190);}
@@ -40,7 +42,7 @@ export const tripPath=s=>[[s.x,s.y],[s.x,s.y-10],[aisleX(s),s.y-10],[aisleX(s),3
 export function pathLength(path){return path.slice(1).reduce((v,p,i)=>v+Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0)}
 export function pointOnPath(path,t){let distance=clamp01(t)*pathLength(path);for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(distance<=l||i===path.length-1){const f=l?clamp01(distance/l):0;return {x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,dx:b[0]-a[0],dy:b[1]-a[1]};}distance-=l;}return {x:path[0][0],y:path[0][1],dx:0,dy:0};}
 export function tripPose(trip,now){const t=Math.max(0,now-trip.started),duration=trip.duration,hold=trip.hold;if(t<duration)return {...pointOnPath(trip.path,ease(t/duration)),walking:true,visible:true,carrying:false};if(trip.oneWay)return {visible:false,done:true};if(t<duration+hold)return {visible:false,done:false};if(t<duration*2+hold)return {...pointOnPath([...trip.path].reverse(),ease((t-duration-hold)/duration)),walking:true,visible:true,carrying:trip.kind==='food'||trip.kind==='store'};return {visible:false,done:true};}
-export const entertainment=['FAN CAM','BEST SIGN','BALLPARK TRIVIA','MASCOT MOMENT','SMILE CAM','DANCE CAM','SPONSORED FAN CHALLENGE','FAN MESSAGE','LUCKY SEAT','FOOD OF THE DAY','ITEM OF THE DAY','CAP SHUFFLE','ATTENDANCE TODAY'];
+export const entertainment=['FAN CAM','BEST SIGN','BALLPARK TRIVIA','MASCOT MOMENT','SMILE CAM','DANCE CAM','SPONSORED FAN CHALLENGE','FAN MESSAGE','LUCKY SEAT','FOOD OF THE DAY','ITEM OF THE DAY','CAP SHUFFLE','ATTENDANCE TODAY','FLEX CAM','LOOK-ALIKE CAM','JERSEY CAM','SOUVENIR CAM','COMMISSIONER CAM','NMLB TRIVIA','GUESS THE TEAM','HIGHER OR LOWER'];
 export function breakProgram(plan,g,elapsed){
  if(!crowdBreak(g))return '';
  const phase=String(g.inningStatus||'');
@@ -50,6 +52,7 @@ export function breakProgram(plan,g,elapsed){
  const holiday=legacyBreakProgram(plan,g,elapsed);if(holiday)return holiday;
  if(!plan.founders&&/^end\s+(2|5)$/i.test(phase))return elapsed<24000?'FAN MESSAGE':'';
  const pool=entertainment.filter(p=>p!=='LUCKY SEAT');
+ if(/^mid\s+(3|6)$/i.test(phase))return elapsed<30000?'NMLB TRIVIA':'';
  const i=crowdHash(`${plan.key}:${phase}`);
  if(elapsed>52000)return '';
  if(elapsed>26000)return '';

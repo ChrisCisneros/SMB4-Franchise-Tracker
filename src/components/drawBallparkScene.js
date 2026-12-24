@@ -1,3 +1,4 @@
+import {fanOutfit} from '../utils/fanStyle.js';
 import {fireworksPhase} from '../utils/parkVisit.js';
 import {LEGACY_COLORS,legacyShirt,legacyPresentation} from '../utils/legacyDay.js';
 import {drawClubDecor,drawAuxiliaryBoards,drawJumbotron,clubMark} from './stadiumEntertainmentGraphics';
@@ -171,9 +172,10 @@ export function paintPark(layout,plan,sky,home,colors){
 
 export function drawBallparkScene(c,scene){
  const {situational,layout,base,plan,game,ops,palette,fanPalette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
-  eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,holidayTrivia,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
+  eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,holidayTrivia,triviaBank,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
  c.drawImage(base,0,0);
- const {board,gate,plaza,concourse}=layout;
+ const {board,gate,plaza,concourse,store}=layout;
+ if(store){const x=store.x,y=store.y-7;box(c,x-55,y-38,110,37,'#253047',3);box(c,x-57,y-41,114,12,'#674396',2);words(c,'DUGOUT STORE',x,y-32,9,'#fff0d3',105);box(c,x-48,y-25,33,19,'#e5d4ae',2);box(c,x+15,y-25,33,19,'#e5d4ae',2);for(let i=0;i<3;i++){const col=[palette.home.main,palette.away.main,'#743bb0'][i];box(c,x-44+i*10,y-20,7,11,col,1);box(c,x+18+i*10,y-19,8,5,col,2);}box(c,x-10,y-25,20,25,'#56657b',1);words(c,'CAPS / JERSEYS',x,y+1,7,'#fff1ca',106);}
  drawClubDecor(c,{layout,home,palette,plan,game,clock,reduced});
  const colorFor=seat=>fanPalette?.[seat.side]||palette[seat.side]||palette.neutral;
  const pose=(seat,point,detail={},scale=.72)=>{
@@ -208,9 +210,12 @@ export function drawBallparkScene(c,scene){
  }
  const catchSpot=catchId?catchLocks.get(catchId):null;
  const catchAge=isHomer?eventAge:Date.now()-Number(cue?.id||0);
- const caught=catchSpot&&catchAge<6500;
+ const caught=effects&&catchSpot&&catchAge>=0&&catchAge<6500;
+ const scramble=new Map();
+ if(caught&&catchAge<5700){const target=catchSpot.spot;const nearby=eligible.filter(s=>s.i!==catchSpot.seat.i&&s.wing===catchSpot.seat.wing&&s.section===catchSpot.seat.section&&!s.commissioner).map(s=>({s,p:layout.position(s)})).map(o=>({...o,d:Math.hypot(o.p.x-target.x,o.p.y-target.y)})).filter(o=>o.d<65).sort((a,b)=>a.d-b.d).slice(0,10);for(const {s,p,d} of nearby){const lift=ease((catchAge-200-d*7)/1050)*ease((5700-catchAge)/1600);const amount=reduced?0:Math.min(8,d*.18)*lift;const q={x:p.x+(target.x-p.x)/Math.max(1,d)*amount,y:p.y+(target.y-p.y)/Math.max(1,d)*amount};scramble.set(s.i,{point:pointOnField(q,layout.fieldVertices)?p:q,lift});}}
+
  const sectionName=s=>s.wing?(s.wing==='left'?'third-base wing':'first-base wing'):`Section ${101+s.section}`;
- if(caught&&catchAge>=1700){souvenirOwners.add(catchSpot.seat.i);emitMoment(`stadium-${catchId}`,`A fan in ${sectionName(catchSpot.seat)} caught the ${isHomer?'home run':'foul'} ball.`,game);}
+ if(caught&&catchAge>=1700){const fan=catchSpot.seat;const team=fan.side==='home'?home:fan.side==='away'?away:null;souvenirOwners.add(fan.i);emitMoment(`stadium-${catchId}`,`A fan in ${sectionName(fan)} caught the ${isHomer?'home run':'foul'} ball.`,game,{kind:'souvenir',ballKind:isHomer?'home run':'foul ball',teamId:team?.id||'',side:fan.side,fanIndex:fan.fanIndex,regular:!!fan.regular,seatId:fan.i,commissioner:!!fan.commissioner,section:sectionName(fan)});}
  const cameraProgram=effects&&/CAM|LUCKY SEAT|BEST SIGN/.test(program||'')&&!activeEvent&&game.status!=='Delay'&&!raffleBoard&&!tradition&&!mosaic;
  const cameraId=cameraProgram?cameraEventKey(plan,breakKey,program,beat):'';
  if(cameraId&&!cameraLocks.has(cameraId)){
@@ -218,7 +223,7 @@ export function drawBallparkScene(c,scene){
   const key=`nmlb-camera:${cameraId}`;
   if(program==='LUCKY SEAT'&&!diagnostics)try{const ids=JSON.parse(sessionStorage.getItem(key)||'null');if(Array.isArray(ids)&&ids.length)saved=ids;}catch{}
   // Once selected, do not replace a winner even if they are temporarily not visible.
-  const selected=selectCameraFans({plan,program,key:cameraId,pool:saved?seats:eligible,lockedIds:saved});
+  const preferred=program==='SOUVENIR CAM'?eligible.filter(s=>souvenirOwners.has(s.i)):program==='COMMISSIONER CAM'?eligible.filter(s=>s.commissioner):program==='JERSEY CAM'?eligible.filter(s=>{const gear=fanOutfit(colorFor(s)?.wardrobe,s);return !s.commissioner&&gear?.kind==='JERSEY';}):eligible;const selected=selectCameraFans({plan,program,key:cameraId,pool:saved?seats:preferred,lockedIds:saved});
   if(selected.length){cameraLocks.set(cameraId,selected);if(program==='LUCKY SEAT'&&!diagnostics)try{sessionStorage.setItem(key,JSON.stringify(selected.map(s=>s.i)));}catch{}}
  }
  const cameraFans=cameraId?cameraLocks.get(cameraId)||[]:[];
@@ -256,6 +261,7 @@ export function drawBallparkScene(c,scene){
   const result=atmosphere?.result,finalAge=game.ballparkFinalAt?Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt)):Infinity;
   const celebratingResult=effects&&result&&finalAge<result.duration&&seat.side===result.winner&&seat.look%(result.level>=3?9:3)!==0;
   const standing=effects&&atmosphere?.standing&&seat.look%10!==0;
+  const reaching=scramble.get(seat.i);
   const wave=(onCamera&&beat>=1600)||triggered||applauding||celebratingResult||(standing&&seat.look%3!==0)||(hit&&seat.side===hitter&&seat.look%8===0);
   const localTradition=!wave&&tradition&&(/OUT$/.test(tradition)?seat.look%10!==0:seat.side==='home')?traditionPose(tradition,clock,seat):null;
   const up=signs&&cells.ids.has(seat.i)?mosaicLift(mosaicAge,seat,reduced):0;
@@ -269,14 +275,15 @@ export function drawBallparkScene(c,scene){
   const eating=free&&carry?.has(seat.i)&&mealAge%7600<2500;
   const scooch=reduced?0:Math.max(0,...(rowTrips.get(`${seat.section}:${seat.r}`)||[]).map(p=>ease(1-Math.hypot(p.x-point.x,p.y-point.y)/25)));
   const sad=free&&((stillPlaying&&['strikeout','out','calledstrikeout'].includes(recent?.type)&&seat.side===hitter&&seat.look%7===0)||(result&&finalAge<result.duration&&seat.side===result.loser&&seat.look%(result.level>=3?3:7)===0));
-  pose(seat,point,{stand:scooch?4*scooch:wave?5:standing?5:cheer?3:idle&&mode===4?2:0,
+  pose(seat,reaching?.point||point,{stand:reaching?6*reaching.lift:scooch?4*scooch:wave?5:standing?5:cheer?3:idle&&mode===4?2:0,
    sway:scooch?2.5*scooch:idle?Math.sin(clock/430+seat.i)*1.3:0,
-   arms:wave||cheer?7+(reduced?0:Math.sin(clock/170+seat.i)*4):idleClap?3:0,
+   arms:reaching?12*reaching.lift:wave||cheer?7+(reduced?0:Math.sin(clock/170+seat.i)*4):idleClap?3:0,
    clap:idleClap?.5+Math.sin(clock/145+seat.i)*.45:null,
    carrying:carry?.has(seat.i),foodKind:seat.look%3,eating,mealFraction:Math.max(.25,1-mealAge/90000),
    merch:bags?.has(seat.i)?(seat.look%2?0:2):-1,phone:idle&&mode===3&&seat.look%5===0&&!eating,talk:idle&&(mode===2||mode===3)&&!eating,sad,
    ...localTradition,rippleCard:localTradition?.color?(localTradition.shirtColor||palette.home.main):localTradition?.card?(localTradition.cardPhase?palette.home.alt:palette.home.main):null,flag:localTradition?.flag||wave&&seat.look%13===0||free&&idle&&mode===1&&seat.side==='home'&&seat.look%9===0,ball:souvenirOwners.has(seat.i)||localToss?.i===seat.i&&tossAge>=1700,
    shirtOverride:legacyShirt(plan,seat)},seat.wing ? .77+seat.r*.036 : .72);
+  if(seat.commissioner&&game.status==='Live'&&Number(game.inning)>=1&&Number(game.inning)<=3&&clock>=8000&&clock<14500){dot(c,point.x,point.y-7,9,'#e1c37c55');if(clock<11500){box(c,point.x-28,point.y-31,56,12,'#432962',3);words(c,'NICKY',point.x,point.y-22,8,'#ffe9ab',52);}}
   if(onCamera){dot(c,point.x,point.y-5,12,'#ffe3a355');if(seat.i===cameraFans[0]?.i){box(c,point.x-27,point.y-30,54,12,'#fff4db',3);words(c,beat<1600?'IS THAT ME?':program==='LUCKY SEAT'?'I WON!':"THAT'S ME!",point.x,point.y-21,8,'#23313c',50);emitMoment(`camera:${cameraId}`,program==='LUCKY SEAT'?`Lucky Seat winner in ${sectionName(seat)}, row ${seat.r+1}, seat ${seat.c+1}.`:`Fan spotlight in ${sectionName(seat)} · ${program}.`,game);}}
   else if(idle&&(mode===2||mode===3)&&!eating&&!signIds.has(seat.i)&&seat.look%11===0){const msg=['What a game!','Did you see that?','Nice seats!',`Go ${seat.side==='away'?away.abbr:home.abbr}!`][seat.look%4];box(c,point.x-30,point.y-26,60,12,'#fff8df',3);words(c,msg,point.x,point.y-17,7,'#27323a',56);}
   // One spectator per logical seat; no overlapping visual clones.
@@ -302,7 +309,8 @@ export function drawBallparkScene(c,scene){
  }
  for(const trip of trips.values()){
   const progress=sceneTripAt(trip,clock);
-  if(progress)pose(trip.seat,progress.point,{walk:reduced||!progress.walking?0:Math.sin(clock/(190+trip.seat.look%70)+trip.seat.i)*1.55*(progress.motion??1),stand:progress.walking?2*(progress.motion??1):0,carrying:progress.returning&&(trip.kind==='food'||trip.stopKind==='food'),foodKind:trip.seat.look%3,shoppingBag:progress.returning&&(trip.kind==='store'||trip.stopKind==='store'),phone:progress.activity==='photo',talk:progress.activity==='plaza'});
+  if(progress?.returning&&['store','dugout-store'].includes(trip.stopKind))trip.seat.newPurchase=true;
+  if(progress)pose(trip.seat,progress.point,{walk:reduced||!progress.walking?0:Math.sin(clock/(190+trip.seat.look%70)+trip.seat.i)*1.55*(progress.motion??1),stand:progress.walking?2*(progress.motion??1):0,carrying:progress.returning&&(trip.kind==='food'||trip.stopKind==='food'),foodKind:trip.seat.look%3,shoppingBag:progress.returning&&(trip.kind==='store'||['store','dugout-store'].includes(trip.stopKind)),phone:progress.activity==='photo',talk:progress.activity==='plaza'});
  }
  if(pregame==='AUTOGRAPH SESSION'){
   for(const section of [0,3]){
@@ -370,7 +378,7 @@ export function drawBallparkScene(c,scene){
  }
  const boardEvent=homePresentation(activeEvent);
  const boardAnticipation=anticipation?.side==='home'?anticipation:null;
- drawJumbotron(c,{situational,atmosphere,board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,holidayTrivia,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});
+ drawJumbotron(c,{situational,atmosphere,board,home,away,game,plan,palette,clock,reduced,activeEvent:boardEvent,program:effects?program:'',tradition,mosaic,anticipation:boardAnticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans,drawPerson,colorFor,archival,holidayTrivia,triviaBank,fireworksShow,culture,sponsor,effects,beat,nextPitch,wallNow});
  drawAuxiliaryBoards(c,{scores,strikeouts,plan,game,clock,reduced,palette});
  if(sponsor&&!raffleBoard&&!activeEvent&&sponsor!==wallBrand?.name){box(c,board.x-75,board.y+65,150,16,'#26313b',2);words(c,sponsor,board.x,board.y+76,10,'#fff1d2',142);}
  const mounts=flagMounts(board,flags.length);

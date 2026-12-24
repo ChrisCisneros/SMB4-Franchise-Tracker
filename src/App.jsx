@@ -12,6 +12,7 @@ import {buildGameConditions} from './utils/ballparkLifeUtils';
 import {initializeClock,advanceClock,lockRaffle} from './utils/ballparkDay';
 import {CommissionerHome} from './components/CalendarHome';
 import {resolveRunnerDraft,defaultTarget,highlightSide,HIGHLIGHTS} from './utils/playChoreography';
+import {ERROR_TYPES,ERROR_REACH,RUNNER_ONLY_PLAYS,PICKOFF_OUTS,unusualPlayLabels,unusualPlayIssue,applyUnusualPlay} from './utils/unusualPlays.js';
 import {addStrikeout} from './utils/ballparkCulture';
 import OperationsCenter, {LeagueNotices} from './pages/OperationsCenter';
 import {trackOperations,rivalryProfile,liveOperations} from './utils/leagueOperations';
@@ -927,11 +928,14 @@ function fieldRunnerMovesForPlay(game, type) {
     if (bases.second) add("second", "home", { scored: true });
     if (bases.first) add("first", "home", { scored: true });
     add("home", "home", { batter: true, scored: true, fullCycle: true });
-  } else if (["walk", "intentionalwalk", "hitbypitch", "error"].includes(type)) {
+  } else if (["walk", "intentionalwalk", "hitbypitch", ...ERROR_REACH,"fielderschoicesafe","catcherinterference","droppedthirdstrike"].includes(type)) {
     if (bases.first && bases.second && bases.third) add("third", "home", { scored: true });
     if (bases.first && bases.second) add("second", "third");
     if (bases.first) add("first", "second");
     add("home", "first", { batter: true });
+  } else if (["balk","sacbunt"].includes(type)) {
+    if (bases.third)add("third","home",{scored:true});if(bases.second)add("second","third");if(bases.first)add("first","second");if(type==="sacbunt")add("home","first",{batter:true,out:true});
+  } else if(PICKOFF_OUTS.includes(type)){const base=["first","second","third"][Number(type.at(-1))-1];add(base,["second","third","home"][Number(type.at(-1))-1],{out:true});
   } else if (type === "sacfly") {
     if (bases.third) add("third", "home", { scored: true });
   } else if (type === "fielderschoice") {
@@ -939,7 +943,7 @@ function fieldRunnerMovesForPlay(game, type) {
     else if (bases.second) add("second", "third", { out: true });
     else if (bases.first) add("first", "second", { out: true });
     add("home", "first", { batter: true });
-  } else if (type === "groundout" || type === "doubleplay") {
+  } else if (type === "groundout" || type === "doubleplay" || type === "errorout") {
     add("home", "first", { batter: true, out: true });
   } else if (type === "caughtstealing") {
     if (bases.third) add("third", "home", { out: true });
@@ -951,10 +955,10 @@ function fieldRunnerMovesForPlay(game, type) {
 }
 
 function fieldAnimationKindForPlay(type) {
-  if (["single", "double", "triple", "homerun", "flyout", "groundout", "lineout", "popup", "fielderschoice", "doubleplay", "error", "sacfly"].includes(type)) return "batted";
-  if (["walk", "intentionalwalk", "hitbypitch", "strikeout", "calledstrikeout"].includes(type)) return "pitch";
-  if (["pickoff1", "pickoff2", "pickoff3"].includes(type)) return "pickoff";
-  if (type === "caughtstealing") return "runner";
+  if (["single", "double", "triple", "homerun", "flyout", "groundout", "lineout", "popup", "fielderschoice", "fielderschoicesafe", "doubleplay", ...ERROR_REACH,"errorout", "sacfly","sacbunt"].includes(type)) return "batted";
+  if (["walk", "intentionalwalk", "hitbypitch", "strikeout", "calledstrikeout","droppedthirdstrike","catcherinterference"].includes(type)) return "pitch";
+  if (["pickoff1", "pickoff2", "pickoff3",...PICKOFF_OUTS].includes(type)) return "pickoff";
+  if (["caughtstealing","balk",...RUNNER_ONLY_PLAYS].includes(type)) return "runner";
   return "log-only";
 }
 
@@ -962,10 +966,10 @@ function fieldBallResultForPlay(type) {
   const map = {
     single: "1B", double: "2B", triple: "3B", homerun: "HR",
     flyout: "OUT", groundout: "OUT", lineout: "OUT", popup: "OUT",
-    fielderschoice: "OUT", doubleplay: "OUT", caughtstealing: "OUT",
+    fielderschoice: "OUT", fielderschoicesafe:"FC SAFE", throwingerror:"THROWING ERROR",runnererror:"ERROR",runnerthrowingerror:"THROWING ERROR",foulerror:"DROPPED FOUL",errorout:"ERROR / OUT", doubleplay: "OUT", caughtstealing: "OUT",
     error: "ERROR", sacfly: "OUT", walk: "BB", intentionalwalk: "IBB", hitbypitch: "HBP", strikeout: "K", calledstrikeout: "ꓘ",
   };
-  return map[type] || String(type || "PLAY").toUpperCase();
+  return map[type] || unusualPlayLabels[type]?.toUpperCase() || String(type || "PLAY").toUpperCase();
 }
 
 function scheduleFieldBallReset(delay = 7000) {
@@ -981,13 +985,14 @@ function startAnimatedFieldPlay(category, type, assignments = null, highlight = 
   clearBanner();
 
   // Baseball state commits immediately; animation is presentation only.
+  const issue=unusualPlayIssue(currentGame,type);if(issue){window.alert(issue);return issue;}
   const kind = fieldAnimationKindForPlay(type);
   const baseField = currentGame.fieldState || defaultFieldState();
   const existingBall = baseField.ball || defaultFieldState().ball;
   const target = privateTarget ? {x:Math.max(5,Math.min(95,Number(privateTarget.x)||50)),y:Math.max(8,Math.min(94,Number(privateTarget.y)||86))} : defaultTarget(type);
 
   if (kind === "pickoff") {
-    const pickoffTarget = type === "pickoff1" ? { x: 67, y: 70 } : type === "pickoff2" ? { x: 50, y: 52 } : { x: 33, y: 70 };
+    const pickoffTarget = type.endsWith("1") ? { x: 67, y: 70 } : type.endsWith("2") ? { x: 50, y: 52 } : { x: 33, y: 70 };
     target.x = pickoffTarget.x;
     target.y = pickoffTarget.y;
   }
@@ -1016,7 +1021,7 @@ function startAnimatedFieldPlay(category, type, assignments = null, highlight = 
     side: currentGame.half === "Top" ? "away" : "home",
     battingSide: currentGame.half === "Top" ? "away" : "home",
     fieldingSide: currentGame.half === "Top" ? "home" : "away",
-    beneficiarySide: ["flyout","groundout","lineout","popup","strikeout","calledstrikeout","doubleplay","caughtstealing","pickoff1","pickoff2","pickoff3"].includes(type) ? (currentGame.half === "Top" ? "home" : "away") : (currentGame.half === "Top" ? "away" : "home"),
+    beneficiarySide: ["flyout","groundout","lineout","popup","strikeout","calledstrikeout","doubleplay","caughtstealing","pickoff1","pickoff2","pickoff3",...PICKOFF_OUTS,"droppedthirdstrike"].includes(type) ? (currentGame.half === "Top" ? "home" : "away") : (currentGame.half === "Top" ? "away" : "home"),
     inning: currentGame.inning,
     half: currentGame.half,
     basesBefore: { ...currentGame.bases },
@@ -1426,21 +1431,21 @@ function isWorldSeriesGame(game) {
           lastAB: type === "single" ? "1B" : type === "double" ? "2B" : type === "triple" ? "3B" : type === "homerun" ? "HR" : "",
         };
       }
-      if (category === "out" && type !== "caughtstealing") {
+      if (category === "out" && type !== "caughtstealing" || type === "fielderschoicesafe" || type === "errorout" || type === "droppedthirdstrike") {
         changed = true;
         return {
           ...p,
           ab: Number(p.ab || 0) + 1,
           seasonAB: Number(p.seasonAB || 0) + 1,
           careerAB: Number(p.careerAB || 0) + 1,
-          seasonStrikeouts: Number(p.seasonStrikeouts || 0) + (["strikeout", "calledstrikeout"].includes(type) ? 1 : 0),
-          careerStrikeouts: Number(p.careerStrikeouts || 0) + (["strikeout", "calledstrikeout"].includes(type) ? 1 : 0),
-          lastAB: type === "flyout" ? "FO" : type === "groundout" ? "GO" : type === "lineout" ? "LO" : type === "popup" ? "POP" : type === "strikeout" ? "K" : type === "calledstrikeout" ? "ꓘ" : "OUT",
+          seasonStrikeouts: Number(p.seasonStrikeouts || 0) + (["strikeout", "calledstrikeout","droppedthirdstrike"].includes(type) ? 1 : 0),
+          careerStrikeouts: Number(p.careerStrikeouts || 0) + (["strikeout", "calledstrikeout","droppedthirdstrike"].includes(type) ? 1 : 0),
+          lastAB: type === "droppedthirdstrike" ? "K/SAFE" : type === "fielderschoicesafe" || type === "fielderschoice" ? "FC" : type === "errorout" ? "E/OUT" : type === "flyout" ? "FO" : type === "groundout" ? "GO" : type === "lineout" ? "LO" : type === "popup" ? "POP" : type === "strikeout" ? "K" : type === "calledstrikeout" ? "ꓘ" : "OUT",
         };
       }
-      if (category === "other" && ["walk", "intentionalwalk", "hitbypitch", "error"].includes(type)) {
+      if (category === "other" && ["walk", "intentionalwalk", "hitbypitch", ...ERROR_REACH].includes(type)) {
         changed = true;
-        const isWalk = ["walk", "intentionalwalk"].includes(type), isIbb = type === "intentionalwalk", isHbp = type === "hitbypitch", isError = type === "error";
+        const isWalk = ["walk", "intentionalwalk"].includes(type), isIbb = type === "intentionalwalk", isHbp = type === "hitbypitch", isError = ERROR_REACH.includes(type);
         return {
           ...p,
           ab: Number(p.ab || 0) + (isError ? 1 : 0),
@@ -1472,10 +1477,10 @@ function isWorldSeriesGame(game) {
       const batterName = prev.players?.find((p) => p.id === resolvedBatterId)?.name || "Batter";
       const socialBattingSide = options.battingSide || (next.half === "Top" ? "away" : "home");
       const socialFieldingSide = options.fieldingSide || (socialBattingSide === "away" ? "home" : "away");
-      const offensiveTypes = new Set(["single","double","triple","homerun","walk","intentionalwalk","hitbypitch","error","sacfly"]);
+      const offensiveTypes = new Set(["single","double","triple","homerun","walk","intentionalwalk","hitbypitch",...ERROR_TYPES,"fielderschoicesafe","sacfly"]);
       const defensiveTypes = new Set(["flyout","groundout","lineout","popup","strikeout","calledstrikeout","doubleplay","caughtstealing","pickoff1","pickoff2","pickoff3"]);
       const beneficiarySide = options.beneficiarySide || (offensiveTypes.has(type) ? socialBattingSide : defensiveTypes.has(type) ? socialFieldingSide : socialBattingSide);
-      addStrikeout(next,type,socialFieldingSide);
+      addStrikeout(next,type==="droppedthirdstrike"?"strikeout":type,socialFieldingSide);
       const socialEventId = options.fieldEvent?.id || Date.now();
       const existingField = { ...defaultFieldState(), ...(next.fieldState || {}) };
       next.fieldState = {
@@ -1497,13 +1502,15 @@ function isWorldSeriesGame(game) {
       };
 
       if(options.runnerDraft){next.bases={...options.runnerDraft.bases};if(options.runnerDraft.runs)scoreRuns(next,options.runnerDraft.runs);next.fieldState.runnerEvent=null;}
-      const pitchCountTypes = new Set(["single","double","triple","homerun","flyout","groundout","lineout","popup","fielderschoice","doubleplay","sacfly"]);
+      const pitchCountTypes = new Set(["single","double","triple","homerun","flyout","groundout","lineout","popup","fielderschoice","fielderschoicesafe","doubleplay","sacfly",...ERROR_REACH,"errorout","sacbunt","droppedthirdstrike"]);
       if (pitchCountTypes.has(type)) addPitchToCurrentPitcher(next);
       next.inningStatus = "";
       const custom = playInput.trim();
       let text = custom || type;
 
-      if (category === "hit") {
+      const handledUnusual = applyUnusualPlay(next,type,{preserveRunners,scoreRuns,recordError,clearCount,stepBatter,maybeAdvanceHalfInning,addPitch:addPitchToCurrentPitcher});
+      if(handledUnusual){const descriptions={fielderschoicesafe:`${batterName} reached on a fielder's choice; all runners safe.`,error:`${batterName} reached on a fielding error.`,throwingerror:`${batterName} reached on a throwing error.`,runnererror:'Fielding error; current batter remains at the plate.',runnerthrowingerror:'Throwing error; current batter remains at the plate.',foulerror:'Dropped foul ball; at-bat continues.',errorout:`${batterName} was retired; an error was charged on the play.`,droppedthirdstrike:`${batterName} struck out but reached safely on an uncaught third strike.`,catcherinterference:`${batterName} awarded first on catcher interference.`};text=custom||descriptions[type]||unusualPlayLabels[type];}
+      if (!handledUnusual && category === "hit") {
         const hadFirst = next.bases.first, hadSecond = next.bases.second, hadThird = next.bases.third;
         let runs = 0;
         const map = {
@@ -1530,7 +1537,7 @@ function isWorldSeriesGame(game) {
         stepBatter(next);
       }
 
-      if (category === "out") {
+      if (!handledUnusual && category === "out") {
         const map = {
           flyout: `${batterName} flied out${fielderName ? ` to ${fielderName}` : ""}.`,
           groundout: `${batterName} grounded out${fielderName ? ` to ${fielderName}` : ""}.`,
@@ -1567,7 +1574,7 @@ function isWorldSeriesGame(game) {
         maybeAdvanceHalfInning(next);
       }
 
-      if (category === "other") {
+      if (!handledUnusual && category === "other") {
         const map = {
           walk: `${batterName} walked.`, intentionalwalk: `${batterName} was intentionally walked.`, hitbypitch: `${batterName} was hit by pitch.`, error: `${batterName} reached on an error${fielderName ? ` by ${fielderName}` : ""}.`, sacfly: `${batterName} hit a sacrifice fly${fielderName ? ` to ${fielderName}` : ""}.`,
           pickoff1: "Pickoff attempt at 1B.", pickoff2: "Pickoff attempt at 2B.", pickoff3: "Pickoff attempt at 3B.",
@@ -1685,14 +1692,16 @@ function isWorldSeriesGame(game) {
           { label: "Ground Out", category: "out", type: "groundout" },
           { label: "Line Out", category: "out", type: "lineout" },
           { label: "Pop Up", category: "out", type: "popup" },
-          { label: "Fielder's Choice", category: "out", type: "fielderschoice" },
+          { label: "Fielder's Choice (out)", category: "out", type: "fielderschoice" },
+          { label: "FC - all safe", category: "other", type: "fielderschoicesafe" },
           { label: "Double Play", category: "out", type: "doubleplay" },
           { label: "Caught Stealing", category: "out", type: "caughtstealing" },
         ]
       : [
           { label: "Walk", category: "other", type: "walk" },
           { label: "HBP", category: "other", type: "hitbypitch" },
-          { label: "Error", category: "other", type: "error" },
+          { label: "Error - reaches 1B", category: "other", type: "error" },
+          ...Object.entries(unusualPlayLabels).filter(([type])=>type!=="fielderschoicesafe").map(([type,label])=>({label,category:"other",type})),
           { label: "Sac Fly", category: "other", type: "sacfly" },
           { label: "Pickoff 1B", category: "other", type: "pickoff1" },
           { label: "Pickoff 2B", category: "other", type: "pickoff2" },

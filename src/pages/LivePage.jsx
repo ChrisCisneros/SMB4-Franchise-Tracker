@@ -43,10 +43,10 @@ export default function LivePage({ ctx }) {
     ],
     out: [
       ["flyout", "Fly Out"], ["groundout", "Ground Out"], ["lineout", "Line Out"], ["popup", "Pop Up"],
-      ["fielderschoice", "Fielder's Choice"], ["doubleplay", "Double Play"], ["strikeout", "Strikeout (K)"], ["calledstrikeout", "Called K (ꓘ)"], ["caughtstealing", "Caught Stealing"],
+      ["fielderschoice", "FC - runner out"], ["doubleplay", "Double Play"], ["strikeout", "Strikeout (K)"], ["calledstrikeout", "Called K (ꓘ)"], ["caughtstealing", "Caught Stealing"],
     ],
     other: [
-      ["walk", "Walk"], ["intentionalwalk", "IBB"], ["hitbypitch", "HBP"], ["error", "Error"], ["sacfly", "Sac Fly"],
+      ["walk", "Walk"], ["intentionalwalk", "IBB"], ["hitbypitch", "HBP"], ["error", "Error - reaches 1B"], ["fielderschoicesafe", "FC - all safe"], ["throwingerror", "Throwing error - reaches 1B"], ["runnererror", "Error - runners only"], ["runnerthrowingerror", "Throwing error - runners only"], ["foulerror", "Dropped foul - at-bat continues"], ["errorout", "Error + batter out"], ["sacfly", "Sac Fly"], ["sacbunt", "Sacrifice Bunt"], ["wildpitch", "Wild pitch (runners only)"], ["passedball", "Passed ball (runners only)"], ["balk", "Balk"], ["defensiveindifference", "Defensive indifference"], ["catcherinterference", "Catcher interference"], ["droppedthirdstrike", "Dropped third strike - safe"], ["pickoffout1", "Pickoff OUT 1B"], ["pickoffout2", "Pickoff OUT 2B"], ["pickoffout3", "Pickoff OUT 3B"],
       ["pickoff1", "Pickoff 1B"], ["pickoff2", "Pickoff 2B"], ["pickoff3", "Pickoff 3B"],
       ["awayballupheld", "Away Ball Upheld"], ["awayballoverturned", "Away Ball Overturned"],
       ["awaystrikeupheld", "Away Strike Upheld"], ["awaystrikeoverturned", "Away Strike Overturned"],
@@ -125,9 +125,12 @@ export default function LivePage({ ctx }) {
               <button className="instant-walk" onClick={() => startAnimatedFieldPlay("other", "walk")}>BB</button>
               <button className="instant-walk instant-ibb" onClick={() => startAnimatedFieldPlay("other", "intentionalwalk")}>IBB</button>
               <button className="instant-dp" onClick={() => startAnimatedFieldPlay("out", "doubleplay")}>DP</button>
+              <button className="instant-out" onClick={() => startAnimatedFieldPlay("out", "fielderschoice")}>FC / OUT</button>
+              <button className="instant-walk" onClick={() => startAnimatedFieldPlay("other", "fielderschoicesafe")}>FC / SAFE</button>
             </div>
           </div>
 
+          <details className="card"><summary>Errors and unusual plays</summary><p className="muted">Only the selected outcome is recorded. Wild pitch, passed ball and defensive indifference preserve the count: record the pitch separately and adjust runners manually or use Field Mode. Balk and sacrifice bunt advance each runner one base by default; use Field Mode for a different result.</p><div className="inline-buttons">{[['error','Fielding error / reaches 1B'],['throwingerror','Throwing error / reaches 1B'],['runnererror','Fielding error / no batter change'],['runnerthrowingerror','Throwing error / no batter change'],['foulerror','Dropped foul / continue at-bat'],['errorout','Error + batter out'],['wildpitch','Wild pitch / runners only'],['passedball','Passed ball / runners only'],['balk','Balk'],['defensiveindifference','Defensive indifference'],['catcherinterference','Catcher interference'],['droppedthirdstrike','Dropped third strike / safe'],['sacbunt','Sacrifice bunt'],['pickoffout1','Pickoff OUT 1B'],['pickoffout2','Pickoff OUT 2B'],['pickoffout3','Pickoff OUT 3B']].map(([type,label])=><button key={type} onClick={()=>startAnimatedFieldPlay('other',type)}>{label}</button>)}</div></details>
           <div className="big-moment-slot">
       {bigMomentBanner && (
         <div className={`big-moment-banner ${scoreFlashSide ? `big-moment-${scoreFlashSide}` : ""}`}>

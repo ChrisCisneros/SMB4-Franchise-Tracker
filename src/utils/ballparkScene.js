@@ -116,6 +116,7 @@ export function parkScene(team,park={}){
  const gate={x:600+((seed>>>8)%9-4)*18,y:701};
  const plaza=[{x:1010,y:680},{x:600,y:645},{x:175,y:590},{x:1050,y:570},{x:185,y:690}][profile];
  const concourse=[{x:190,y:695},{x:1050,y:680},{x:600,y:655},{x:170,y:680},{x:1030,y:610}][profile];
+ const store={x:gate.x+(plaza.x>gate.x?-145:145),y:722};
  const foreground=(side,t,depth=0)=>{
    const edgeX=951-296*t;
    const edgeY=383+178*t;
@@ -164,7 +165,7 @@ export function parkScene(team,park={}){
    return route;
  };
  board.y=Math.max(45,Math.min(board.y,...sections.flatMap(s=>[rail(s.start,145),rail(s.end,145)]).filter(p=>Math.abs(p.x-board.x)<board.w/2+80).map(p=>p.y-62)));
- return {field,fieldVertices,profile,architecture,board,sections,rail,position,path,origin,gate,plaza,concourse,foreground,sectionSign,ring,sideLanes:[sideLane(true),sideLane(false)]};
+ return {field,fieldVertices,profile,architecture,board,sections,rail,position,path,origin,gate,plaza,concourse,store,foreground,sectionSign,ring,sideLanes:[sideLane(true),sideLane(false)]};
 
 }
 
@@ -251,6 +252,7 @@ export function arrivalItinerary(layout,seat,route,kind,speed=1){
   const index=route.findIndex((p,i)=>i>0&&!p.hidden&&p.y>600&&Math.hypot(p.x-layout.gate.x,p.y-layout.gate.y)>35);
   if(index>0&&index<route.length-1){walk(route.slice(0,index+1));stop(route[index],3500+seat.look%3500,'photo');walk(route.slice(index));return legs;}
  }
+ if(kind==='dugout-store'&&layout.store){const point={x:layout.store.x+(seat.look%5-2)*9,y:layout.store.y};const approach=[route[0],{x:route[0].x,y:point.y},point];walk(approach);stop(point,4200+seat.look%4100,'dugout-store');walk([...approach].reverse(),true);walk(route,true);return legs;}
  if(['food','store','restroom','plaza'].includes(kind)){
   const destination=kind==='plaza'?layout.plaza:layout.concourse;
   const lane=layout.sideLanes[destination.x<sceneWidth/2?0:1];

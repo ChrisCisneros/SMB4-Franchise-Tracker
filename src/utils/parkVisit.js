@@ -3,7 +3,7 @@ export {parkNames,parkBusinesses} from './localShops';
 import {parkNames,parkBusinesses} from './localShops';
 import {cultureProfile} from './ballparkCulture';
 export function teamDisplayColor(hex){const h=String(hex||'').replace('#','');if(!/^[0-9a-f]{6}$/i.test(h))return '#e6e7eb';const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)),lum=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000;return lum>=110?`#${h}`:'#'+rgb.map(v=>Math.round(v+(255-v)*.42).toString(16).padStart(2,'0')).join('');}
-export const personality=s=>['Diehard','Foodie','Collector','Superfan','Casual visitor','Photographer','Optimist','Visiting regular','Nervous fan'][s.look%9];
+export const personality=s=>s.commissioner?'Diehard':['Diehard','Foodie','Collector','Superfan','Casual visitor','Photographer','Optimist','Visiting regular','Nervous fan'][s.look%9];
 export function openCounters(abbr,markets){
  return parkBusinesses(abbr).map((shop,i)=>{
   const market=markets?.[[0,2,1,-1][i]]

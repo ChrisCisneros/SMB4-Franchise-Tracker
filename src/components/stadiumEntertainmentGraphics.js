@@ -1,3 +1,4 @@
+import {triviaFor} from '../utils/nmlbTrivia.js';
 import {fanBoardMessage,fanMessageSlot} from '../utils/fanStyle.js';
 import {gameResultEmotion,scoringPresentation} from '../utils/onFieldLife.js';
 import {anniversaryForGame} from '../utils/anniversaryExpansion.js';
@@ -97,7 +98,7 @@ function icon(c,kind,x,y,ink,accent,t){
  star(c,x,y,16,ink,t/2400);
 }
 export function drawJumbotron(c,s){
- const {situational,atmosphere,board,home,away,game,plan,palette,clock=0,reduced,activeEvent,program,tradition,mosaic,anticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans=[],drawPerson,colorFor,archival,holidayTrivia,fireworksShow,culture={},sponsor,effects=true,beat=0,nextPitch,wallNow}=s;
+ const {situational,atmosphere,board,home,away,game,plan,palette,clock=0,reduced,activeEvent,program,tradition,mosaic,anticipation,raffleBoard,raffle,raffleAge,raffleFinish,raffleStage,cameraFans=[],drawPerson,colorFor,archival,holidayTrivia,triviaBank,fireworksShow,culture={},sponsor,effects=true,beat=0,nextPitch,wallNow}=s;
  const theme=entertainmentTheme(plan,game),retro=theme.kind==='retro',arcade=theme.kind==='arcade',pixel=retro||arcade,paused=game.status==='Delay';
  const t=reduced?0:clock, x=board.x, y=board.y,w=board.w;
  const [dark,accent,ink]=theme.colors||['#182a3b',palette.home.main,'#fff4df'];
@@ -124,6 +125,12 @@ export function drawJumbotron(c,s){
  else if(displayProgram){title=displayProgram;kind=title==='HAPPY LEGACY DAY!'?'flag':/KISS/.test(title)?'heart':/CAM|SIGN|LUCKY/.test(title)?'star':/TRIVIA/.test(title)?'trivia':/FOOD/.test(title)?'food':/STRETCH|DANCE|MASCOT/.test(title)?'music':/ITEM|CHALLENGE|MESSAGE/.test(title)?'gift':'ball';
   if(/BASES LOADED|HOLD THE LINE/.test(title))kind='bases';else if(/ON YOUR FEET/.test(title))kind='rally';else if(/PITCHING CHANGE/.test(title))kind='pitch';else if(/CHAMPION|CLINCHED|HISTORY MADE/.test(title))kind='trophy';else if(/ADVANCING/.test(title))kind='bracket';else if(/SEASON ENDS/.test(title))kind='farewell';else if(/CAP SHUFFLE/.test(title))kind='shuffle';
   subtitle=title==='HAPPY LEGACY DAY!'?'ONE LEAGUE · PURPLE & GOLD':title==='LEGACY DAY TRIVIA'?(beat<12000?holidayTrivia?.question||'WHICH COLORS CELEBRATE LEGACY DAY?':holidayTrivia?.answer||'ANSWER: PURPLE & GOLD'):title==='LUCKY SEAT'?(cameraFans[0]?`${cameraFans[0].wing?(cameraFans[0].wing==='left'?'3B WING':'1B WING'):`SEC ${101+cameraFans[0].section}`} · ROW ${cameraFans[0].r+1} · SEAT ${cameraFans[0].c+1}`:'WAITING FOR A FAN'):title==='KISS CAM'?'SEND SOME LOVE!':title==='BALLPARK TRIVIA'?(beat<13000?'HOW MANY OUTS IN A FULL INNING?':'ANSWER: SIX OUTS!'):title==='FOOD OF THE DAY'?culture.food:title==='ITEM OF THE DAY'?culture.item:title==='FAN MESSAGE'?'FROM THE STANDS':title==='CAP SHUFFLE'?(t%6000>4500?'THERE IT IS!':'FOLLOW THE BASEBALL'):title==='ATTENDANCE TODAY'?`${Number(plan.attendance||0).toLocaleString('en-US')} PROJECTED ATTENDANCE`:title==='SEVENTH-INNING STRETCH'?'TAKE ME OUT TO THE BALL GAME':cameraFans.length?'LIVE FROM THE STANDS':sponsor?`PRESENTED BY ${sponsor}`:clubMark(home);
+  if(['BALLPARK TRIVIA','NMLB TRIVIA','GUESS THE TEAM','HIGHER OR LOWER'].includes(displayProgram)){const question=triviaFor(triviaBank,plan,game,beat,displayProgram);title=displayProgram==='BALLPARK TRIVIA'?'NMLB TRIVIA':displayProgram;subtitle=beat%15000<10000?question.question:question.answer;kind='trivia';}
+  if(displayProgram==='SOUVENIR CAM'&&!cameraFans.length){title='SOUVENIR SPOTLIGHT';subtitle='KEEP AN EYE ON THE FLYING BASEBALLS';}
+  if(displayProgram==='COMMISSIONER CAM'){title=cameraFans.length?'COMMISSIONER NICKY':'NMLB FAN CAM';subtitle=cameraFans.length?'WELCOME TO THE BALLPARK!':'ENJOY THE GAME';}
+  if(displayProgram==='JERSEY CAM')subtitle='SHOW OFF YOUR GAME DAY GEAR';
+  if(displayProgram==='FLEX CAM')subtitle='SHOW YOUR BASEBALL MUSCLES!';
+  if(displayProgram==='LOOK-ALIKE CAM')subtitle='DOUBLE TAKE!';
   if(displayProgram==='FAN MESSAGE'){({title,subtitle}=fanBoardMessage(plan,game,fanMessageSlot(game,beat)));kind='heart';}
  }
  else if(effects&&scored){({title,subtitle,kind}=scored);}
@@ -141,7 +148,7 @@ export function drawJumbotron(c,s){
   const left=x-w/2+7,top=y-26,bw=w-14,bh=62;
   const gradient=c.createLinearGradient(left,top,left+bw,top+bh);gradient.addColorStop(0,kind==='farewell'?'#222b35':paused?'#1c3248':retro?'#181e13':dark);gradient.addColorStop(1,kind==='farewell'?'#35404b':paused?'#38546a':retro?'#292c18':dark); c.fillStyle=gradient;c.fillRect(left,top,bw,bh);
   if(!retro){rect(c,left,top,bw,3,accent,0);rect(c,left,top+bh-3,bw,3,accent,0);for(let i=0;i<7;i++){const p=(t/18+i*53)%(bw+50)-25;line(c,left+p,top,left+p-27,top+bh,'#ffffff14',5);}if(activeEvent?.fireworks||kind==='star'||kind==='heart'){for(let i=0;i<12;i++){const px=left+((i*53+t/25)%bw),py=top+5+((i*19+t/48)%50);star(c,px,py,2+i%3,i%2?ink:accent,t/450);}}}
-  if(cameraFans.length&&displayProgram&&!activeEvent&&!paused&&!raffleBoard&&!tradition&&!mosaic){const n=cameraFans.length;for(let i=0;i<n;i++){const fan=cameraFans[i];c.save();c.translate(left+20+i*27,y+9);c.scale(1.8,1.8);drawPerson(c,fan,0,0,colorFor(fan),{arms:beat<1600?1:7+Math.sin(t/170+i)*3,sway:beat<1600?0:Math.sin(t/220+i)*2,phone:beat<1600&&displayProgram==='FAN CAM',shirtOverride:legacyShirt(plan,fan)});c.restore();}if(n===2)text(c,'♥',left+34,y-15,14,'#ffc4db',22);const off=n===2?70:43;write(title,x+off/2,y-1,18,ink,bw-off-6);write(subtitle,x+off/2,y+20,10,ink,bw-off-6);}
+  if(cameraFans.length&&displayProgram&&!activeEvent&&!paused&&!raffleBoard&&!tradition&&!mosaic){const n=cameraFans.length;for(let i=0;i<n;i++){const fan=cameraFans[i];c.save();c.translate(left+20+i*27,y+9);c.scale(1.8,1.8);drawPerson(c,fan,0,0,colorFor(fan),{arms:beat<1600?1:7+Math.sin(t/170+i)*3,sway:beat<1600?0:Math.sin(t/220+i)*2,phone:beat<1600&&displayProgram==='FAN CAM',shirtOverride:legacyShirt(plan,fan)});c.restore();}if(n===2&&displayProgram==='KISS CAM')text(c,'♥',left+34,y-15,14,'#ffc4db',22);const off=n===2?70:43;write(title,x+off/2,y-1,18,ink,bw-off-6);write(subtitle,x+off/2,y+20,10,ink,bw-off-6);}
   else {icon(c,kind,left+25,y+2,retro?ink:'#fff1cc',accent,t);write(title,x+23,y-1,activeEvent?21:17,retro?ink:'#fff9e9',bw-60);write(subtitle||clubMark(home),x+23,y+20,10,retro?ink:'#fff7e3',bw-60);}
  }else{
   if(!retro){rect(c,x-w/2+6,y-27,w-12,13,accent,1);text(c,theme.label||`${clubMark(home)} · ${plan.parkName||'BALLPARK'}`,x,y-17,9,contrastInk(accent),w-20);}

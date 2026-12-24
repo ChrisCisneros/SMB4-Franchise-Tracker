@@ -129,7 +129,7 @@ export function scoringPresentation(g={},now=Date.now()){
     if(age<5360)return null;
     const runs=Number(e.homeScoreAfter)-Number(e.homeScoreBefore);
     if(runs===4)return {title:'GRAND SLAM!',subtitle:'FOUR RUNS COME HOME!',kind:'star'};
-    const appearances=new Set(['single','double','triple','homerun','walk','intentionalwalk','hitbypitch','error','sacfly','strikeout','calledstrikeout','groundout','flyout','lineout','popup','doubleplay','fielderschoice']);
+    const appearances=new Set(['single','double','triple','homerun','walk','intentionalwalk','hitbypitch','error','sacfly','strikeout','calledstrikeout','groundout','flyout','lineout','popup','doubleplay','fielderschoice','fielderschoicesafe','throwingerror','errorout','droppedthirdstrike','catcherinterference','sacbunt']);
     const entries=(g.commentaryEvents||[]).filter(x=>appearances.has(x.type));const prev=entries.at(-2),last=entries.at(-1);
     if(prev?.type==='homerun'&&last?.type==='homerun'&&prev.side==='home'&&last.side==='home'&&prev.inning===last.inning&&prev.half===last.half)return {title:'BACK TO BACK!',subtitle:'CONSECUTIVE HOME RUNS',kind:'star'};
    }else if(Number.isFinite(before)&&Number.isFinite(after)&&Number(e.homeScoreAfter)>Number(e.homeScoreBefore)){

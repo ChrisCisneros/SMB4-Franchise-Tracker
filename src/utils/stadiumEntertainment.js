@@ -43,12 +43,12 @@ export function cameraEventKey(plan,breakKey,program,beat){
 }
 export function selectCameraFans({plan,program,key,pool,lockedIds}){
  if(Array.isArray(lockedIds))return lockedIds.map(id=>pool.find(s=>s.i===id)).filter(Boolean);
- const adults=program==='KISS CAM'?pool.filter(s=>s.look%23!==0):pool;
+ const adults=program==='KISS CAM'?pool.filter(s=>s.look%23!==0&&!s.commissioner):program==='LUCKY SEAT'?pool.filter(s=>!s.commissioner):pool;
  const adjacent=s=>adults.filter(t=>t.i!==s.i&&t.section===s.section&&t.r===s.r&&t.wing===s.wing&&Math.abs(t.c-s.c)===1);
  const choices=program==='KISS CAM'?adults.filter(s=>adjacent(s).length):adults;
  const first=choices[crowdHash(`${plan.key}:${key}`)%Math.max(1,choices.length)];
  if(!first)return [];
- const partner=program==='KISS CAM'?adjacent(first)[0]:null;
+ const partner=program==='KISS CAM'?adjacent(first)[0]:program==='LOOK-ALIKE CAM'?adults.find(s=>s.i!==first.i&&s.look%5===first.look%5):null;
  return partner?[first,partner]:[first];
 }
 export function homePresentation(event){return event&&(event.side==='home'||(event.side==null&&/foul|delay/i.test(event.type||event.label||'')))?event:null;}

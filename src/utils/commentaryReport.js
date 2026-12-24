@@ -25,13 +25,14 @@ export function seedReport(game){
 export function appendReport(before,after){const seed=seedReport(before),event=reportEvent(before,after);return {commentaryEvents:event?[...seed.events,event]:seed.events,commentaryPartial:seed.partial};}
 export function commentaryReport(game,away='AWY',home='HME'){
  const {events,partial}=seedReport(game),labels={away,home},stats={away:{HRs:0,Ks:0,SB:0,Walks:0,'Double Plays':0},home:{HRs:0,Ks:0,SB:0,Walks:0,'Double Plays':0}};
- const moments=[];const names={homerun:'home run',single:'single',double:'double',triple:'triple',walk:'walk',intentionalwalk:'intentional walk',sacfly:'sacrifice fly',steal:'stolen base',score:'scoring play',error:'error'};
+ const moments=[];const names={homerun:'home run',single:'single',double:'double',triple:'triple',walk:'walk',intentionalwalk:'intentional walk',sacfly:'sacrifice fly',steal:'stolen base',score:'scoring play',error:'error',fielderschoicesafe:"fielder's choice",throwingerror:'throwing error',runnererror:'fielding error',runnerthrowingerror:'throwing error',errorout:'error',foulerror:'dropped foul'};
  const prefix=e=>`${e.half==='Top'?'TOP':'BOT'} ${ordinal(e.inning)} — `;
  for(const e of events){const s=stats[e.side];if(!s)continue;const opp=e.side==='away'?'home':'away';
- if(e.type==='homerun')s.HRs++;if(['strikeout','calledstrikeout'].includes(e.type))stats[opp].Ks++;if(e.type==='steal')s.SB++;if(['walk','intentionalwalk'].includes(e.type))s.Walks++;if(e.type==='doubleplay')stats[opp]['Double Plays']++;
+ if(e.type==='homerun')s.HRs++;if(['strikeout','calledstrikeout','droppedthirdstrike'].includes(e.type))stats[opp].Ks++;if(e.type==='steal')s.SB++;if(['walk','intentionalwalk'].includes(e.type))s.Walks++;if(e.type==='doubleplay')stats[opp]['Double Plays']++;
  if(e.type==='delay'||e.type==='resume'){moments.push(prefix(e)+e.text+(e.type==='delay'?' stops play':''));continue;}
  if(e.runs>0){const before=e.side==='away'?e.awayBefore-e.homeBefore:e.homeBefore-e.awayBefore,after=e.side==='away'?e.awayAfter-e.homeAfter:e.homeAfter-e.awayAfter;const change=e.walkoff?'walks it off':after>0&&before<=0?'takes the lead':after===0&&before<0?'ties the game':'scores';const hit=e.type==='homerun'&&e.runs===4?'grand slam':names[e.type]||'play';if(e.type==='homerun'||change!=='scores'||e.runs>=3)moments.push(prefix(e)+`${labels[e.side]} ${change} with a ${e.runs}-run ${hit} (${e.awayAfter}–${e.homeAfter})`);}
  else if(e.type==='homerun')moments.push(prefix(e)+`${labels[e.side]} home run`);
+ else if(['fielderschoicesafe','throwingerror','runnererror','runnerthrowingerror','errorout','foulerror','wildpitch','passedball','balk','defensiveindifference','catcherinterference','droppedthirdstrike','sacbunt','pickoffout1','pickoffout2','pickoffout3'].includes(e.type)&&e.text)moments.push(prefix(e)+e.text);
  else if(e.type==='note'&&e.text&&!/^(Batter|Runner)/i.test(e.text))moments.push(prefix(e)+e.text);
  }
  // Strikeout wall and box errors are complete independently of the partial event log.

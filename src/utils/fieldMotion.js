@@ -8,7 +8,7 @@ export function fieldTimeline(event={}){const kind=event.kind||'batted',flight=F
 export function freshFieldEvent(e,now=Date.now()){return !!e?.id&&(!Number.isFinite(Number(e.id))||Number(e.id)<1e12||now-Number(e.id)<12000);}
 export function fielderPositions(){return [{id:'P',x:50,y:70},{id:'C',x:50,y:94},{id:'1B',x:69,y:65},{id:'2B',x:59,y:55},{id:'SS',x:41,y:55},{id:'3B',x:31,y:65},{id:'LF',x:30,y:32},{id:'CF',x:50,y:24},{id:'RF',x:70,y:32}];}
 export function nearestFielder(x,y,type,selected){const list=fielderPositions();if(list.some(p=>p.id===selected))return selected;if(type==='popup'&&y>=83&&Math.abs(x-50)<=17)return 'C';return list.filter(p=>p.id!=='C'||y>=83).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0]?.id;}
-export function runnersOnContact(type){return ['single','double','triple','homerun','groundout','fielderschoice','doubleplay','error','lineout'].includes(type);}
+export function runnersOnContact(type){return ['single','double','triple','homerun','groundout','fielderschoice','fielderschoicesafe','doubleplay','error','throwingerror','errorout','lineout'].includes(type);}
 export function returnFlight(event={}){const x=event.targetX??50,y=event.targetY??50,type=event.type;const target=returnThrow(type,x,y);if(!target)return null;const relay=type==='doubleplay'?{x:50,y:52}:y<46&&['double','triple'].includes(type)?{x:x<50?41:59,y:55}:null;return {from:{x,y},to:target,via:relay||{x:(x+target.x)/2,y:(y+target.y)/2-3},relay:Boolean(relay),duration:relay?1120:700,receiver:type==='groundout'||type==='doubleplay'?'1B':type==='triple'?'3B':type==='double'?'2B':x<50?'SS':'2B'};}
 
 // Keep illustrated defender centers on the traced park polygon. Raw ball targets remain unchanged.

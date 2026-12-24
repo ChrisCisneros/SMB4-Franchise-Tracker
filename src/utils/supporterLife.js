@@ -1,3 +1,4 @@
+import {fanSouvenirs} from './fanObservations.js';
 import {worldHash as hash,fanIdentity,fanAttends,worldFinals} from './livingWorld';
 import {supporterClubs} from './ballparkDay';
 
@@ -41,6 +42,7 @@ export function fanBook(d,t,world){
    const visit={g,label,purchases,cost:before-wallet,won};
    visits.push(visit);if(label)stories.push(visit);
   }
+  const souvenirs=fanSouvenirs(t.id,i);for(const ball of souvenirs)gifts.push(`${ball.season||'NMLB'} ${ball.ballKind||'souvenir'} baseball`);
   const club=visits.length>=4+h%8?supporterClubs(t)[h%3].name:'Independent';
   return {...fan,seat:yr(season)>=inherits?previous.seat:fan.seat,age,number,visits,items,parks:[...parks],gifts,stories,wallet,spent,wins,club,
    occupation:age>=80?'Retired':age<21?'Student':['Teacher','Baker','Nurse','Mechanic','Designer','Transit operator'][h%6],

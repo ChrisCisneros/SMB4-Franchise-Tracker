@@ -100,7 +100,7 @@ function playCue(type) {
   const map = {
     single: ["1B", "SINGLE"], double: ["2B", "DOUBLE"], triple: ["3B", "TRIPLE"], homerun: ["HR", "HOME RUN"],
     flyout: ["OUT", "FLY OUT"], groundout: ["OUT", "GROUND OUT"], lineout: ["OUT", "LINE OUT"], popup: ["OUT", "POP OUT"],
-    fielderschoice: ["FC", "FIELDER'S CHOICE"], doubleplay: ["DP", "DOUBLE PLAY"], strikeout: ["K", "STRIKEOUT"], calledstrikeout: ["ꓘ", "CALLED STRIKEOUT"],
+    fielderschoice: ["FC", "FIELDER'S CHOICE"], fielderschoicesafe:["FC", "ALL SAFE"], throwingerror:["E","THROWING ERROR"],runnererror:["E","FIELDING ERROR"],runnerthrowingerror:["E","THROWING ERROR"],foulerror:["E","DROPPED FOUL"],errorout:["E","ERROR / OUT"],wildpitch:['WP','WILD PITCH'],passedball:['PB','PASSED BALL'],balk:['BK','BALK'],defensiveindifference:['DI','DEFENSIVE INDIFFERENCE'],catcherinterference:['CI','CATCHER INTERFERENCE'],droppedthirdstrike:['K','UNCAUGHT THIRD STRIKE'],sacbunt:['SAC','SACRIFICE BUNT'],pickoffout1:['OUT','PICKOFF 1B'],pickoffout2:['OUT','PICKOFF 2B'],pickoffout3:['OUT','PICKOFF 3B'], doubleplay: ["DP", "DOUBLE PLAY"], strikeout: ["K", "STRIKEOUT"], calledstrikeout: ["ꓘ", "CALLED STRIKEOUT"],
     caughtstealing: ["OUT", "CAUGHT STEALING"], walk: ["BB", "WALK"], hitbypitch: ["HBP", "HIT BY PITCH"], error: ["E", "ERROR"],
     sacfly: ["SF", "SAC FLY"], pickoff1: ["OUT", "PICKOFF 1B"], pickoff2: ["OUT", "PICKOFF 2B"], pickoff3: ["OUT", "PICKOFF 3B"],
   };
@@ -158,7 +158,7 @@ function routeVars(move) {
 }
 
 function ballMotion(type) {
-  if (["groundout", "fielderschoice", "doubleplay", "error"].includes(type)) return "ground";
+  if (["groundout", "fielderschoice", "fielderschoicesafe", "doubleplay", "error","throwingerror","errorout"].includes(type)) return "ground";
   if (["lineout"].includes(type)) return "liner";
   if (type === "single") return "single";
   if (type === "double") return "double";
@@ -178,7 +178,7 @@ function curvePoint(start, control, end, t) {
 }
 
 function runnerPhaseDelay(type) {
-  if (["groundout", "fielderschoice", "doubleplay", "error"].includes(type)) return 1580;
+  if (["groundout", "fielderschoice", "fielderschoicesafe", "doubleplay", "error","throwingerror","errorout"].includes(type)) return 1580;
   if (type === "lineout") return 1480;
   if (type === "single") return 1620;
   if (type === "double") return 1720;

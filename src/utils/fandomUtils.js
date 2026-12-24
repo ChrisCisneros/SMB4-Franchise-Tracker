@@ -182,12 +182,17 @@ export function buildMerch(data={},teams=[],playoffPicture=[]){
 
   add({id:'league-diamond-hall-jersey',team:leagueTeam,palette:{main:'#152740',alt:'#d2b46e',border:'#aebed0',text:'#eef2f7'},type:'JERSEY',name:'NMLB Diamond Falls Heritage Jersey',tag:'DIAMOND FALLS',price:108,edition:'HERITAGE',scope:'archive',collection:'DIAMOND FALLS',description:'Official midnight-blue, silver and gold heritage jersey celebrating the NMLB Diamond Falls.',rarity:'ARCHIVE',jerseyLabel:'DIAMOND FALLS'});
   [['CAP','Heritage Cap',44],['PENNANT','Legends Pennant',36],['BALL','Commemorative Baseball',39],['TEE','Where Legends Live Forever Tee',38]].forEach(([type,name,price])=>add({id:`diamond-falls-${type.toLowerCase()}`,team:leagueTeam,palette:{main:'#152740',alt:'#d2b46e',border:'#aebed0',text:'#eef2f7'},type,name:'Diamond Falls '+name,tag:'DIAMOND FALLS',price,edition:'HERITAGE',scope:'archive',collection:'DIAMOND FALLS',description:'Exclusive simulated Diamond Falls heritage collection.',rarity:'ARCHIVE',jerseyLabel:'DIAMOND FALLS',pennantLabel:'DIAMOND FALLS'}));
+  [['TEE','Legacy Day Fan Tee',34],['CAP','Legacy Day Purple & Gold Cap',39],['HOODIE','Legacy Day Heritage Hoodie',70],['JERSEY','One League Legacy Day Jersey',98]].forEach(([type,name,pr])=>add({id:`league-legacy-${type.toLowerCase()}`,team:leagueTeam,palette:{main:'#7437ad',alt:'#efcb70',border:'#46246a',text:'#fff'},type,name,tag:'LEGACY DAY',price:pr,edition:'ONE LEAGUE',scope:'league',collection:'LEGACY DAY',description:'Purple and gold commemorative league apparel.',rarity:'SEASONAL'}));
   const currentSeasonNo=Number(String(data.activeSeasonName||'').match(/\d+/)?.[0])||1;
   const nextAnniversary=Math.ceil(currentSeasonNo/5)*5;
   if(nextAnniversary>=5&&(currentSeasonNo===nextAnniversary||(data.presentationOffseason&&currentSeasonNo===nextAnniversary-1))){
     [['CAP','Diamond Anniversary Cap',44],['TEE','Five Seasons of NMLB Heritage Tee',38],['PENNANT','Anniversary League Pennant',36],['BALL','Commemorative Anniversary Baseball',39],['HOODIE','Anniversary Clubhouse Hoodie',78]].forEach(([type,name,pr])=>add({id:`league-anniversary-${nextAnniversary}-${type.toLowerCase()}`,team:leagueTeam,palette:leaguePalette,type,name:`NMLB ${name.replace('Five Seasons',`${nextAnniversary} Seasons`)}`,tag:`SEASON ${nextAnniversary} COLLECTION`,price:pr,edition:`SEASON ${nextAnniversary}`,scope:'league',collection:'ANNIVERSARY COLLECTION',description:`Commemorating ${nextAnniversary} seasons of NMLB baseball.`,rarity:'ANNIVERSARY'}));
   }
 
+  for(let anniversary=5;anniversary<currentSeasonNo;anniversary+=5){
+    if(data.presentationOffseason&&anniversary===nextAnniversary)continue;
+    for(const [type,label,price] of [['CAP','Heritage Cap',44],['TEE','Heritage Tee',38],['HOODIE','Heritage Hoodie',78]])add({id:`league-anniversary-${anniversary}-${type.toLowerCase()}`,team:leagueTeam,palette:{main:'#553483',alt:'#e3c477',text:'#fff'},type,name:`NMLB Season ${anniversary} Anniversary ${label}`,tag:'ANNIVERSARY ARCHIVE',price,edition:`SEASON ${anniversary}`,scope:'archive',collection:'ANNIVERSARY COLLECTION',description:'An archived anniversary apparel design.',rarity:'ARCHIVE'});
+  }
   // Championship archive: every archived champion gets a season-specific vault capsule.
   (data.seasonHistory||[]).forEach((season,index)=>{
     const bracket=season?.playoffBracket||{};
