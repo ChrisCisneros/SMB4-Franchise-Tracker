@@ -1,3 +1,4 @@
+import {fireworksAge,fireworksPhase} from '../utils/postgameFireworks.js';
 import {triviaFor} from '../utils/nmlbTrivia.js';
 import {fanBoardMessage,fanMessageSlot} from '../utils/fanStyle.js';
 import {gameResultEmotion,scoringPresentation} from '../utils/onFieldLife.js';
@@ -112,7 +113,8 @@ export function drawJumbotron(c,s){
  let title='',subtitle='',kind='ball';
  const scored=scoringPresentation(game,wallNow||Date.now());
  const result=atmosphere?.result||gameResultEmotion(game),stakes=atmosphere?.stakes||{},finalAge=game.ballparkFinalAt?Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt)):Infinity;
- if(final&&!fireworksShow){
+ if(final&&fireworksShow){const age=fireworksAge(game,wallNow||Date.now()),phase=fireworksPhase(game,wallNow||Date.now());title=phase==='COUNTDOWN'?`FIREWORKS IN ${Math.max(1,Math.ceil((15000-age)/1000))}s`:phase==='GRAND FINALE'?'GRAND FINALE!':phase==='APPLAUSE'?'WHAT A SHOW!':theme.kind==='legacy'?'LEGACY DAY FIREWORKS':'FIREWORKS NIGHT';subtitle=phase==='COUNTDOWN'?'STAY FOR THE SHOW':phase==='APPLAUSE'?'THANK YOU, FANS!':phase;kind='star';}
+ else if(final){
  const summary=gameClockSummary(game),age=Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt||wallNow||Date.now()));
  const messages=[['FINAL',`${away.abbr} ${game.awayScore||0} - ${home.abbr} ${game.homeScore||0}`],['THANK YOU, FANS!',Number(game.homeScore)>Number(game.awayScore)?`${clubMark(home)} WIN!`:'THANKS FOR SUPPORTING '+clubMark(home)],...(summary?[['GAME TIME',`${summary.partial?'PARTIAL · ':''}${summary.duration} · END ${summary.finish}`]]:[]),['NEXT HOME GAME',nextPitch?`${nextPitch.sameDay?'TODAY':nextPitch.tomorrow?'TOMORROW':nextPitch.day} ${nextPitch.time||'TIME TBD'} VS ${nextPitch.opponent||'TBD'}${nextPitch.projected?'*':''}`:'SEE YOU AT THE NEXT HOME GAME!'],...(theme.kind==='legacy'?[['THANK YOU FOR CELEBRATING!', 'OUR LEGACY · ONE LEAGUE · ONE GAME']]:[]),['SAFE TRAVELS!', 'SEE YOU AT THE BALLPARK']];
  [title,subtitle]=messages[Math.floor(Math.max(0,age-(theme.kind==='legacy'&&age>=120000?120000:0))/8000)%messages.length];kind=title==='GAME TIME'?'ball':title==='NEXT HOME GAME'?'flag':'star';
@@ -136,7 +138,7 @@ export function drawJumbotron(c,s){
  else if(effects&&scored){({title,subtitle,kind}=scored);}
  else if(effects&&situational){({title,subtitle,kind}=situational);if(stakes.race?.magic===1&&atmosphere?.standing&&game.half==='Top'&&Number(game.homeScore)>Number(game.awayScore)&&situational.key.endsWith(':stand')){title='ONE OUT AWAY';subtitle='CLINCH WATCH · EVERYBODY ON YOUR FEET!';}}
  else if(pressure){title=batting==='away'?'EVERYBODY CLAP!':'GET ON YOUR FEET!';subtitle=batting==='away'?'TWO STRIKES · MAKE SOME NOISE':'LET’S GO '+clubMark(home);kind=batting==='away'?'clap':'rally';}
- else if(fireworksShow){const age=Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt||wallNow||Date.now()));title=age<15000?`FIREWORKS IN ${Math.ceil((15000-age)/1000)}s`:theme.kind==='legacy'?'LEGACY DAY FIREWORKS':'FIREWORKS NIGHT';subtitle=age<15000?'STAY FOR THE SHOW':theme.kind==='legacy'?'THANK YOU FOR CELEBRATING OUR LEGACY!':'THANK YOU FOR JOINING US';kind='star';}
+
  else if(effects&&archival&&game.status==='Live'&&clock%90000<8000){title='ON THIS DAY';subtitle=archival.replace(/^ON THIS DAY\s*[·-]\s*/i,'');kind='star';}
  if(!title&&effects&&game.status==='Live'&&clock%96000>=69000&&clock%96000<76000){const update=stakes.record||stakes.race||stakes.awayRecord;if(update){title=update===stakes.awayRecord?'AROUND THE LEAGUE · RECORD WATCH':update.label;subtitle=update===stakes.awayRecord?`${update.teamAbbr} · ${update.detail}`:update.detail;kind=update===stakes.race?'bracket':'trophy';}}
  if(!title&&effects&&game.status==='Live'&&clock%147000>=122000&&clock%147000<128000&&raffle?.prize>0){title='50/50 JACKPOT';subtitle=`$${Number(raffle.prize).toLocaleString('en-US')} · GOOD LUCK!`;kind='ticket';}

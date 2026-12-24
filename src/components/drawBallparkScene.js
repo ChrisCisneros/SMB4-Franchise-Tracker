@@ -1,5 +1,5 @@
 import {fanOutfit} from '../utils/fanStyle.js';
-import {fireworksPhase} from '../utils/parkVisit.js';
+import {fireworksPhase,fireworksAge,fireworkBursts} from '../utils/postgameFireworks.js';
 import {LEGACY_COLORS,legacyShirt,legacyPresentation} from '../utils/legacyDay.js';
 import {drawClubDecor,drawAuxiliaryBoards,drawJumbotron,clubMark} from './stadiumEntertainmentGraphics';
 import {cameraEventKey,selectCameraFans,homePresentation} from '../utils/stadiumEntertainment';
@@ -170,6 +170,19 @@ export function paintPark(layout,plan,sky,home,colors){
  return layer;
 }
 
+// Cache stationary fan glyphs (including their individual merchandise), not the crowd itself.
+const fanSprites=new WeakMap(),signRanks=new WeakMap();
+function drawFanSprite(c,layout,seat,palette,detail,drawPerson){
+ if(detail.stand!==0||detail.arms!==0||detail.sway!==0||detail.walk||detail.flag||detail.towel||detail.eating||detail.clap!=null||detail.rippleCard||detail.alpha!==1){drawPerson(c,seat,0,0,palette,detail);return;}
+ let cache=fanSprites.get(layout);if(!cache){cache=new Map();fanSprites.set(layout,cache);}
+ const key=JSON.stringify([seat.look,seat.fanIndex,seat.regular,seat.newPurchase,seat.commissioner,seat.side,detail.shirtOverride,detail.carrying,detail.foodKind,detail.mealFraction,detail.merch,detail.phone,detail.talk,detail.sad,detail.ball,detail.shoppingBag,detail.prop,detail.coat,detail.umbrella,detail.sleepy]);
+ let entry=cache.get(seat.i);
+ if(!entry||entry.key!==key||entry.palette!==palette||entry.drawPerson!==drawPerson){
+  const sprite=entry?.sprite||document.createElement('canvas');sprite.width=80;sprite.height=80;const ctx=sprite.getContext('2d');ctx.setTransform(2,0,0,2,40,40);drawPerson(ctx,seat,0,0,palette,detail);entry={key,palette,drawPerson,sprite};cache.set(seat.i,entry);
+ }
+ c.drawImage(entry.sprite,-20,-20,40,40);
+}
+function rankedSigns(seats,plan,cycle){let entry=signRanks.get(seats);if(!entry||entry.cycle!==cycle||entry.key!==plan.key){entry={cycle,key:plan.key,rank:seats.map(s=>({s,h:crowdHash(`${plan.key}:sign:${cycle}:${s.i}`)})).sort((a,b)=>a.h-b.h).map(o=>o.s)};signRanks.set(seats,entry);}return entry.rank;}
 export function drawBallparkScene(c,scene){
  const {situational,layout,base,plan,game,ops,palette,fanPalette,home,away,seats,occupied,trips,departed,carry,meals,bags,clock,reduced,flags,activeEvent,
   eventAge,raffle,raffleSeat,raffleAge,raffleBoard,raffleFinish,raffleRoute,tossScene,tossAge,program,archival,holidayTrivia,triviaBank,pregame,tradition,mosaic,mosaicAge,signs,atmosphere,anticipation,plazaName,lineup,budget,fireworksShow,drawPerson,emitMoment,poseMemory,dt,catchLocks,cameraLocks,souvenirOwners,breakKey,beat,scores=[],strikeouts=[],culture={},effects=true,nextPitch,wallNow,diagnostics,onCameraReservation}=scene;
@@ -178,6 +191,7 @@ export function drawBallparkScene(c,scene){
  if(store){const x=store.x,y=store.y-7;box(c,x-55,y-38,110,37,'#253047',3);box(c,x-57,y-41,114,12,'#674396',2);words(c,'DUGOUT STORE',x,y-32,9,'#fff0d3',105);box(c,x-48,y-25,33,19,'#e5d4ae',2);box(c,x+15,y-25,33,19,'#e5d4ae',2);for(let i=0;i<3;i++){const col=[palette.home.main,palette.away.main,'#743bb0'][i];box(c,x-44+i*10,y-20,7,11,col,1);box(c,x+18+i*10,y-19,8,5,col,2);}box(c,x-10,y-25,20,25,'#56657b',1);words(c,'CAPS / JERSEYS',x,y+1,7,'#fff1ca',106);}
  drawClubDecor(c,{layout,home,palette,plan,game,clock,reduced});
  const colorFor=seat=>fanPalette?.[seat.side]||palette[seat.side]||palette.neutral;
+ const showPhase=fireworksShow?fireworksPhase(game,wallNow||Date.now()):'';const showCheer=['GRAND FINALE','APPLAUSE'].includes(showPhase);const holiday=legacyPresentation(plan,game);
  const pose=(seat,point,detail={},scale=.72)=>{
   if(point.hidden||!Number.isFinite(point.x)||!Number.isFinite(point.y)||point.x<0||point.x>W||point.y<0||point.y>H||pointOnField({x:point.x,y:point.y+3},layout.fieldVertices))return;
   c.save();c.translate(point.x,point.y);c.scale(scale,scale);
@@ -185,7 +199,11 @@ export function drawBallparkScene(c,scene){
   const blend=reduced?1:1-Math.exp(-Math.max(0,dt||16)/180);
   const smooth={};for(const key of ['stand','arms','sway'])smooth[key]=prior[key]+((detail[key]||0)-prior[key])*blend;
   poseMemory?.set(seat.i,smooth);
-  drawPerson(c,seat,0,0,colorFor(seat),{...detail,...smooth,shirtOverride:detail.shirtOverride||legacyShirt(plan,seat),alpha:point.alpha??1});
+  const d={...detail,...smooth,shirtOverride:detail.shirtOverride||legacyShirt(plan,seat),alpha:point.alpha??1};
+  // Round subpixel settling values to zero. Keep moving and expressive fans fully animated.
+  for(const k of ['stand','arms','sway'])if(Math.abs(d[k])<.15)d[k]=0;
+  if(!d.carrying)d.mealFraction=1;
+  if(!budget?.detail)drawFanSprite(c,layout,seat,colorFor(seat),d,drawPerson);else drawPerson(c,seat,0,0,colorFor(seat),d);
   c.restore();
  };
  const deskX=plaza.x,deskY=plaza.y-12;
@@ -201,7 +219,7 @@ export function drawBallparkScene(c,scene){
  const foul=cue?.kind==='foul'&&Number(cue.id)>Number(hitSource?.id||0)&&Date.now()-Number(cue.id)>=0&&Date.now()-Number(cue.id)<6500;
  const isHomer=!foul&&activeEvent&&(activeEvent.type==='homerun'||(hitSource&&String(activeEvent.id)===String(hitSource.id)));
  const catchId=isHomer?`hr:${hitSource?.id||activeEvent.id}`:foul?`foul:${cue.id}`:'';
- const eligible=occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i)&&s.i!==raffleSeat?.i);
+ const eligible=(catchId||/CAM|LUCKY SEAT|BEST SIGN/.test(program||''))?occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i)&&s.i!==raffleSeat?.i):[];
  if(catchId&&!catchLocks.has(catchId)){
    let target=null;
    if(isHomer){const nominal=homerSeat(layout,seats,hitSource||activeEvent,plan.key);if(nominal&&eligible.some(s=>s.i===nominal.seat.i))target=nominal;}
@@ -250,7 +268,7 @@ export function drawBallparkScene(c,scene){
   emitMoment(`mosaic:${game.inningStatus}:${mosaic}`,mosaic==='legacy'?'Supporters raised a purple-and-gold Legacy Day card mosaic.':`${mosaic==='away'?away.abbr:home.abbr} fans raised a coordinated card mosaic.`,game);
  }
  const signCycle=Math.floor(clock/19000),signAge=clock%19000;
- const signIds=new Set(signs&&!mosaic&&!tradition&&!activeEvent&&signAge<12500?occupied.filter(s=>!trips.has(s.i)&&!departed.has(s.i)&&!carry?.has(s.i)&&s.i!==raffleSeat?.i).sort((a,b)=>crowdHash(`${plan.key}:sign:${signCycle}:${a.i}`)-crowdHash(`${plan.key}:sign:${signCycle}:${b.i}`)).slice(0,4).map(s=>s.i):[]);
+ const signIds=new Set();if(signs&&!mosaic&&!tradition&&!activeEvent&&!fireworksShow&&signAge<12500){const ids=new Set(occupied.map(s=>s.i));for(const s of rankedSigns(seats,plan,signCycle)){if(ids.has(s.i)&&!trips.has(s.i)&&!departed.has(s.i)&&!carry?.has(s.i)&&s.i!==raffleSeat?.i)signIds.add(s.i);if(signIds.size>=4)break;}}
  for(const seat of occupied){
   if(seat.i===raffleSeat?.i||(caught&&seat.i===catchSpot?.seat.i)||departed.has(seat.i)||trips.has(seat.i))continue;
   const point=layout.position(seat);
@@ -260,15 +278,15 @@ export function drawBallparkScene(c,scene){
   const onCamera=cameraIds.has(seat.i);
   const result=atmosphere?.result,finalAge=game.ballparkFinalAt?Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt)):Infinity;
   const celebratingResult=effects&&result&&finalAge<result.duration&&seat.side===result.winner&&seat.look%(result.level>=3?9:3)!==0;
-  const standing=effects&&atmosphere?.standing&&seat.look%10!==0;
+  const standing=(showCheer||effects&&atmosphere?.standing)&&seat.look%10!==0;
   const reaching=scramble.get(seat.i);
-  const wave=(onCamera&&beat>=1600)||triggered||applauding||celebratingResult||(standing&&seat.look%3!==0)||(hit&&seat.side===hitter&&seat.look%8===0);
+  const wave=(showCheer&&seat.look%9!==0)||(onCamera&&beat>=1600)||triggered||applauding||celebratingResult||(standing&&seat.look%3!==0)||(hit&&seat.side===hitter&&seat.look%8===0);
   const localTradition=!wave&&tradition&&(/OUT$/.test(tradition)?seat.look%10!==0:seat.side==='home')?traditionPose(tradition,clock,seat):null;
   const up=signs&&cells.ids.has(seat.i)?mosaicLift(mosaicAge,seat,reduced):0;
   const free=!wave&&!localTradition&&up<=0;
-  const phase=(clock+crowdHash(`idle:${seat.i}`)%31000)%(17000+seat.look%14000);
+  const offset=seat.idleOffset??(seat.idleOffset=crowdHash(`idle:${seat.i}`)%31000);const phase=(clock+offset)%(17000+seat.look%14000);
   const idle=free&&!reduced&&!standing&&phase<6500+(atmosphere?.stakes?.boost||0)*85;
-  const mode=crowdHash(`gesture:${seat.i}:${Math.floor((clock+crowdHash(`idle:${seat.i}`)%31000)/(17000+seat.look%14000))}`)%5;
+  const mode=crowdHash(`gesture:${seat.i}:${Math.floor((clock+offset)/(17000+seat.look%14000))}`)%5;
   const idleClap=idle&&mode===0;
   const cheer=idle&&mode===1;
   const mealAge=clock-(meals?.get(seat.i)??clock);
@@ -343,14 +361,17 @@ export function drawBallparkScene(c,scene){
   if(raffleAge>=11000&&raffleAge<17000)box(c,point.x+5,point.y-11,6,4,'#fff1c4',1);
   banner=`50/50 ${raffle.winning} · ${raffleStage(raffleAge,raffleFinish)}`;
  }
- if((fireworksShow&&fireworksPhase(game,wallNow||Date.now())!=='COUNTDOWN'||activeEvent?.fireworks&&eventAge<6500)&&!reduced){
-  for(let i=0;i<3;i++){
-   const t=(clock/1900+i*.37)%1,x=260+i*345,y=65+i%2*26;
-   for(let j=0;j<14;j++){
-    const a=j*Math.PI/7;
-    dot(c,x+Math.sin(a)*t*55,y+Math.cos(a)*t*44,Math.max(.7,3*(1-t)),legacyPresentation(plan,game)?LEGACY_COLORS[(i+j)%3]:i%2?'#f1d292':'#a8b9ff');
-   }
+ if(fireworksShow){
+  const age=fireworksAge(game,wallNow||Date.now());
+  for(const burst of fireworkBursts(age,holiday,Boolean(budget?.detail)&&!reduced)){
+   const {x,y,t,color,radius,spokes}=burst;const cx=x*W;
+   if(t<.20){const q=t/.20;dot(c,cx,y+50*(1-q),2.2,color);continue;}
+   const p=(t-.20)/.80,r=radius*(1-Math.pow(1-p,2));c.save();c.globalAlpha=reduced?.85:Math.max(.12,1-p);c.strokeStyle=color;c.lineWidth=1.5;c.beginPath();
+   for(let k=0;k<spokes;k++){const angle=k*Math.PI*2/spokes,dx=Math.cos(angle)*r,dy=Math.sin(angle)*r;c.moveTo(cx+dx*.58,y+dy*.58+p*p*8);c.lineTo(cx+dx,y+dy+p*p*8);}c.stroke();c.restore();
   }
+  if(showPhase==='APPLAUSE')emitMoment(`fireworks-show:${game.fireworksStartedAt||game.ballparkFinalAt}`,'The crowd erupted in applause after the fireworks grand finale.',game);
+ }else if(activeEvent?.fireworks&&eventAge<6500&&!reduced){
+  for(let i=0;i<3;i++){const t=(clock/1900+i*.37)%1,x=260+i*345,y=65+i%2*26;for(let j=0;j<14;j++){const a=j*Math.PI/7;dot(c,x+Math.sin(a)*t*55,y+Math.cos(a)*t*44,Math.max(.7,3*(1-t)),holiday?LEGACY_COLORS[(i+j)%3]:i%2?'#f1d292':'#a8b9ff');}}
  }
  const resultFx=atmosphere?.result,fxAge=game.ballparkFinalAt?Math.max(0,(wallNow||Date.now())-Number(game.ballparkFinalAt)):Infinity;
  if(effects&&!reduced&&resultFx?.homeCelebrate&&resultFx.level>=3&&fxAge<Math.min(36000,resultFx.duration)){

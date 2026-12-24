@@ -6,6 +6,7 @@ import OffDayPark from '../components/OffDayPark';
 import {seasonWatches} from "../utils/seasonRecords";
 import {getCurrentGameNight} from '../utils/gameNightUtils';
 import BallparkLive from '../components/BallparkLive';
+import {hasPostgameFireworks,FIREWORKS_REVIEW_WINDOW,FIREWORKS_DURATION} from '../utils/postgameFireworks.js';
 import {resolveOperationsPlan,liveOperations} from '../utils/leagueOperations';
 import React, { useEffect, useMemo, useState } from "react";
 import { BaseDiamond } from "../components/GameWidgets";
@@ -357,7 +358,7 @@ export default function DashboardPage({ ctx }) {
         </div>
 
         {!hasLiveMatchup&&!ctx.offseason&&offDayWorld.isOff&&offDayWorld.scheduledEvent&&calendarAnchorTeam&&<VisualBoundary label="Off-day park"><OffDayPark key={todaySlot?.slotIndex} data={data} home={calendarAnchorTeam} event={offDayWorld.scheduledEvent} slot={todaySlot?.slotIndex}/></VisualBoundary>}
-        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&(gameDaySocial.phase==='postgame'||(/firework/i.test(`${lastFinalGame.operations?.plan?.promoId||''} ${lastFinalGame.operations?.plan?.promoName||''}`)&&dashboardClock-Number(lastFinalGame.ballparkFinalAt)<270000))&&<VisualBoundary label="Ballpark"><BallparkLive data={data} teams={teams} game={lastFinalGame} liveWireAnchor={gameDaySocial.phase!=='idle'?setLiveWireTarget:undefined}/></VisualBoundary>}
+        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&(gameDaySocial.phase==='postgame'||(hasPostgameFireworks(lastFinalGame.operations?.plan,lastFinalGame)&&dashboardClock-Number(lastFinalGame.ballparkFinalAt)<FIREWORKS_REVIEW_WINDOW+FIREWORKS_DURATION))&&<VisualBoundary label="Ballpark"><BallparkLive data={data} teams={teams} game={lastFinalGame} liveWireAnchor={gameDaySocial.phase!=='idle'?setLiveWireTarget:undefined}/></VisualBoundary>}
         {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<VisualBoundary label="Game-day social"><GameDaySocial social={gameDaySocial} compact floating={Boolean(liveWireTarget)} overlayTarget={liveWireTarget} onOpenFandom={()=>setPage?.('fandom')}/></VisualBoundary>}
         {dashboardMerch.length>0 && <section className="dashboard-market-row">
           <div className="dashboard-market-label"><span>NMLB MARKET</span><strong>Fresh drops from around NMLB</strong><small>Simulated shop promos rotate while you browse.</small></div>

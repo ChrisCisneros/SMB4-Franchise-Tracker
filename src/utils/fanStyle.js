@@ -16,7 +16,7 @@ export function makeFanWardrobe(abbr,selected={},postseason=false,products=[],ga
  const choices=[{...current,weight:46},{key:'brand',palette:brand,weight:14},...(city?[{...city,weight:26}]:[]),...others.map(l=>({...l,weight:14/others.length}))];
  return {choices,total:choices.reduce((n,l)=>n+l.weight,0),abbr,gameKey,products:products.filter(p=>p.team?.abbr===abbr||p.team?.abbr==='NMLB')};
 }
-const outfits=new WeakMap();
+const outfits=new WeakMap(),wardrobePools=new WeakMap();
 const leaguePalette={main:'#572b8e',alt:'#e3c677',text:'#fff',abbr:'NMLB'};
 const pick=(a,k)=>a[hash(k)%a.length];
 export const commissionerPalette={main:'#743bb0',alt:'#f1d077',text:'#fff',abbr:'NMLB'};
@@ -48,15 +48,14 @@ export function fanOutfit(wardrobe,fan={}){
  // Most supporters wear replica jerseys or team apparel; a minority mix in a neutral shirt.
  const colorRoll=fraction(id+':shirt'),shirt=colorRoll<.73?p.main:colorRoll<.95?p.alt:(fan.side==='away'?'#c9cace':'#e9e4da');
  const merchandise=wardrobe.products||[];
- const special=merchandise.filter(x=>wearable(x)&&x.type!=='CAP'&&(x.team?.abbr==='NMLB'||x.scope==='championship'||x.scope==='meme'||x.scope==='postseason'));
- const regular=merchandise.filter(x=>wearable(x)&&x.type!=='CAP'&&x.team?.abbr===wardrobe.abbr&&x.scope==='team');
+ let pools=wardrobePools.get(wardrobe);if(!pools){pools={special:merchandise.filter(x=>wearable(x)&&x.type!=='CAP'&&(x.team?.abbr==='NMLB'||x.scope==='championship'||x.scope==='meme'||x.scope==='postseason')),regular:merchandise.filter(x=>wearable(x)&&x.type!=='CAP'&&x.team?.abbr===wardrobe.abbr&&x.scope==='team'),cap:merchandise.filter(x=>wearable(x)&&x.type==='CAP'&&(x.team?.abbr===wardrobe.abbr||x.team?.abbr==='NMLB'))};wardrobePools.set(wardrobe,pools);}const {special,regular}=pools;
  const selectSpecial=fan.side==='neutral'?.64:.24;
  let product=null;
  if(special.length&&fraction(id+':special')<selectSpecial)product=pick(special,id+':special-pick');
  else if(fan.newPurchase&&regular.length){const match=regular.filter(x=>x.lookMode===chosen.mode);product=pick(match.length?match:regular,id+':shop');}
  const styleRoll=fraction(id+':style');const kind=product?.type||(styleRoll<.46?'JERSEY':styleRoll<.70?'TEE':styleRoll<.84?'HOODIE':styleRoll<.93?'JACKET':'TANK');
  const productPalette=product?.palette||(product?.team?.abbr==='NMLB'?leaguePalette:product?{...getTeamColorsByAbbr(code(product.team?.abbr||wardrobe.abbr)),abbr:product.team?.abbr||wardrobe.abbr}:p);
- const capPool=merchandise.filter(x=>wearable(x)&&x.type==='CAP'&&(x.team?.abbr===wardrobe.abbr||x.team?.abbr==='NMLB'));
+ const capPool=pools.cap;
  const cap=capPool.length&&fraction(id+':cap-merch')<.20?pick(capPool,id+':cap'):null;
  if(fan.newPurchase&&capPool.length&&fraction(id+':buy-cap')<.49){const old=fanOutfit(wardrobe,{...fan,newPurchase:false}),newCap=pick(capPool,id+':buy-cap-product');const result={...old,hat:newCap.palette?.main||getTeamColorsByAbbr(code(newCap.team?.abbr||wardrobe.abbr)).main,capName:newCap.name};cache.set(id,result);return result;}
  const result={key:product?.id||chosen.key,palette:productPalette,shirt:product?productPalette.main:shirt,kind,label:product?labelFor(product):wardrobe.abbr,hat:fraction(id+':hat')<.66?(cap?.palette?.main||(cap?getTeamColorsByAbbr(code(cap.team?.abbr||wardrobe.abbr)).main:productPalette.main)):null,productName:product?.name||null};cache.set(id,result);return result;
