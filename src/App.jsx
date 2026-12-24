@@ -1,3 +1,6 @@
+import FeatureNavigation,{FeatureGuide} from './components/FeatureNavigation';
+import {findDestination} from './utils/navigationCatalog';
+import {IntegrityChecker} from './components/LegacyAudit';
 import AnniversaryEmblem from './components/AnniversaryEmblem';
 import {appendReport} from './utils/commentaryReport';
 import {EditorialPublisher} from './components/DailyEditorialDesk';
@@ -20,7 +23,7 @@ import {FranchiseLife,HistoryFeed} from './components/MakingHistoryDesk';
 import LeaguePulseDesk from './components/LeaguePulseDesk';
 import NetworkHome from './pages/NetworkHome';
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import "./App.css";
 import DashboardPage from "./pages/DashboardPage";
 import LivePage from "./pages/LivePage";
@@ -76,7 +79,11 @@ import { getCurrentGameNight } from "./utils/gameNightUtils";
 
 export default function App() {
   const [data, setData] = useState(getInitialData);
-  const [page, setPage] = useState("dashboard");
+  const [page, setPageRaw] = useState("dashboard");
+  const [featureRoute,setFeatureRoute]=useState({page:'dashboard',sub:null,serial:0});
+  const [reportedSub,setReportedSub]=useState(null);
+  const setPage=useCallback(next=>{setPageRaw(next);setFeatureRoute(r=>({page:next,sub:null,serial:r.serial+1}));setReportedSub(null)},[]);
+  const reportFeatureSub=useCallback((key,sub)=>setReportedSub(old=>old?.page===key&&old?.sub===sub?old:{page:key,sub}),[]);
   const [newTeam, setNewTeam] = useState({ city: "", name: "", abbr: "", league: "AL", division: "East" });
   const [newPlayer, setNewPlayer] = useState({ teamId: "", name: "", number: "" });
   const [playInput, setPlayInput] = useState("");
@@ -197,7 +204,8 @@ const teamAbbrLookup = Object.fromEntries(
     .map((team) => [String(team.abbr).toUpperCase(), team.id])
 );
   const currentGame = makeSafeGame(data.currentGame);
-  const protectedPages = ["live", "daily", "quick", "admin", "bracketAdmin"];
+  const protectedPages = ["live", "daily", "quick", "admin", "bracketAdmin", "office", "integrity"];
+  const navigateFeature=id=>{const d=findDestination(id);if(!d||(d.restricted&&!controlsUnlocked))return;setPageRaw(d.page);setFeatureRoute(r=>({page:d.page,sub:d.sub,id:d.id,serial:r.serial+1}));setReportedSub(null)};
 const bestRunDiff = [...teams].sort((a, b) => (b.runDiff || 0) - (a.runDiff || 0))[0];
 
 const topRunsScored = [...teams].sort((a, b) => (b.runsScored || 0) - (a.runsScored || 0))[0];
@@ -1846,7 +1854,7 @@ const dashboardStories = [
 
   const presentationData=useMemo(()=>({...data,presentationOffseason:awardsBroadcast.offseason,offseasonBulletin:awardsBroadcast.offseasonRun?.entries?.['day-'+awardsBroadcast.offseasonRun?.day]}),[data,awardsBroadcast.offseason,awardsBroadcast.offseasonRun]);
   const globalCommercials=useMemo(()=>livingCampaignAds(presentationData,teams),[presentationData,teams]);
-  const pageContext = { syncHistoryRepair, setGameInterruption, offseason:awardsBroadcast.offseason, offseasonRun:awardsBroadcast.offseasonRun, offseasonRuns:awardsBroadcast.offseasonRuns, nextOffseasonDay:awardsBroadcast.nextOffseasonDay, offseasonBusy:awardsBroadcast.busy, broadcastReady:awardsBroadcast.ready, broadcastActive:awardsBroadcast.active, launchAwardsBroadcast:awardsBroadcast.launch, changeSeasonPhase:awardsBroadcast.changePhase, renameActiveSeason, prepareUpcomingSeason, setPage, syncCurrentGameToFirebase, syncLeagueExtrasToFirebase, syncGamesToFirebase, syncTeamsToFirebase, syncLastFinalGameToFirebase, syncActiveSeasonNameToFirebase, addDailyRows, addPlayer, addPlayoffGameResult, addTeam, adjustLiveInning, adjustTeamNumber, adjustTeamStreak, resetTeamStreak, undoLastTeamRecordChange, applyBulkResultsInput, applyDailyResults, archiveCurrentSeason, awayColors, awayTeam, battingBaseColors, bestRecordTeam, bestRunDiff, bigMomentBanner, bulkResultsInput, bulkWarnings, bumpPlayoffScore, changeBoxStat, changeScore, clearDailyRow, clearFieldBall, controlsUnlocked, currentGame, cycleLiveLook, dashboardScoreboardAwayTeam, dashboardScoreboardGame, dashboardScoreboardHomeTeam, dashboardStories, data:presentationData, deletePlayer, deleteSeasonSnapshot, editTeam, expandedHistorySeasonIds, favoriteDivisionChaser, favoriteDivisionLeader, favoriteDivisionRank, favoriteGamesLeft, favoriteMarker, favoriteTeam, finalizeGame, gameTeamRecordLabel, getDailyRowIssue, homeColors, homeTeam, initializeBracketFromCurrentSeeds, isPlayoffLiveGame, isWorldSeriesGame, lastFinalAwayTeam, lastFinalGame, lastFinalHomeTeam, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, newPlayer, newTeam, numberedTeams, playerNameInputRef, playoffAwayScore, playoffBracket, playoffBroadcastVars, playoffGameTitle, playoffHomeScore, playoffPicture, playoffSeedForTeam, playoffSeriesDropdownLabel, playoffSeriesOptions, recentlyUpdatedTeamId, renderBracketSeries, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, resetLeague, resetRegularSeasonStats, resetSelectedPlayoffSeries, scoreFlashSide, selectedAdminRoster, selectedAdminTeam, selectedAdminTeamId, selectedDeletePlayerId, selectedPlayoffSeriesId, seriesStatusText, setBulkResultsInput, setData, setLiveHalf, setMidEndInningStatus, setNewPlayer, setNewTeam, setPlayoffAwayScore, setPlayoffHomeScore, setSelectedAdminTeamId, setSelectedDeletePlayerId, setSelectedPlayoffSeriesId, standings, teamAbbr, teamById, teams, tightestDivisionRace, toggleHistorySeason, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateDailyRow, updateFieldBallResult, dropFieldBall, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, worstRecordTeam };
+  const pageContext = { navPage:page,featureId:featureRoute.id,initialFeatureSub:featureRoute.page===page?featureRoute.sub:null,reportFeatureSub,navigateFeature,syncHistoryRepair, setGameInterruption, offseason:awardsBroadcast.offseason, offseasonRun:awardsBroadcast.offseasonRun, offseasonRuns:awardsBroadcast.offseasonRuns, nextOffseasonDay:awardsBroadcast.nextOffseasonDay, offseasonBusy:awardsBroadcast.busy, broadcastReady:awardsBroadcast.ready, broadcastActive:awardsBroadcast.active, launchAwardsBroadcast:awardsBroadcast.launch, changeSeasonPhase:awardsBroadcast.changePhase, renameActiveSeason, prepareUpcomingSeason, setPage, syncCurrentGameToFirebase, syncLeagueExtrasToFirebase, syncGamesToFirebase, syncTeamsToFirebase, syncLastFinalGameToFirebase, syncActiveSeasonNameToFirebase, addDailyRows, addPlayer, addPlayoffGameResult, addTeam, adjustLiveInning, adjustTeamNumber, adjustTeamStreak, resetTeamStreak, undoLastTeamRecordChange, applyBulkResultsInput, applyDailyResults, archiveCurrentSeason, awayColors, awayTeam, battingBaseColors, bestRecordTeam, bestRunDiff, bigMomentBanner, bulkResultsInput, bulkWarnings, bumpPlayoffScore, changeBoxStat, changeScore, clearDailyRow, clearFieldBall, controlsUnlocked, currentGame, cycleLiveLook, dashboardScoreboardAwayTeam, dashboardScoreboardGame, dashboardScoreboardHomeTeam, dashboardStories, data:presentationData, deletePlayer, deleteSeasonSnapshot, editTeam, expandedHistorySeasonIds, favoriteDivisionChaser, favoriteDivisionLeader, favoriteDivisionRank, favoriteGamesLeft, favoriteMarker, favoriteTeam, finalizeGame, gameTeamRecordLabel, getDailyRowIssue, homeColors, homeTeam, initializeBracketFromCurrentSeeds, isPlayoffLiveGame, isWorldSeriesGame, lastFinalAwayTeam, lastFinalGame, lastFinalHomeTeam, liveAwayLookLabel, liveHomeLookLabel, liveLeaderClass, liveTeamRecordLabel, newPlayer, newTeam, numberedTeams, playerNameInputRef, playoffAwayScore, playoffBracket, playoffBroadcastVars, playoffGameTitle, playoffHomeScore, playoffPicture, playoffSeedForTeam, playoffSeriesDropdownLabel, playoffSeriesOptions, recentlyUpdatedTeamId, renderBracketSeries, resetBallStrikeCount, resetCurrentMatch, resetLiveCountAndBases, resetLeague, resetRegularSeasonStats, resetSelectedPlayoffSeries, scoreFlashSide, selectedAdminRoster, selectedAdminTeam, selectedAdminTeamId, selectedDeletePlayerId, selectedPlayoffSeriesId, seriesStatusText, setBulkResultsInput, setData, setLiveHalf, setMidEndInningStatus, setNewPlayer, setNewTeam, setPlayoffAwayScore, setPlayoffHomeScore, setSelectedAdminTeamId, setSelectedDeletePlayerId, setSelectedPlayoffSeriesId, standings, teamAbbr, teamById, teams, tightestDivisionRace, toggleHistorySeason, toggleOutDot, triggerLiveMoment, undoLastPlay, updateBases, updateCount, updateCurrentGame, updateDailyRow, updateFieldBallResult, dropFieldBall, moveFieldRunner, removeFieldRunner, stealFieldRunner, startAnimatedFieldPlay, advanceAllFieldRunners, worstRecordTeam };
 
   return (
     <div className={`app-shell wide-shell nmlb-app ${awardsBroadcast.offseason ? "season-atmosphere-offseason" : `${seasonAtmosphereClass} ${gameNightThemeClass}`}`} data-broadcast-theme={shellTheme.id} style={broadcastThemeStyle(shellTheme)}>
@@ -1854,7 +1862,7 @@ const dashboardStories = [
        <div>
   <div className="title-row">
     <h1><span className="nmlb7-diamond" aria-hidden="true"><span>⚾</span></span><span className="nmlb-wordmark">NMLB</span> <span className="nmlb-wordmark-long">Nicky's Major League Baseball</span></h1>
-    <AnniversaryEmblem seasonName={data.activeSeasonName}/><span className="version-pill version-pill-v3">v7.16.3</span>
+    <AnniversaryEmblem seasonName={data.activeSeasonName}/><span className="version-pill version-pill-v3">v7.17.0</span>
     <span className="nmlb-season-pill">{data.activeSeasonName||"Season 4"}{awardsBroadcast.offseason?(data.leagueExtras?.preparedSeason===data.activeSeasonName?" · PRESEASON PREPARATION":" · OFFSEASON"):data.leagueExtras?.seasonPhase==="postseason"||isPlayoffLiveGame?" · POSTSEASON":" · REGULAR SEASON"}</span>
   </div>
   <p>THE OFFICIAL LEAGUE EXPERIENCE · {awardsBroadcast.offseason ? "Offseason" : "League Command Center"}</p>
@@ -1868,22 +1876,7 @@ const dashboardStories = [
 </div>
 </header>
 
-<nav className="nav nav-v418 pulse82-nav" aria-label="NMLB main navigation">
-  <button className={`nav-core nav-dashboard ${page === "dashboard" ? "active" : ""}`} onClick={() => setPage("dashboard")}>Game Day</button>
-  <button className={`nav-core nav-league-center ${page === "v4" ? "active" : ""}`} onClick={() => setPage("v4")}>League Center</button>
-  <button className={`nav-core nav-standings ${page === "standings" ? "active" : ""}`} onClick={() => setPage("standings")}>Standings</button>
-  <button className={`nav-core ${page === "franchises" ? "active" : ""}`} onClick={()=>setPage("franchises")}>Franchises</button>
-  <button className={`nav-core ${page === "life" ? "active" : ""}`} onClick={()=>setPage("life")}>League Life</button>
-  <button className={`nav-core nav-news ${page === "news" ? "active" : ""}`} onClick={() => setPage("news")}>NMLB Network</button>
-  <button className={`nav-core nav-fandom ${["fandom","calendar"].includes(page) ? "active" : ""}`} onClick={() => setPage("fandom")}>Fan Districts</button>
-  <button className={`nav-core nav-operations ${page === "operations" ? "active" : ""}`} onClick={() => setPage("operations")}>Ballpark Ops</button>
-  <button className={`nav-core ${["merch","official-merch"].includes(page) ? "active" : ""}`} onClick={()=>setPage("merch")}>Merchandise</button>
-  <button className={`nav-core nav-bracket ${page === "bracket" ? "active" : ""}`} onClick={() => setPage("bracket")}>Postseason</button>
-  <button className={`nav-core nav-league ${page === "league" ? "active" : ""}`} onClick={() => setPage("league")}>League Almanac</button>
-  <button className={`nav-core nav-history ${page === "history" ? "active" : ""}`} onClick={() => setPage("history")}>History</button>
-  <button className={`nav-core ${["commissioner","records","official-glory","official-milestones"].includes(page) ? "active" : ""}`} onClick={()=>setPage("commissioner")}>NMLB Official</button>
-  {controlsUnlocked && <button className={`nav-core nav-office ${page === "office" ? "active" : ""}`} onClick={() => setPage("office")}>NMLB Office</button>}
-</nav>
+<FeatureNavigation preferredId={featureRoute.id} page={page} sub={reportedSub?.page===page?reportedSub.sub:featureRoute.sub} unlocked={controlsUnlocked} navigate={navigateFeature}/>
 <Checkpoints enabled={controlsUnlocked} data={data}/><NetworkCommercial ads={globalCommercials} onNavigate={setPage}/>
 {awardsBroadcast.offseason?<div className="nmlb-offseason-banner"><strong>NMLB OFFSEASON</strong><span>Season honors complete · Preparing for the next chapter</span></div>:<WorldPulseRibbon data={data} teams={teams} playoffPicture={playoffPicture} page={page} />}
 {controlsUnlocked&&awardsBroadcast.error&&<div role="alert" className="nmlb-broadcast-error">{awardsBroadcast.error}</div>}
@@ -1912,10 +1905,10 @@ const dashboardStories = [
 
 
      {page === "calendar" && <FandomPage key="calendar" ctx={{...pageContext,initialFanTab:'calendar'}}/>}
-      {["commissioner","records","official-glory","official-milestones"].includes(page) && <CommissionerHome key={page} ctx={pageContext} initialTab={page==="records"?"records":page==="official-glory"?"glory":page==="official-milestones"?"milestones":"lobby"}/>}
+      {["commissioner","records","official-glory","official-milestones"].includes(page) && <CommissionerHome key={page+featureRoute.serial} ctx={pageContext} initialTab={page==="records"?"records":page==="official-glory"?"glory":page==="official-milestones"?"milestones":featureRoute.sub||undefined}/>}
       {page === "franchises" && <FranchiseLife ctx={pageContext}/>}
-      {page === "life" && <><LeagueStation ctx={pageContext}/><details><summary>League pulse and franchise archive</summary><LeaguePulseDesk ctx={pageContext}/><HistoryFeed ctx={pageContext}/><FranchiseLife ctx={pageContext}/></details></>}
-      {["merch","official-merch"].includes(page) && <FandomPage key={page} ctx={{...pageContext,initialFanTab:'merch',initialMerchScope:page==='official-merch'?'league':'team'}}/>}
+      {page === "life" && <><LeagueStation key={page+featureRoute.serial} ctx={pageContext}/><details><summary>League pulse and franchise archive</summary><LeaguePulseDesk ctx={pageContext}/><HistoryFeed ctx={pageContext}/><FranchiseLife ctx={pageContext}/></details></>}
+      {["merch","official-merch","diamond-merch"].includes(page) && <FandomPage key={page} ctx={{...pageContext,initialFanTab:'merch',initialMerchScope:page==='diamond-merch'?'archive':page==='official-merch'?'league':'team'}}/>}
       {page === "dashboard" && <><Briefing ctx={pageContext}/><DashboardPage ctx={pageContext} /></>}
 
       {page === "live" && controlsUnlocked && <LivePage ctx={pageContext} />}
@@ -1924,23 +1917,25 @@ const dashboardStories = [
 
       {page === "bracket" && <BracketPage ctx={pageContext} />}
 
-      {page === "standings" && <StandingsPage ctx={pageContext} />}
+      {page === "standings" && <StandingsPage key={page+featureRoute.serial} ctx={pageContext} />}
 
       {page === "quick" && controlsUnlocked && <QuickPage ctx={pageContext} />}
 
-      {page === "operations" && <OperationsCenter ctx={pageContext}/> }
+      {page === "operations" && <OperationsCenter key={page+featureRoute.serial} ctx={pageContext}/> }
       {page === "history" && <HistoryPage ctx={pageContext} />}
-      {page === "news" && <NetworkHome ctx={pageContext} />}
-      {page === "v4" && <V4CenterPage ctx={pageContext} />}
-      {page === "fandom" && <FandomPage ctx={pageContext} />}
-      {page === "league" && <LeagueHubPage ctx={pageContext} />}
-      {page === "office" && controlsUnlocked && <ModeratorHubPage ctx={pageContext} />}
+      {page === "news" && <NetworkHome key={page+featureRoute.serial} ctx={pageContext} />}
+      {page === "v4" && <V4CenterPage key={page+featureRoute.serial} ctx={pageContext} />}
+      {page === "fandom" && <FandomPage key={page+featureRoute.serial} ctx={pageContext} />}
+      {page === "league" && <LeagueHubPage key={page+featureRoute.serial} ctx={pageContext} />}
+      {page === "office" && controlsUnlocked && <ModeratorHubPage key={page+featureRoute.serial} ctx={pageContext} />}
       {page === "bracketAdmin" && controlsUnlocked && <BracketAdminPage ctx={pageContext} />}
 
+      {page === "guide" && <FeatureGuide ctx={pageContext}/>}
+      {page === "integrity" && controlsUnlocked && <IntegrityChecker ctx={pageContext}/>}
       {page === "admin" && controlsUnlocked && <AdminPage ctx={pageContext} />}
       <EditorialPublisher data={presentationData} teams={teams} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
       <FanWirePublisher data={presentationData} teams={teams} playoffPicture={playoffPicture} enabled={controlsUnlocked&&awardsBroadcast.ready&&!awardsBroadcast.active}/>
-      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.16.3</span><span>Every game writes history.</span></footer>
+      <footer className="nmlb7-footer"><strong>NMLB</strong><span>Nicky’s Major League Baseball · {data.activeSeasonName||"Season 4"} · v7.17.0</span><span>Every game writes history.</span></footer>
       {!awardsBroadcast.active&&!awardsBroadcast.offseason&&<OpeningDayWelcome opening={awardsBroadcast.opening}/> }
       {awardsBroadcast.active&&<NMLBAwardsShow session={awardsBroadcast.session} canControl={awardsBroadcast.canControl} canTakeControl={controlsUnlocked} onTakeControl={awardsBroadcast.takeover} onAdvance={awardsBroadcast.advance} onFinish={awardsBroadcast.finish} onCancel={awardsBroadcast.cancel} busy={awardsBroadcast.busy} error={awardsBroadcast.error}/>}
     </div>

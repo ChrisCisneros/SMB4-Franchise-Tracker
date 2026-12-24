@@ -1,3 +1,4 @@
+import {useFeatureTab} from '../components/FeatureNavigation';
 import LeaguePulseDesk from '../components/LeaguePulseDesk';
 import {editorialPhase} from '../utils/leaguePulse';
 import React, { useMemo, useState } from 'react';
@@ -39,7 +40,7 @@ function SectionTitle({kicker,title,detail,action}){return <div className="v4-se
 
 export default function V4CenterPage({ctx,officialSection}){
   const {data,teams,playoffPicture,currentGame,controlsUnlocked,setData,syncLeagueExtrasToFirebase,syncGamesToFirebase,syncTeamsToFirebase,syncLastFinalGameToFirebase}=ctx;
-  const [centerTab,setCenterTab]=useState('intelligence');
+  const [centerTab,setCenterTab]=useFeatureTab(ctx,'v4','intelligence',officialSection);
   const tab=officialSection||centerTab;
   const setTab=id=>{if(id==='museum')ctx.setPage('official-glory');else if(id==='records')ctx.setPage('official-milestones');else setCenterTab(id);};
   const [selectedTeamId,setSelectedTeamId]=useState(teams[0]?.id||'');

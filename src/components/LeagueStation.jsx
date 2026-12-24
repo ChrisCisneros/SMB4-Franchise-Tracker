@@ -1,3 +1,4 @@
+import {useFeatureTab} from '../components/FeatureNavigation';
 import AnniversaryExpansion from './AnniversaryExpansion';
 import OrganizationalHonors from './OrganizationalHonors';
 import {MemoryDesk,ClubMarket,ManagerRoom} from './MemoryDesk'
@@ -145,7 +146,7 @@ function RivalryCenter({data,teams,t}){
  return <><h2>Rivalry Center</h2><p>Live standings of competitive relationships, calculated from recorded finals. Close games, extra innings, verified walk-offs and postseason meetings add intensity.</p><label>Season <select value={scope} onChange={e=>setScope(e.target.value)}><option value="all">All seasons</option>{[...new Set([data.activeSeasonName,...(data.seasonHistory||[]).map(a=>a.seasonName||a.name)].filter(Boolean))].map(season=><option key={season}>{season}</option>)}</select></label> <label><input type="checkbox" checked={clubOnly} onChange={e=>setClubOnly(e.target.checked)}/> Only {t.abbr} matchups</label><div className="ls-grid">{visible.map(r=><article key={r.team.id+':'+r.id}><small>{r.games} meetings · {r.heat>=80?'Heated':r.heat>=40?'Established':r.games>=2?'Developing':'First chapter'}</small><h3>{r.team.abbr} vs {r.opponent.abbr}</h3><strong>{r.heat}/100 intensity</strong><progress value={r.heat} max={100}/><p>{r.oneRun} one-run · {r.close} within two runs · {r.extras} extra innings · {r.walkoffs} verified walk-offs · {r.playoffs} postseason · {r.championships} championship games</p><small>{r.points} lifetime evidence points in selected scope</small></article>)}</div>{!visible.length&&<p>No recorded matchups for this selection.</p>}</>;
 }
 export default function LeagueStation({ctx}){
- const {data,teams}=ctx,[tab,set]=useState('Today'),[club,choose]=useState(''),[filter,show]=useState('All');
+ const {data,teams}=ctx,[tab,set]=useFeatureTab(ctx,'life','Today'),[club,choose]=useState(''),[filter,show]=useState('All');
  const t=teams.find(v=>v.id===club)||teams.find(v=>v.abbr===(data.leagueExtras?.calendarAnchorTeamAbbr||'SF'))||teams[0];
  const s=useMemo(()=>getAutonomyState(data,teams),[data.games,data.leagueExtras,data.activeSeasonName,data.seasonHistory,teams]);
  const finals=useMemo(()=>worldFinals(data),[data.games,data.seasonHistory]);

@@ -128,10 +128,7 @@ export function insertBatch(rows,raw,teams,anchor,at,reuse){
   added.push(e);incoming.push({...e,masterKey:e.id})
  }
  const result=[...rows.slice(0,at),...incoming,...available]
- const totals=new Map()
- for(const g of result)for(const id of sides(g))totals.set(id,(totals.get(id)||0)+1)
- const over=teams.find(t=>totals.get(t.id)>40)
- if(over)throw Error(over.abbr+' would exceed 40 games. Check repeat series and the insertion point.')
+ // Game targets are advisory; the schedule auditor reports overages.
  return {order:result.map(keyOf),added,linked,next:at+incoming.length}
 }
 

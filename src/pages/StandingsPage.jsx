@@ -1,3 +1,4 @@
+import {useFeatureTab} from '../components/FeatureNavigation';
 import {Comparison} from '../components/MemoryDesk'
 import {PennantRace} from '../components/MakingHistoryDesk';
 import React, { useMemo, useState } from "react";
@@ -184,7 +185,7 @@ function PlayoffLeagueCard({ picture, recentlyUpdatedTeamId }) {
 
 export default function StandingsPage({ ctx }) {
   const { data, playoffPicture, standings, recentlyUpdatedTeamId } = ctx;
-  const [view,setView]=useState("traditional");
+  const [view,setView]=useFeatureTab(ctx,'standings','traditional');
   const v4Metrics = useMemo(() => buildV4TeamMetrics(data, data.teams || [], playoffPicture), [data, playoffPicture]);
   const allTeams = data.teams || [];
   const gamesPlayed = allTeams.reduce((sum, team) => sum + Number(team.wins || 0) + Number(team.losses || 0), 0) / 2;

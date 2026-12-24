@@ -37,7 +37,7 @@ export function BallparkReports({data,team,season,finals}) {
       ['Sellouts',number(rows.filter(row=>row.plan?.capacity>0&&row.tickets>=row.plan.capacity).length)],
       ['Tickets sold',number(sum(rows,'tickets'))],['Typical gate wait',rows.some(row=>row.gateWaitMinutes!=null)?number(sum(rows,'gateWaitMinutes')/rows.filter(row=>row.gateWaitMinutes!=null).length)+' min':'—'],['Average staff',staff.length?number(sum(staff,'staff')/staff.length):'—'],
       ['Concession transactions',number(sum(rows,'concessions'))],['Estimated beverage sales',staff.length?number(sum(staff,'beverageTransactions')):'—'],
-      ['Merchandise units',number(sum(rows,'merchUnits'))],['50/50 tickets sold',members.length?number(sum(members,'raffleTickets')):'—'],
+      ['Merchandise units',number(sum(rows,'merchUnits'))],['50/50 numbered entries sold',rows.some(r=>r.raffleTickets!=null)?number(sum(rows,'raffleTickets')):'—'],['50/50 buyers (new model)',rows.some(r=>r.raffleBuyers!=null)?number(sum(rows,'raffleBuyers')):'—'],['50/50 sales (new model)',rows.some(r=>r.raffleSales!=null)?money(sum(rows,'raffleSales')):'—'],
       ['Recorded raffle prizes',members.length?money(sum(members,'rafflePrize')):'—'],['Community donations',members.length?money(sum(members,'communityDonation')):'—'],
     ]}/>
     <h3>Season ticket office</h3>

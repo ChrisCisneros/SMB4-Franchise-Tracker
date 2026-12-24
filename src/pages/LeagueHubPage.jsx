@@ -1,3 +1,4 @@
+import {useFeatureTab} from '../components/FeatureNavigation';
 import {MemoryDesk} from '../components/MemoryDesk'
 import {FranchiseLife} from '../components/MakingHistoryDesk';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -45,7 +46,7 @@ function avg(h,ab){ return Number(ab||0) ? (Number(h||0)/Number(ab||0)).toFixed(
 
 export default function LeagueHubPage({ ctx }) {
   const { teams, data, playoffPicture=[], controlsUnlocked, setData, syncLeagueExtrasToFirebase, syncActiveSeasonNameToFirebase, lastFinalGame } = ctx;
-  const [tab,setTab] = useState('profiles');
+  const [tab,setTab] = useFeatureTab(ctx,'league','profiles');
   const [teamId,setTeamId] = useState(teams[0]?.id || '');
   const [compareIds,setCompareIds] = useState(['','']);
   const [playerId,setPlayerId] = useState('');
@@ -270,7 +271,7 @@ export default function LeagueHubPage({ ctx }) {
 
     {tab==='rivalries' && <div className="universe-section"><div className="card"><div className="universe-section-title"><div><h3>Rivalry Center</h3><p className="muted">Every permanent meeting adds another chapter — and now the chapters are visible.</p></div><Pill>{liveRivalries.length?'Full V3 head-to-head':'Archived postseason mode'}</Pill></div><div className="rivalry-grid">{rivalries.length ? rivalries.slice(0,30).map(r=><div className="rivalry-card" key={`${r.teamAId}-${r.teamBId}`}><div className="rivalry-matchup"><strong>{r.teamA?.abbr||'TBD'}</strong><span>vs</span><strong>{r.teamB?.abbr||'TBD'}</strong></div>{'games' in r && liveRivalries.length ? <><p>{r.games} games · {r.postseasonGames} postseason</p><small>Series: {r.aWins}-{r.bWins} · Runs: {r.runsA}-{r.runsB}</small></> : <><p>{r.meetings} playoff meeting{r.meetings===1?'':'s'} · {r.games} games</p><small>Series: {r.seriesA}-{r.seriesB} · Games: {r.aWins}-{r.bWins}</small></>}</div>) : <Empty>No rivalry history yet.</Empty>}</div></div><section className="card rivalry-timeline-section"><div className="universe-section-title"><div><h3>Rivalry Timeline</h3><p className="muted">Recent meetings from the hottest tracked rivalries.</p></div></div><div className="rivalry-timeline-scroll">{rivalryTimelines.slice(0,6).map(r=><article key={`${r.teamAId}-${r.teamBId}`}><strong>{r.teamA?.abbr} vs {r.teamB?.abbr}</strong><small>{r.games} games · {r.postseasonGames||0} postseason</small>{r.events.slice(0,4).map(e=><span key={e.id}><b>{e.score}</b><em>{e.tags.join(' · ')}</em></span>)}</article>)}</div></section></div>}
 
-    {tab==='hall' && <div className="card"><div className="universe-section-title"><div><h3>Hall of Fame & Legends</h3><p className="muted">A permanent home for retired stars, iconic managers, or franchise legends.</p></div>{controlsUnlocked && <button onClick={addHall}>Induct Legend</button>}</div><div className="hall-grid">{(extras.hallOfFame||[]).length ? extras.hallOfFame.map(h=><div className="hall-card" key={h.id}><div className="hall-plaque">★</div><h4>{h.name}</h4><strong>{h.teamAbbr}</strong><p>{h.note}</p>{controlsUnlocked&&<button className="tiny-danger" onClick={()=>removeExtra('hallOfFame',h.id)}>×</button>}</div>) : <Empty>No inductees yet.</Empty>}</div></div>}
+    {tab==='hall' && <div className="card"><div className="universe-section-title"><div><h3>Diamond Falls · NMLB Diamonds</h3><p className="muted">A permanent home for retired stars, iconic managers, or franchise legends.</p></div>{controlsUnlocked && <button onClick={addHall}>Induct Legend</button>}</div><div className="hall-grid">{(extras.hallOfFame||[]).length ? extras.hallOfFame.map(h=><div className="hall-card" key={h.id}><div className="hall-plaque">★</div><h4>{h.name}</h4><strong>{h.teamAbbr}</strong><p>{h.note}</p>{controlsUnlocked&&<button className="tiny-danger" onClick={()=>removeExtra('hallOfFame',h.id)}>×</button>}</div>) : <Empty>No inductees yet.</Empty>}</div></div>}
 
     {tab==='operations' && <div className="universe-section">
       <div className="card universe-section-title"><div><h3>League Operations Archive</h3><p className="muted">Transactions, injuries, managers, prospects, rebrands, retired numbers and player championship rings — all preserved as league history.</p></div><Pill>Manual historical log</Pill></div>

@@ -6,7 +6,28 @@ export function durationLabel(seconds){return Number.isFinite(seconds)?`${Math.f
 export function initializeClock(game,start){if(game.dayClock||startMinutes(start)===null)return game;return {...game,dayClock:{start:startMinutes(start),seconds:0,events:0,partial:Boolean(game.inning>1||game.playLog?.length),lastBreak:'',pace:1}};}
 export function advanceClock(before,next){const c=before.dayClock;if(!c||before.status!=='Live'||!['Live','Final'].includes(next.status))return next;const a=before.fieldState||{},b=next.fieldState||{},event=b.socialEvent?.id!==a.socialEvent?.id?b.socialEvent:null;const runner=b.runnerEvent?.id!==a.runnerEvent?.id?b.runnerEvent:null;const batter=before.awayBatterIndex!==next.awayBatterIndex||before.homeBatterIndex!==next.homeBatterIndex;const logged=next.playLog?.[0]!==before.playLog?.[0]||next.playLog?.length!==before.playLog?.length;const type=event?.type||'';let seconds=0;const random=dayHash(`${before.ballparkSessionId||''}:${c.events}:${type}`)%61;if(runner?.source==='stolen-base'||/pickoff/.test(type))seconds=15+random%31;else if(/challenge|upheld|overturned/.test(type))seconds=60+random;else if(batter||event||logged)seconds=/walk|strikeout|homerun/.test(type)?120+random:65+random;else if(next.outs>before.outs)seconds=85+random%41;const breakKey=/^(Mid|End) \d+$/.test(next.inningStatus||'')?next.inningStatus:'';if(breakKey&&breakKey!==c.lastBreak)seconds+=breakKey==='Mid 7'?180:90;if(!seconds)return next;return {...next,dayClock:{...c,seconds:c.seconds+Math.round(seconds*(c.pace||1)),events:c.events+1,lastBreak:breakKey||c.lastBreak}};}
 export function gameClockSummary(game){const c=game?.dayClock;if(!c||!Number.isFinite(c.start)||!Number.isFinite(c.seconds))return null;return {first:clockLabel(c.start),finish:clockLabel(c.start+c.seconds/60),duration:durationLabel(c.seconds),partial:!!c.partial,minutes:c.start+c.seconds/60};}
-export function raffleFor(plan,game){if(!plan?.key)return null;if(game.dayRaffle?.winning)return game.dayRaffle;const seed=dayHash(plan.key+':raffle'),attendance=Math.max(0,Number(plan.attendance)||0);const boost=1+Math.min(1,Number(plan.rivalryHeat||0)/100)+(plan.playoff?.7:0)+(plan.world?.5:0);const draw=Number(game.inning)>8||/^End 8$/i.test(game.inningStatus||'');const progress=draw?1:Math.max(0,Math.min(1,((Number(game.inning)||1)-1+(game.half==='Bottom'?.5:0))/8));const tickets=Math.floor(attendance*(.12+(seed%18)/100)*boost*progress);const total=tickets*5;return {tickets,total,prize:Math.floor(total/2),winning:draw&&tickets?String(1+seed%tickets).padStart(6,'0'):null,draw,seed};}
+// Separate buyers, dollar sales and numbered entries. A ticket bundle is not $5 per number.
+export const raffleBundles=[{price:5,entries:5,share:.52},{price:10,entries:15,share:.35},{price:50,entries:150,share:.10},{price:100,entries:300,share:.03}];
+export function raffleFor(plan,game={}){
+ if(!plan?.key)return null;
+ if(game.dayRaffle?.winning)return game.dayRaffle; // Never alter an announced drawing.
+ const seed=dayHash(plan.key+':raffle'),attendance=Math.max(0,Math.floor(Number(plan.attendance)||0));
+ const heat=Math.max(0,Math.min(1,(Number(plan.rivalryHeat)||0)/100));
+ const variation=dayHash(plan.key+':raffle-demand')/4294967295;
+ const rate=Math.min(.24,.045+variation*.03+.12*Math.pow(heat,1.6)+(plan.playoff?.035:0)+(plan.world?.035:0));
+ const inning=Number(game.inning||game.innings)||1;
+ const draw=inning>8||/^End 8$/i.test(game.inningStatus||'');
+ const warm=['Warmup','Not Started'].includes(game.status);
+ const progress=draw?1:warm?.025:Math.max(0,Math.min(1,.06+.94*((inning-1+(game.half==='Bottom'?.5:0))/8)));
+ const buyers=Math.floor(attendance*rate*progress);
+ // Every block of 100 buyers has the same mix, in a stable shuffled order.
+ // The prefix grows monotonically so the jackpot never shrinks as sales advance.
+ const counts=raffleBundles.map(b=>Math.floor(buyers/100)*Math.round(b.share*100));
+ for(let i=0;i<buyers%100;i++){const pick=(i*37+seed%100)%100;counts[pick<52?0:pick<87?1:pick<97?2:3]++;}
+ let total=0,tickets=0;
+ const bundles=raffleBundles.map((bundle,i)=>{const count=counts[i];total+=count*bundle.price;tickets+=count*bundle.entries;return {price:bundle.price,entries:bundle.entries,count};});
+ return {version:2,buyers,bundles,tickets,total,prize:Math.floor(total/2),winning:draw&&tickets?String(1+dayHash(plan.key+':raffle-winning-number')%tickets).padStart(6,'0'):null,draw,seed};
+}
 export const seatingClasses=[{name:'Upper View',share:.26,price:24},{name:'Bleachers',share:.18,price:29},{name:'Lower Reserved',share:.27,price:46},{name:'Field Box',share:.18,price:82},{name:'Club Level',share:.08,price:135},{name:'Suites',share:.03,price:275}];
 export function seatingBreakdown(plan,ops){const cap=Math.max(0,Number(plan?.capacity)||0),seated=Math.max(0,Math.min(cap,Number(ops?.seated)||0));let remain=seated,remainingCap=cap;return seatingClasses.map((s,i)=>{const capacity=i===seatingClasses.length-1?remainingCap:Math.min(remainingCap,Math.round(cap*s.share));remainingCap-=capacity;const filled=i===seatingClasses.length-1?remain:Math.min(capacity,remain,Math.max(remain-remainingCap,Math.round(seated*s.share*[1.02,1.12,1.04,.96,.74,.62][i])));remain-=filled;return {...s,capacity,filled};});}
 export function ticketFor(plan,seat,game){const seed=dayHash(`${plan.key}:${seat}`),section=seatingClasses[seed%seatingClasses.length];return {section:101+seed%32,row:1+(seed>>>5)%20,seat:1+(seed>>>11)%18,className:section.name,price:section.price,edition:game.gameType==='playoff'?'Postseason':/opening|champion|appreciation|rivalry/i.test(plan.promoName||'')?plan.promoName:Number(game.seasonGameNumber)===1?'Opening Day':'Regular season'};}

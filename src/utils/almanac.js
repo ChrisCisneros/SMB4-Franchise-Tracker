@@ -53,7 +53,7 @@ export function editions(data,world){
   if(!name||seen.has(name))continue
   seen.add(name);years.push(issue(s))
  }
- if(!seen.has(active))years.unshift(issue({name:active,seasonName:active,live:true,teams:(data.teams||[]).filter(t=>t?.id&&t.abbr),achievements:(e.achievements||[]).filter(a=>a.season===active),games:(data.games||[]).filter(g=>g.seasonName===active),playoffBracket:data.playoffBracket,calendar:e,leagueWorld:world||e.nmlbAutonomy,memoryEvents:e.makingHistory?.events}))
+ if(!seen.has(active))years.unshift(issue({name:active,seasonName:active,live:true,teams:(data.teams||[]).filter(t=>t?.id&&t.abbr),achievements:(e.achievements||[]).filter(a=>a.season===active),games:(data.games||[]).filter(g=>g.seasonName===active),playoffBracket:data.playoffBracket,awards:(e.awards||[]).filter(a=>!a.season||a.season===active),postseasonAwards:(e.postseasonAwards||[]).filter(a=>!a.season||a.season===active),calendar:e,leagueWorld:world||e.nmlbAutonomy,memoryEvents:e.makingHistory?.events}))
  return years.sort((a,b)=>year(b.seasonName||b.name)-year(a.seasonName||a.name))
 }
 export function gameDay(g,edition){

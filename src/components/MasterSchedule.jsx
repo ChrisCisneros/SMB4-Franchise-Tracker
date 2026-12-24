@@ -1,3 +1,5 @@
+import {ScheduleHealth,useAuditTarget} from './LegacyAudit';
+import {addedOverages} from '../utils/legacyAudit';
 import HistoryCheck from './HistoryCheck'
 import {protectedCalendarGames} from '../utils/seasonCalendarUtils'
 import React,{useMemo,useState,useRef} from 'react'
@@ -7,7 +9,7 @@ import {GAME_NIGHT_BANK} from '../utils/gameNightUtils'
 import {getTeamColorsByAbbr} from '../config/teamColors'
 import './MasterSchedule.css'
 
-function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
+function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx,target}){
  const key=keyOf(g),pref=settings.edits?.[key]||{}
  const [night,setNight]=useState(g.promo||'')
  const [to,setTo]=useState(g.position),[day,date]=useState(pref.day??''),[promo,event]=useState(pref.promo??'auto'),[time,clock]=useState(pref.time||'')
@@ -16,6 +18,7 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
  const editableTeams=g.kind==='Listed'&&!g.f&&!g.num
  const teamsChanged=editableTeams&&(awayClub!==g.a||homeClub!==g.h)
  const teamPending=editableTeams&&ctx.data.dailyResultsRows.some(r=>!r.applied&&(r.fixture?.masterKey===key||(r.awayTeamId===g.a&&r.homeTeamId===g.h)))
+ const correctionOver=teamsChanged?[awayClub,homeClub].filter(id=>id!==g.a&&id!==g.h).map(id=>({id,count:plan.master.filter(r=>r.a===id||r.h===id).length+1})).filter(r=>r.count>target):[];
  const teamError=teamsChanged?(awayClub===homeClub?'Choose two different teams.':teamPending?'Clear the loaded Daily Results row for this game before correcting its teams.':''):''
  const legacy=g.f&&!g.num&&!Number.isInteger(g.f.leagueSlot)
  const canScore=!g.num&&!g.f&&g.d>=0&&plan.by.get(g.a).dates[g.d].every(r=>r===g||r.f||r.position>g.position)
@@ -27,7 +30,7 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
   try{
    const next=correctListedMatchup(settings,g,ctx.teams,plan.anchor,awayClub,homeClub)
    // Freeze the visible order even if the old saved list only had partial ordering.
-   save({...next,order:plan.master.map(keyOf)},false,{}, {keepEditor:true,preservePublished:true})
+   save({...next,order:plan.master.map(keyOf)},false,{}, {keepEditor:true,preservePublished:true,correction:{position:g.position,from:[g.a,g.h],to:[awayClub,homeClub]}})
   }catch(error){window.alert(error.message)}
  }
  function change(){
@@ -60,7 +63,7 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
  <span>@</span>
  <label>Home team <select aria-label="Correct home team" value={homeClub} disabled={busy||!ctx.controlsUnlocked} onChange={e=>setHomeClub(e.target.value)}>{ctx.numberedTeams.filter(t=>t.id!==plan.anchor).map(t=><option key={t.id} value={t.id}>{t.abbr} · {t.city} {t.name}</option>)}</select></label>
  <button type="button" className="ms-gold" disabled={busy||!ctx.controlsUnlocked||!teamsChanged||!!teamError} onClick={saveTeams}>Save teams</button>
- {teamError&&<small role="alert">{teamError}</small>}
+ {teamError&&<small role="alert">{teamError}</small>} {correctionOver.length>0&&<small className="pl-issue">Advisory: {correctionOver.map(r=>`${plan.by.get(r.id)?.t.abbr||r.id} ${r.count}/${target}`).join(', ')} · correction is allowed.</small>}
  <small style={{flexBasis:'100%'}}>Correct the matchup in place. Game #{g.position} stays in the list; automatic dates may adjust.</small>
  </div>}
  {(g.kind==='Listed'||legacy)&&<div>
@@ -96,7 +99,7 @@ function MatchEditor({g,plan,settings,save,move,busy,openCalendar,ctx}){
  </div>
 }
 
-function Batch({rows,ctx,plan,settings,save,busy,at,setAt}){
+function Batch({rows,ctx,plan,settings,save,busy,at,setAt,target}){
  const [text,input]=useState(''),[reuse,link]=useState(true)
  const result=useMemo(()=>{
   if(!text.trim())return null
@@ -104,6 +107,7 @@ function Batch({rows,ctx,plan,settings,save,busy,at,setAt}){
   try{return insertBatch(rows,text,ctx.numberedTeams,plan.anchor,at-1,reuse)}
   catch(error){return {error:error.message}}
  },[rows,text,ctx.numberedTeams,plan.anchor,at,reuse])
+ const over=result&&!result.error?addedOverages(rows,result.added,ctx.teams,target):[];
  async function insert(){
   if(!result||result.error||busy)return
   const ok=await save({...settings,order:result.order,release:{start:+at,end:result.next,added:result.added.length},entries:[...(settings.entries||[]),...result.added]})
@@ -118,6 +122,7 @@ function Batch({rows,ctx,plan,settings,save,busy,at,setAt}){
  <div><label><input type="checkbox" checked={reuse} onChange={e=>link(e.target.checked)}/> Link existing games from here</label></div>
  <p>Each occurrence links once, in order. Uncheck for a new repeat series. {plan.by.get(plan.anchor)?.t.abbr} games always link.</p>
  <div role="status">{result?.error||(result?result.linked+' linked · '+result.added.length+' new':'No scores are applied on import.')}</div>
+ {over.length>0&&<p className="pl-issue" role="status">Advisory: {over.map(r=>r.team.abbr+' will have '+r.total+'/'+target).join('; ')}. You can still save.</p>}
  <button className="ms-gold" disabled={busy||!result||!!result.error||!Number.isInteger(+at)||at<1||at>rows.length+1} onClick={insert}>Save batch</button></div>
  </div>
 }
@@ -126,9 +131,11 @@ export default function MasterSchedule({ctx,openCalendar}){
  const {data,teams}=ctx,settings=scheduleSettings(data)
  const plan=useMemo(()=>makeLeaguePlan(data,teams),[data.games,data.leagueExtras,data.activeSeasonName,data.seasonHistory,teams])
  const rows=plan.master
+ const [target,setTarget]=useAuditTarget(data.activeSeasonName);
  const resume=Math.min(rows.length+1,1+Math.max(settings.release?.end||0,rows.findLastIndex(g=>!g.num||g.f)+1))
  const [at,setAt]=useState(resume),[filter,show]=useState(''),[status,select]=useState('all'),[editor,edit]=useState('')
  const [message,report]=useState(''),[busy,lock]=useState(false),[history,remember]=useState([])
+ const [corrections,setCorrections]=useState(()=>{try{return JSON.parse(localStorage.getItem('nmlb-schedule-corrections:'+data.activeSeasonName))||[]}catch{return []}});
  const undo=history[0]
  const list=useRef(null),saving=useRef(false)
  const [jump,go]=useState('')
@@ -151,6 +158,7 @@ export default function MasterSchedule({ctx,openCalendar}){
    if(!await ctx.syncLeagueExtrasToFirebase(extras))throw Error()
    remember(old=>restoring?old.slice(1):patch.gameNightSchedule?[]:[{settings,finals:count},...old].slice(0,8))
    ctx.setData(prev=>({...prev,leagueExtras:{...prev.leagueExtras,...patch,leaguePlan}}))
+   if(options.correction){const item={...options.correction,at:new Date().toISOString()};setCorrections(old=>{const next=[item,...old].slice(0,100);try{localStorage.setItem('nmlb-schedule-corrections:'+data.activeSeasonName,JSON.stringify(next))}catch{}return next})}
    report(options.keepEditor?'Teams corrected · game number kept · calendars updated':'Saved · calendars updated');if(!options.keepEditor)edit('')
    return true
   }catch{report('Sync failed. Check the connection and reload before editing.');return false}
@@ -179,13 +187,15 @@ export default function MasterSchedule({ctx,openCalendar}){
   return <b style={{background:c.main,color:c.text,borderColor:c.border}}>{abbr}</b>
  }
  return <section className="ls711 ms-list">
- <header><div><small>NMLB Office / {data.activeSeasonName}</small><h2>Master Schedule</h2></div><div><h2>{rows.length} / {teams.length*20}</h2><small>{count} finals · {rows.length-count} upcoming</small></div></header>
- <progress max={teams.length*20} value={rows.length}/>
+ <header><div><small>NMLB Office / {data.activeSeasonName}</small><h2>Master Schedule</h2></div><div><h2>{rows.length} / {teams.length*target/2}</h2><small>{count} finals · {rows.length-count} upcoming</small></div></header>
+ <progress max={teams.length*target/2} value={rows.length}/>
  <p>{code(plan.anchor)} games, reservations and recorded finals are already linked. Projections only fill the team calendars. List numbers follow SMB4. Dates target five games a week around fixed dates.</p>
  <div role="status">{message}</div>
  <HistoryCheck {...{ctx,plan,busy,apply,save,settings}}/>
  <button onClick={()=>{setAt(resume);list.current.closest('section').querySelector('.ms-batch textarea').focus()}}>Continue entry at #{resume}</button>
- <Batch {...{ctx,plan,settings,rows,save,busy,at,setAt}}/>
+ <Batch {...{ctx,plan,settings,rows,save,busy,at,setAt,target}}/>
+ <details open={ctx.featureId==='audit'||undefined}><summary>Schedule health · {rows.length} listed games</summary><ScheduleHealth {...{ctx,plan,target}} onTarget={setTarget} onFilter={id=>{show(id);select('all');requestAnimationFrame(()=>list.current?.scrollIntoView({block:'start'}))}} onJump={jumpTo}/></details>
+ <details><summary>Local matchup correction history ({corrections.length})</summary>{corrections.map((r,i)=><p key={i}>#{r.position} · {r.from.map(code).join(' @ ')} → {r.to.map(code).join(' @ ')} · {String(r.at).slice(0,10)}</p>)}<small>Browser-local correction log; existing Undo List Edit remains separate.</small></details>
  <div className="ms-bar"><select aria-label="Filter club" value={filter} onChange={e=>show(e.target.value)}><option value="">All teams</option>{ctx.numberedTeams.map(t=><option key={t.id} value={t.id}>{t.listNumber} · {t.abbr}</option>)}</select>
  <select aria-label="Game status" value={status} onChange={e=>select(e.target.value)}><option value="all">All games</option><option value="final">Finals</option><option value="future">Upcoming</option><option value="undated">Needs date</option></select>
  <button onClick={()=>jumpTo(rows.find(g=>!g.f)?.position)}>Next game</button>
@@ -207,7 +217,7 @@ export default function MasterSchedule({ctx,openCalendar}){
    <span>{g.estimated?'≈ ':''}{g.d<0?'Undated':dayLabel(g.d)}</span>
    <small>{g.num?code(plan.anchor)+' G'+g.num:g.kind} {g.promo?' · ★ '+g.promo:''}</small>
    </button></div>
-   {editor===key&&<MatchEditor key={key+g.kind} {...{g,plan,settings,save,move,busy,openCalendar,ctx}}/>}
+   {editor===key&&<MatchEditor key={key+g.kind} {...{g,plan,settings,save,move,busy,openCalendar,ctx,target}}/>}
   </React.Fragment>
  })}
  {!visible.length&&<p>No matching games.</p>}

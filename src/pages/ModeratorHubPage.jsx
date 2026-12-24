@@ -1,3 +1,4 @@
+import {useFeatureTab} from '../components/FeatureNavigation';
 import {OfficeMemory} from '../components/CommissionerMemory'
 import MasterSchedule from '../components/MasterSchedule';
 import {preparationStatus,scheduleIssues,bulkGameTimes} from '../utils/seasonPreparation';
@@ -27,7 +28,7 @@ const TABS=[['live','Game Operations'],['quick','Quick Results'],['daily','Daily
 
 export default function ModeratorHubPage({ctx}){
   const {data,teams,setData,syncLeagueExtrasToFirebase}=ctx;
-  const [tab,setTab]=useState('live');
+  const [tab,setTab]=useFeatureTab(ctx,'office','live');
   const [gameNumber,setGameNumber]=useState(1);
   const [scheduleText,setScheduleText]=useState('');
   const [selectedScheduleGame,setSelectedScheduleGame]=useState(null);
