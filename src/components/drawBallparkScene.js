@@ -1,3 +1,4 @@
+import {promotionTheme,dogParade,dogParadePosition,dogSeat} from '../utils/promotionPresentation.js';
 import {fanOutfit} from '../utils/fanStyle.js';
 import {fireworksPhase,fireworksAge,fireworkBursts} from '../utils/postgameFireworks.js';
 import {LEGACY_COLORS,legacyShirt,legacyPresentation} from '../utils/legacyDay.js';
@@ -9,6 +10,11 @@ import {landscapeShapes,traditionPose,mosaicGroup} from '../utils/venueLayout';
 import {foulLineEnd,raffleDeparture,raffleStage} from '../utils/ballparkDay';
 import {crowdHash,fanSignText,ease} from '../utils/crowdExperience';
 
+// Small, bounded canvas sprites; no additional DOM or animation timers.
+function dog(c,x,y,look,step=0,dir=1,scale=1){
+ const fur=['#ac7849','#795140','#e3d5bb','#33333c','#c19a70'][look%5];c.save();c.translate(x,y);c.scale(dir*scale,scale);
+ dot(c,0,2,4,'#00000020');box(c,-6,-6,11,6,fur,3);dot(c,5,-7,3.5,fur);dot(c,8,-6,1.7,'#302823');box(c,2,-9,2.5,5,'#674b37',1);dot(c,6,-8,.65,'#232329');curve(c,[{x:-6,y:-4},{x:-9,y:-8+step}],fur,1.7);for(let i=0;i<4;i++){const a=-4+i*2.5;curve(c,[{x:a,y:-1},{x:a+(i%2?step:-step),y:3}],fur,1.5);}box(c,1,-5,3,2,'#e9bd70',.5);c.restore();
+}
 function polygon(c,points,color,stroke,width=1){
  if(points.length<2)return;
  c.beginPath();
@@ -191,7 +197,7 @@ export function drawBallparkScene(c,scene){
  if(store){const x=store.x,y=store.y-7;box(c,x-55,y-38,110,37,'#253047',3);box(c,x-57,y-41,114,12,'#674396',2);words(c,'DUGOUT STORE',x,y-32,9,'#fff0d3',105);box(c,x-48,y-25,33,19,'#e5d4ae',2);box(c,x+15,y-25,33,19,'#e5d4ae',2);for(let i=0;i<3;i++){const col=[palette.home.main,palette.away.main,'#743bb0'][i];box(c,x-44+i*10,y-20,7,11,col,1);box(c,x+18+i*10,y-19,8,5,col,2);}box(c,x-10,y-25,20,25,'#56657b',1);words(c,'CAPS / JERSEYS',x,y+1,7,'#fff1ca',106);}
  drawClubDecor(c,{layout,home,palette,plan,game,clock,reduced});
  const colorFor=seat=>fanPalette?.[seat.side]||palette[seat.side]||palette.neutral;
- const showPhase=fireworksShow?fireworksPhase(game,wallNow||Date.now()):'';const showCheer=['GRAND FINALE','APPLAUSE'].includes(showPhase);const holiday=legacyPresentation(plan,game);
+ const showPhase=fireworksShow?fireworksPhase(game,wallNow||Date.now()):'';const showCheer=['GRAND FINALE','APPLAUSE'].includes(showPhase);const holiday=legacyPresentation(plan,game);const petEvent=promotionTheme(plan,game).kind==='pets';const parade=effects&&petEvent?dogParade(plan,game,wallNow||Date.now(),clock):null;
  const pose=(seat,point,detail={},scale=.72)=>{
   if(point.hidden||!Number.isFinite(point.x)||!Number.isFinite(point.y)||point.x<0||point.x>W||point.y<0||point.y>H||pointOnField({x:point.x,y:point.y+3},layout.fieldVertices))return;
   c.save();c.translate(point.x,point.y);c.scale(scale,scale);
@@ -301,6 +307,7 @@ export function drawBallparkScene(c,scene){
    merch:bags?.has(seat.i)?(seat.look%2?0:2):-1,phone:idle&&mode===3&&seat.look%5===0&&!eating,talk:idle&&(mode===2||mode===3)&&!eating,sad,
    ...localTradition,rippleCard:localTradition?.color?(localTradition.shirtColor||palette.home.main):localTradition?.card?(localTradition.cardPhase?palette.home.alt:palette.home.main):null,flag:localTradition?.flag||wave&&seat.look%13===0||free&&idle&&mode===1&&seat.side==='home'&&seat.look%9===0,ball:souvenirOwners.has(seat.i)||localToss?.i===seat.i&&tossAge>=1700,
    shirtOverride:legacyShirt(plan,seat)},seat.wing ? .77+seat.r*.036 : .72);
+  if(petEvent&&dogSeat(seat)){const dx=seat.wing==='right'?-7:7,dp={x:point.x+dx,y:point.y+4};if(!pointOnField(dp,layout.fieldVertices))dog(c,dp.x,dp.y,seat.look,reduced?0:Math.sin(clock/500+seat.look)*.6,dx<0?-1:1,.72);}
   if(seat.commissioner&&game.status==='Live'&&Number(game.inning)>=1&&Number(game.inning)<=3&&clock>=8000&&clock<14500){dot(c,point.x,point.y-7,9,'#e1c37c55');if(clock<11500){box(c,point.x-28,point.y-31,56,12,'#432962',3);words(c,'NICKY',point.x,point.y-22,8,'#ffe9ab',52);}}
   if(onCamera){dot(c,point.x,point.y-5,12,'#ffe3a355');if(seat.i===cameraFans[0]?.i){box(c,point.x-27,point.y-30,54,12,'#fff4db',3);words(c,beat<1600?'IS THAT ME?':program==='LUCKY SEAT'?'I WON!':"THAT'S ME!",point.x,point.y-21,8,'#23313c',50);emitMoment(`camera:${cameraId}`,program==='LUCKY SEAT'?`Lucky Seat winner in ${sectionName(seat)}, row ${seat.r+1}, seat ${seat.c+1}.`:`Fan spotlight in ${sectionName(seat)} · ${program}.`,game);}}
   else if(idle&&(mode===2||mode===3)&&!eating&&!signIds.has(seat.i)&&seat.look%11===0){const msg=['What a game!','Did you see that?','Nice seats!',`Go ${seat.side==='away'?away.abbr:home.abbr}!`][seat.look%4];box(c,point.x-30,point.y-26,60,12,'#fff8df',3);words(c,msg,point.x,point.y-17,7,'#27323a',56);}
@@ -330,6 +337,7 @@ export function drawBallparkScene(c,scene){
   if(progress?.returning&&['store','dugout-store'].includes(trip.stopKind))trip.seat.newPurchase=true;
   if(progress)pose(trip.seat,progress.point,{walk:reduced||!progress.walking?0:Math.sin(clock/(190+trip.seat.look%70)+trip.seat.i)*1.55*(progress.motion??1),stand:progress.walking?2*(progress.motion??1):0,carrying:progress.returning&&(trip.kind==='food'||trip.stopKind==='food'),foodKind:trip.seat.look%3,shoppingBag:progress.returning&&(trip.kind==='store'||['store','dugout-store'].includes(trip.stopKind)),phone:progress.activity==='photo',talk:progress.activity==='plaza'});
  }
+ if(parade){for(let i=0;i<10;i++){const p=dogParadePosition(parade.age,i);if(!p)continue;const q=scenePoint(p),seat={i:-500-i,look:crowdHash(`${plan.key}:dog-handler:${i}`),side:i%4===0?'away':'home'};c.save();c.globalAlpha=p.alpha;c.translate(q.x,q.y-2);c.scale(.82,.82);drawPerson(c,seat,0,0,colorFor(seat),{walk:reduced?0:Math.sin(clock/180+i)*1.4});c.restore();c.save();c.globalAlpha=p.alpha;const dx=p.dir*14;curve(c,[{x:q.x,y:q.y-6},{x:q.x+dx,y:q.y+4}],'#d9c7a7',.9);dog(c,q.x+dx,q.y+5,seat.look,reduced?0:Math.sin(clock/130+i)*1.2,p.dir,1.1);c.restore();}}
  if(pregame==='AUTOGRAPH SESSION'){
   for(const section of [0,3]){
    const rail=layout.rail(section===0?-1.39:1.39,12);

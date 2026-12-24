@@ -1,11 +1,24 @@
 import {isLegacy,rewindEvents} from './anniversaryExpansion.js';
+import {latestSimulationBatch} from './simulationReview.js';
+// Explicit verification is sufficient even if an older serialized record omitted
+// the redundant flag. A manually marked simulation walk-off is explicit evidence
+// when no verification field exists; never infer one from a close home win.
+export function editorialWalkoff(g){
+ return Number(g.homeScore)>Number(g.awayScore)&&g.walkoff!==false&&(g.walkoffVerified===true||(g.walkoffVerified==null&&g.walkoff===true&&(g.quickEntry===true||g.source==='simulation')));
+}
+export function submissionCoverage(data,groups,teams=[]){
+ const batch=latestSimulationBatch(data.games||[],data.activeSeasonName);
+ const slots=new Map();for(const [slot,games] of groups)for(const g of games)if(g.id!=null)slots.set(String(g.id),slot);
+ const name=id=>teams.find(t=>String(t.id)===String(id))?.abbr||String(id);
+ return {batch,walkoffs:batch.filter(editorialWalkoff).map(g=>({id:g.id,slot:slots.get(String(g.id))??null,score:`${name(g.awayTeamId)} ${g.awayScore} – ${g.homeScore} ${name(g.homeTeamId)}`}))};
+}
 // Compact, deterministic editorial copy. No fabricated play details.
 export const issueKey=(season,slot)=>encodeURIComponent(season).replace(/\./g,'%2E')+'-day-'+String(slot+1).padStart(3,'0');
 export function editorial(games,teams=[]){
  const name=id=>{const t=teams.find(t=>String(t.id)===String(id));return t?.abbr||String(id)};
- const rows=games.map(g=>{const margin=Math.abs(Number(g.homeScore)-Number(g.awayScore)),home=Number(g.homeScore)>Number(g.awayScore),win=name(home?g.homeTeamId:g.awayTeamId),lose=name(home?g.awayTeamId:g.homeTeamId),innings=Number(g.innings??g.inning??9),walk=home&&g.walkoffVerified===true&&g.walkoff===true,extra=g.inningsKnown!==false&&innings>9;return {id:String(g.id||`${g.awayTeamId}-${g.homeTeamId}-${g.finalSequence||g.date}`),win,lose,margin,walk,extra,innings,score:`${name(g.awayTeamId)} ${g.awayScore} – ${g.homeScore} ${name(g.homeTeamId)}`,rank:(walk?12:0)+(extra?8+Math.min(innings-9,8):0)+(margin===1?5:0)+(margin>=10?7:0)+(g.gameType==='playoff'?10:0)+(g.championshipClinched?40:g.seriesClinched?25:0)}}).sort((a,b)=>b.rank-a.rank||a.id.localeCompare(b.id));
+ const rows=games.map(g=>{const margin=Math.abs(Number(g.homeScore)-Number(g.awayScore)),home=Number(g.homeScore)>Number(g.awayScore),win=name(home?g.homeTeamId:g.awayTeamId),lose=name(home?g.awayTeamId:g.homeTeamId),innings=Number(g.innings??g.inning??9),walk=editorialWalkoff(g),extra=g.inningsKnown!==false&&innings>9;return {id:String(g.id||`${g.awayTeamId}-${g.homeTeamId}-${g.finalSequence||g.date}`),win,lose,margin,walk,extra,innings,score:`${name(g.awayTeamId)} ${g.awayScore} – ${g.homeScore} ${name(g.homeTeamId)}`,rank:(walk?12:0)+(extra?8+Math.min(innings-9,8):0)+(margin===1?5:0)+(margin>=10?7:0)+(g.gameType==='playoff'?10:0)+(g.championshipClinched?40:g.seriesClinched?25:0)}}).sort((a,b)=>b.rank-a.rank||a.id.localeCompare(b.id));
  const close=rows.filter(r=>r.margin===1),walks=rows.filter(r=>r.walk),extras=rows.filter(r=>r.extra),lead=rows[0];
- const headline=walks.length>=2?'Walk-offs steal the spotlight':close.length>=3?'A day on the narrowest of margins':extras.length>=2?'Baseball refuses to end on schedule':lead?lead.walk?`${lead.win} has the last word`:lead.extra?`${lead.win} outlasts ${lead.lose} in ${lead.innings}`:lead.margin>=10?`${lead.win} runs away with the result`:`${lead.win} takes the honours`:'The diamond awaits';
+ const headline=walks.length>=2?'Walk-offs steal the spotlight':lead?.walk?`${lead.win} has the last word`:close.length>=3?'A day on the narrowest of margins':extras.length>=2?'Baseball refuses to end on schedule':lead?lead.walk?`${lead.win} has the last word`:lead.extra?`${lead.win} outlasts ${lead.lose} in ${lead.innings}`:lead.margin>=10?`${lead.win} runs away with the result`:`${lead.win} takes the honours`:'The diamond awaits';
  const body=rows.length?`Across ${rows.length} recorded final${rows.length===1?'':'s'}, ${close.length} came down to a single run, ${walks.length} ended in verified walk-offs and ${extras.length} went beyond nine innings. ${close.length>=3?'The narrow margins were the defining thread: a single run could have changed the complexion of much of the slate. ':walks.length?'The home clubs had the last word in the most dramatic finishes. ':''}${walks.length?'Walk-off watch: '+walks.map(r=>r.score).join('; ')+'. ':''}${extras.length?'Extra-inning battles: '+extras.map(r=>`${r.score} (${r.innings} innings)`).join('; ')+'. ':''} ${lead?`The editorial desk leads with ${lead.score}${lead.walk?', a verified walk-off':lead.extra?', settled in extra innings':''}.`:''}`:'No completed games have been recorded for this league day.';
  const legacyGames=games.filter(isLegacy);const details=games.flatMap(g=>rewindEvents(g).filter(e=>e.walkoff||e.type==='delay'||e.runs>=3).slice(0,2).map(e=>({g,e}))).slice(0,6);
  const notes=details.map(({g,e})=>`${name(g.awayTeamId)} at ${name(g.homeTeamId)}: ${e.half||''} ${e.inning}, ${e.type==='delay'?(e.text||'recorded delay'):e.walkoff?'recorded walk-off':`${e.runs} runs on a ${e.type==='homerun'?'home run':e.type||'scoring play'}`} (${e.awayAfter}–${e.homeAfter}).`);
@@ -14,7 +27,7 @@ export function editorial(games,teams=[]){
 }
 
 // A single league-day newspaper, with standings reconstructed as of that edition.
-export function newspaperCopy(games,teams=[],prior=[],events=[],future=[]){
+export function newspaperCopy(games,teams=[],prior=[],events=[],future=[],includeRecordContext=true){
  const copy=editorial(games,teams);
  const club=id=>teams.find(t=>String(t.id)===String(id));
  const abbr=id=>club(id)?.abbr||String(id);
@@ -31,7 +44,7 @@ export function newspaperCopy(games,teams=[],prior=[],events=[],future=[]){
  const lead=copy.rows[0],leadGame=lead&&gameById.get(lead.id);
  const briefs=[];const covered=new Set(lead?[lead.win,lead.lose]:[]);
  const ranked=copy.rows.filter(r=>r!==lead);
- const article=r=>{const g=gameById.get(r.id);const winner=records.get(String(Number(g.homeScore)>Number(g.awayScore)?g.homeTeamId:g.awayTeamId));const total=Number(g.homeScore)+Number(g.awayScore);const headline=g.championshipClinched?`${r.win} are world champions`:g.seriesClinched?`${r.win} wins the series`:r.walk?`${r.win} sends the crowd home happy`:r.extra?`${r.win} survives ${r.innings} innings`:r.margin===1?`${r.win} edges ${r.lose}`:r.margin>=8?`${r.win} overwhelms ${r.lose}`:total>=16?`Runs pile up as ${r.win} beats ${r.lose}`:`${r.win} gets past ${r.lose}`;const context=r.walk?'A verified walk-off decided the contest.':r.extra?`The clubs needed ${r.innings} innings to find a winner.`:r.margin===1?'One run separated the clubs.':total>=16?`The clubs combined for ${total} runs.`:r.margin>=8?`The ${r.margin}-run margin was among the day's decisive results.`:`${r.win} finished ${r.margin} runs clear.`;return {id:r.id,headline,body:`${r.score}. ${context}${winner&&(winner.w+winner.l)&&g.gameType!=='playoff'?` ${winner.abbr} stands at ${fmt(winner)}${winner.streak>=3?` with ${winner.streak} straight wins`:''}.`:''}`};};
+ const article=r=>{const g=gameById.get(r.id);const winner=records.get(String(Number(g.homeScore)>Number(g.awayScore)?g.homeTeamId:g.awayTeamId));const total=Number(g.homeScore)+Number(g.awayScore);const headline=g.championshipClinched?`${r.win} are world champions`:g.seriesClinched?`${r.win} wins the series`:r.walk?`${r.win} sends the crowd home happy`:r.extra?`${r.win} survives ${r.innings} innings`:r.margin===1?`${r.win} edges ${r.lose}`:r.margin>=8?`${r.win} overwhelms ${r.lose}`:total>=16?`Runs pile up as ${r.win} beats ${r.lose}`:`${r.win} gets past ${r.lose}`;const context=r.walk?'A verified walk-off decided the contest.':r.extra?`The clubs needed ${r.innings} innings to find a winner.`:r.margin===1?'One run separated the clubs.':total>=16?`The clubs combined for ${total} runs.`:r.margin>=8?`The ${r.margin}-run margin was among the day's decisive results.`:`${r.win} finished ${r.margin} runs clear.`;return {id:r.id,headline,body:`${r.score}. ${context}${includeRecordContext&&winner&&(winner.w+winner.l)&&g.gameType!=='playoff'?` ${winner.abbr} stands at ${fmt(winner)}${winner.streak>=3?` with ${winner.streak} straight wins`:''}.`:''}`};};
  // Prioritize distinct clubs, then fill with other noteworthy games. All finals are in the wire.
  for(const r of ranked){if(covered.has(r.win)||covered.has(r.lose))continue;briefs.push(article(r));covered.add(r.win);covered.add(r.lose);if(briefs.length===8)break;}
  for(const r of ranked){if(briefs.length===8)break;if(!briefs.some(a=>a.id===r.id))briefs.push(article(r));}

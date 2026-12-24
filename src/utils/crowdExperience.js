@@ -1,3 +1,4 @@
+import {themedBreak} from './promotionPresentation.js';
 import {finalOutStand,gameResultEmotion} from './onFieldLife.js';
 import {legacyBreakProgram} from './legacyDay.js';
 import {seatingLayout,seatGeometry,awayClubBlock} from './venueLayout.js';
@@ -50,6 +51,7 @@ export function breakProgram(plan,g,elapsed){
  if(stretchActive(g))return elapsed<60000?'SEVENTH-INNING STRETCH':'';
  if(/^mid\s+5$/i.test(phase))return elapsed<28000?'LUCKY SEAT':'';
  const holiday=legacyBreakProgram(plan,g,elapsed);if(holiday)return holiday;
+ const themed=themedBreak(plan,g,elapsed);if(themed!==null)return themed;
  if(!plan.founders&&/^end\s+(2|5)$/i.test(phase))return elapsed<24000?'FAN MESSAGE':'';
  const pool=entertainment.filter(p=>p!=='LUCKY SEAT');
  if(/^mid\s+(3|6)$/i.test(phase))return elapsed<30000?'NMLB TRIVIA':'';

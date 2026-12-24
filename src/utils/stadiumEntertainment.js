@@ -1,25 +1,7 @@
-import {legacyPresentation,LEGACY_COLORS} from './legacyDay.js';
 import {crowdHash,crowdBreak} from './crowdExperience.js';
 
 // Presentation state only; never mutate a game, a ticket, or a result.
-export function entertainmentTheme(plan={},game={}){
- const id=String(plan.promoId??game.promotion?.id??'').toLowerCase();
- const name=String(plan.promoName??game.promotion?.name??'');
- const text=`${id} ${name}`.toLowerCase();
- if(legacyPresentation(plan,game))return {kind:'legacy',label:'LEGACY DAY',colors:LEGACY_COLORS};
- if(/retro.scoreboard|throwback|scorecard|radio.night|retro.jersey|history.night|old.timers/.test(text))return {kind:'retro',label:name||'RETRO NIGHT',colors:['#191f16','#d8ab58','#ffdf94']};
- if(/video.game|80s|90s|neon/.test(text))return {kind:/video.game/.test(text)?'arcade':'neon',label:name||'NEON NIGHT',colors:['#211749','#79e5db','#f489cf']};
- if(/championship|champ.anniversary|ring.night|mini.trophy/.test(text)||game.ceremonyMessage)return {kind:'champion',label:game.ceremonyMessage||name,colors:['#392c1b','#c29a4b','#ffe6a1']};
- if(/hawaiian|tropical/.test(text))return {kind:'tropical',label:name,colors:['#155c69','#f7b86b','#f68c9f']};
- if(/opening.day|all.star/.test(text))return {kind:'opening',label:name,colors:['#263c6a','#bc5257','#fff2d5']};
- if(/fireworks/.test(text))return {kind:'fireworks',label:name,colors:['#252048','#edb56c','#c3a6f7']};
- if(/rivalry|division.showdown|first.place|pennant.race|section.takeover/.test(text))return {kind:'rivalry',label:name,colors:['#26323f','#df7753','#f8d4a0']};
- if(/food|bites/.test(text))return {kind:'food',label:name,colors:['#5c3824','#e6a75e','#ffe7b4']};
- if(/kids|family|mascot|fan.cam|photo.night/.test(text))return {kind:'family',label:name,colors:['#24566e','#8fd0de','#ffe4a2']};
- if(/service|military|first.responders|teacher|healthcare|charity|community|local.heroes|fan.appreciation/.test(text))return {kind:'community',label:name,colors:['#27475c','#9ecbdf','#f5e1ac']};
- if(plan.promoType==='giveaway'||/giveaway|bobble|pennant|collector/.test(text))return {kind:'giveaway',label:name,colors:['#503d61','#bca5e2','#ffe4ac']};
- return {kind:'club',label:name,colors:null};
-}
+export {promotionTheme as entertainmentTheme} from './promotionPresentation.js';
 export function traditionSlots(plan={}){return plan.promoId==='supporters'||plan.promoId==='rally-towel'||plan.rivalryHeat>=65?[1,3,5,6,8]:[2,4,6,8];}
 export function newEntertainmentState(){return {played:[],active:null,lastEnd:-Infinity};}
 export function tickTradition(state,{plan={},game={},clock=0,dt=0,traditions=[],blocked=false,enabled=true,allowStart=true}={}){
