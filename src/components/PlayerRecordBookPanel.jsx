@@ -1,63 +1,21 @@
-import React, { useMemo, useState } from 'react';
-import { PLAYER_RECORD_DEFS, normalizedPlayerRecordRows, playerRecordRows, recordStatusLabel } from '../utils/playerRecordBookUtils';
-
-const blankRow = () => ({ holder: '', value: '', teamAbbr: '', season: '', recordStatus: 'SET' });
-
-function recordSeason(row) {
-  return [recordStatusLabel(row), row?.season].filter(Boolean).join(' · ');
+import React,{useMemo,useState} from 'react';
+import {PLAYER_RECORD_DEFS,playerRecordRows,competitionRows,rankChanges,playerStatusKey} from '../utils/playerRecordBookUtils';
+import './RecordRefinement.css';
+const blank=()=>({holder:'',value:'',teamAbbr:'',season:'',recordStatus:'SET'});
+const accents=['#f0a060','#7bd4ce','#e6c46f','#bd9be8','#8daee7','#e6a3a3','#87c6a0'];
+const seasonLabel=s=>/^\d+$/.test(String(s||''))?`Season ${s}`:s||'Season unknown';
+const nameKey=s=>String(s||'').trim().toLowerCase();
+const rankLabel=r=>`${r.tied?'T-':''}${r.rank}`;
+const readLimit=()=>{try{return localStorage.getItem('nmlb-record-limit')||'5'}catch{return '5'}};
+function RecordCard({def,rows,limit,events,statuses,onPlayer,accent,filter}){
+ const leader=rows[0],leaders=rows.filter(r=>r.rank===1),next=rows.find(r=>r.rank>1),[expanded,setExpanded]=useState(false);const shown=rows.filter(r=>(expanded||limit==='all'||r.rank<=Number(limit))&&(filter==='all'||(statuses[playerStatusKey(r.holder)]?.status||'Unknown')===filter));
+ return <article className="record-refine-card" style={{'--record-accent':accent}}><header><span>{def.icon} {def.label.toUpperCase()}</span><small>{leaders.length>1?'JOINT RECORD':'ALL-TIME RECORD'}</small></header>{leader?<><div className="record-refine-hero"><div>{leaders.map(r=><div key={r.id||r.holder}><button className="record-name" type="button" onClick={()=>onPlayer?.(r.holder)} disabled={!onPlayer}>{r.holder}</button><small>{r.teamAbbr||'NMLB'} · {seasonLabel(r.season)}</small></div>)}</div><strong>{Number(leader.value).toLocaleString()} <small>{def.short}</small></strong></div><div className="record-refine-margin">{leaders.length>1?`${leaders.length} joint holders`:next?`Lead: +${Number(leader.value)-Number(next.value)} ${def.short} · ${next.holder} needs ${Number(leader.value)-Number(next.value)+1} to pass`:'No challenger entered'}</div><div className="record-refine-list">{shown.map((r,i)=>{const e=events.find(x=>nameKey(x.holder)===nameKey(r.holder));const status=statuses[playerStatusKey(r.holder)];return <div className="record-refine-row" key={r.id||i}><b>{rankLabel(r)}</b><div><button className="record-name" type="button" disabled={!onPlayer} onClick={()=>onPlayer?.(r.holder)}>{r.holder}</button><small>{r.teamAbbr||'NMLB'} · {seasonLabel(r.season)}{status?` · ${status.status}${status.status==='Active'&&status.teamAbbr?` (${status.teamAbbr})`:''}`:''}</small>{!e&&r.recordStatus&&<small>Entered status: {r.recordStatus}</small>}{e&&<small className="record-change">{e.kind}{e.delta>0?` · +${e.delta}`:''}{e.move?` · ${e.move>0?'↑':'↓'}${Math.abs(e.move)}`:''} · {seasonLabel(e.season)}</small>}<div className="record-refine-meter"><i style={{width:`${Math.max(0,Math.min(100,Number(r.value)/Math.max(1,Number(leader.value))*100))}%`}}/></div></div><strong>{Number(r.value).toLocaleString()}</strong></div>})}</div>{filter==='all'&&(shown.length<rows.length||expanded)?<button type="button" onClick={()=>setExpanded(!expanded)}>{expanded?'Show preferred ranks':`Show all ${rows.length} entries`}</button>:null}</>:<p>No record entered yet.</p>}</article>;
 }
-
-function RecordCard({ def, rows }) {
-  const leader = rows[0];
-  return <article className="v66-player-record-card">
-    <div className="v66-player-record-card-head"><span>{def.icon}</span><div><small>ALL-TIME {def.label.toUpperCase()}</small><h3>{leader?.holder || 'Record not entered'}</h3></div></div>
-    <strong className="v66-player-record-leader-value">{leader ? Number(leader.value || 0).toLocaleString() : '—'}</strong>
-    <div className="v66-player-record-meta">{leader ? <><b>{recordSeason(leader)}</b><span>{leader.teamAbbr || 'LEAGUE'}</span></> : <span>Add the first record-book entry</span>}</div>
-    <div className="v66-player-record-podium">
-      {[1, 2].map((rank) => { const row = rows[rank]; return <div key={rank}><span>{rank + 1}</span>{row ? <><strong>{row.holder}</strong><b>{Number(row.value || 0).toLocaleString()}</b><small>{recordSeason(row)}{row.teamAbbr ? ` · ${row.teamAbbr}` : ''}</small></> : <em>Open slot</em>}</div>; })}
-    </div>{rows.length>3&&<details><summary>Expand top 10</summary>{rows.slice(3,10).map((row,i)=><div className="v763-record-row" key={row.id||i}><b>#{row.rank}</b><span>{row.holder} · {row.teamAbbr} · {row.season}</span><strong>{Number(row.value).toLocaleString()}</strong></div>)}</details>}
-  </article>;
-}
-
-export default function PlayerRecordBookPanel({ records = [], controlsUnlocked = false, saveExtras, readOnly = false, settings = {} }) {
-  const [selectedStat, setSelectedStat] = useState('hr');
-  const editorRows=stat=>{const all=playerRecordRows(records,stat,Infinity);return Array.from({length:Math.max(3,all.length)},(_,i)=>all[i]?{...blankRow(),...all[i]}:blankRow());};const [draftRows, setDraftRows] = useState(() => editorRows('hr')); 
-  const selectedDef = PLAYER_RECORD_DEFS.find((def) => def.id === selectedStat) || PLAYER_RECORD_DEFS[0];
-  const boards = useMemo(() => PLAYER_RECORD_DEFS.map((def) => ({ def, rows: playerRecordRows(records, def.id,10) })), [records]);
-
-  const loadCategory = (stat) => {
-    setSelectedStat(stat);
-    setDraftRows(editorRows(stat));
-  };
-
-  const saveCategory = () => {
-    if (!controlsUnlocked || !saveExtras) return;
-    const otherRecords = records.filter((row) => row?.stat !== selectedStat || !PLAYER_RECORD_DEFS.some((def) => def.id === row.stat));
-    const nextRows = draftRows.filter((row) => String(row.holder || '').trim() && Number(row.value) > 0).sort((a,b)=>Number(b.value)-Number(a.value)).map((row, index) => ({
-      ...row,
-      id: row.id || crypto.randomUUID(),
-      stat: selectedStat,
-      label: selectedDef.label,
-      rank: index + 1,
-      holder: String(row.holder).trim(),
-      value: Number(row.value),
-      teamAbbr: String(row.teamAbbr || '').trim().toUpperCase(),
-      season: String(row.season || '').trim(),
-      recordStatus: recordStatusLabel(row),
-      updatedAt: new Date().toISOString(),
-    }));
-    saveExtras({ majorPlayerRecords: [...otherRecords, ...nextRows] });
-  };
-
-  const updateDraft = (index, key, value) => setDraftRows((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row));
-
-  return <section className={`v66-player-record-book ${readOnly ? 'read-only' : ''}`}>
-    <div className="v66-player-record-book-head"><div><small>THE IMMORTALS · V6.6 RECORD BOOK</small><h3>All-Time Player Records</h3><p>Ranked leaders, record status and the season each mark was set, broken or expanded.</p></div><strong>TOP 3</strong></div>
-    <div className="v66-player-record-board">{boards.filter(({def})=>settings?.career?.[def.id]!==false).map(({ def, rows }) => <RecordCard key={def.id} def={def} rows={rows} />)}</div>
-    {!readOnly && controlsUnlocked && <div className="v66-player-record-editor">
-      <div className="v66-player-record-editor-head"><div><small>RECORD BOOK INPUT</small><h4>Update a category</h4></div><select value={selectedStat} onChange={(event) => loadCategory(event.target.value)}>{PLAYER_RECORD_DEFS.map((def) => <option key={def.id} value={def.id}>{def.label}</option>)}</select></div>
-      <div className="v66-player-record-input-grid"><div className="v66-record-input-labels"><span>Rank</span><span>Player</span><span>Value</span><span>Team</span><span>Season</span><span>Status</span></div>{draftRows.map((row, index) => <div className="v66-record-input-row" key={index}><b>#{index + 1}</b><input value={row.holder} onChange={(event) => updateDraft(index, 'holder', event.target.value)} placeholder={index === 0 ? 'Current leader' : 'Second / third'} /><input type="number" min="1" value={row.value} onChange={(event) => updateDraft(index, 'value', event.target.value)} placeholder="Total" /><input value={row.teamAbbr} onChange={(event) => updateDraft(index, 'teamAbbr', event.target.value)} placeholder="Team" /><input value={row.season} onChange={(event) => updateDraft(index, 'season', event.target.value)} placeholder="Season" /><select value={row.recordStatus} onChange={(event) => updateDraft(index, 'recordStatus', event.target.value)}><option>SET</option><option>EXPANDED</option><option>BROKEN</option></select></div>)}</div>
-      <div className="inline-buttons"><button type="button" onClick={()=>setDraftRows(old=>[...old,blankRow()])}>Add career entry</button><button type="button" onClick={saveCategory}>Save {selectedDef.label} rankings</button></div>
-    </div>}
-  </section>;
+export default function PlayerRecordBookPanel({records=[],controlsUnlocked=false,saveExtras,readOnly=false,settings={},extras={},season='',onPlayer}){
+ const [stat,setStat]=useState('hr'),[limit,setLimit]=useState(readLimit),[view,setView]=useState('showcase'),[filter,setFilter]=useState('all'),[message,setMessage]=useState('');const history=extras.playerRecordChanges||[],statuses=extras.playerCareerStatuses||{};
+ const rowsFor=s=>{const all=playerRecordRows(records,s,Infinity);return all.length?all.map(r=>({...blank(),...r,holder:String(r.holder||''),teamAbbr:String(r.teamAbbr||''),season:String(r.season||'')})): [blank()]};const [draft,setDraft]=useState(()=>rowsFor('hr'));const [categoryLimits,setCategoryLimits]=useState(()=>{try{return JSON.parse(localStorage.getItem('nmlb-record-category-limits')||'{}')}catch{return {}}});
+ const boards=useMemo(()=>PLAYER_RECORD_DEFS.map(def=>({def,rows:playerRecordRows(records,def.id,Infinity)})),[records]);
+ const load=s=>{setStat(s);setDraft(rowsFor(s));setMessage('')};const update=(i,k,v)=>setDraft(old=>old.map((r,j)=>i===j?{...r,[k]:v}:r));
+ const save=async()=>{if(!controlsUnlocked||!saveExtras)return;const valid=draft.filter(r=>r.holder.trim()||String(r.value).trim());if(valid.some(r=>!r.holder.trim()||!Number.isInteger(Number(r.value))||Number(r.value)<=0||r.holder.includes('|'))){setMessage('Enter a name and positive whole-number total for each row. Use separate rows for tied players.');return;}if(new Set(valid.map(r=>nameKey(r.holder))).size!==valid.length){setMessage('A career ranking must contain each player only once.');return;}const at=new Date().toISOString(),old=playerRecordRows(records,stat,Infinity),def=PLAYER_RECORD_DEFS.find(d=>d.id===stat);let next=competitionRows(valid.map(r=>({...r,id:r.id||crypto.randomUUID(),stat,label:def.label,holder:r.holder.trim(),value:Number(r.value),teamAbbr:r.teamAbbr.trim().toUpperCase(),season:String(r.season||'').trim(),updatedAt:at})));const changes=rankChanges(old,next,stat,season,at);next=next.map(r=>{const change=changes.find(e=>nameKey(e.holder)===nameKey(r.holder));return {...r,recordStatus:({'Record broken':'BROKEN','Record extended':'EXPANDED','Record tied':'TIED'})[change?.kind]||r.recordStatus||'SET'};});if(old.length&&!window.confirm('Save this category? Removed rows will leave the current ranking; prior change history will be retained.'))return;const snapshot={stat,season,at,rows:old};const ok=await saveExtras({majorPlayerRecords:[...records.filter(r=>r.stat!==stat),...next],playerRecordChanges:[...changes,...history],playerRecordSnapshots:[snapshot,...(extras.playerRecordSnapshots||[])]});if(ok===false){setMessage('Save failed. Your edits remain in the editor.');return;}setDraft(next.length?next:[blank()]);setMessage(`Saved ${next.length} entries · ${changes.length} recorded changes.`)};
+ return <section className="record-refine"><header className="record-refine-heading"><small>DIAMOND FALLS · THE HALL OF RECORDS</small><h2>The Immortals</h2><p>Career leaders, joint records and the race to make history.</p></header><div className="record-refine-controls"><label>Display <select value={limit} onChange={e=>{setLimit(e.target.value);try{localStorage.setItem('nmlb-record-limit',e.target.value)}catch{}}}>{['3','5','10','25','all'].map(n=><option key={n} value={n}>{n==='all'?'All recorded':`Top ${n}`}</option>)}</select></label><label>View <select value={view} onChange={e=>setView(e.target.value)}><option value="showcase">Showcase</option><option value="history">Update history</option></select></label><label>Player status <select value={filter} onChange={e=>setFilter(e.target.value)}>{['all','Active','Free agent','Inactive','Retired','Unknown'].map(s=><option key={s}>{s}</option>)}</select></label></div>{view==='showcase'?<div className="record-refine-grid">{boards.filter(({def})=>settings.career?.[def.id]!==false).map(({def,rows},i)=><div key={def.id}><label className="record-category-limit">{def.short} display <select value={categoryLimits[def.id]||'default'} onChange={e=>{const next={...categoryLimits,[def.id]:e.target.value};setCategoryLimits(next);try{localStorage.setItem('nmlb-record-category-limits',JSON.stringify(next))}catch{}}}>{['default','3','5','10','25','all'].map(n=><option key={n} value={n}>{n==='default'?'Global setting':n==='all'?'All':`Top ${n}`}</option>)}</select></label><RecordCard def={def} rows={rows} limit={categoryLimits[def.id]&&categoryLimits[def.id]!=='default'?categoryLimits[def.id]:limit} events={history.filter(x=>x.stat===def.id)} statuses={statuses} onPlayer={onPlayer} accent={accents[i]} filter={filter} /></div>)}</div>:<div className="record-refine-list">{history.length?history.map((e,i)=><div className="record-refine-row" key={i}><b>{e.kind}</b><div><strong>{e.holder} · {PLAYER_RECORD_DEFS.find(d=>d.id===e.stat)?.short||e.stat}</strong><small>{e.previous??'New'} → {e.value} · {seasonLabel(e.season)}{e.overtook?.length?` · Passed ${e.overtook.join(', ')}`:''}</small></div><small>{e.at?.slice(0,10)}</small></div>):<p>No saved movement history yet. The existing totals will be the baseline for the next update.</p>}</div>}{!readOnly&&controlsUnlocked&&<div className="record-refine-editor"><h3>Update rankings</h3><select value={stat} onChange={e=>load(e.target.value)}>{PLAYER_RECORD_DEFS.map(d=><option key={d.id} value={d.id}>{d.label}</option>)}</select><p>Enter individual players. Equal totals share a rank. Historical team is independent of current employment.</p>{draft.some(r=>r.legacyTieUncertain)&&<p role="alert">Legacy tied entries were separated. Please verify each historical team before saving.</p>}{draft.map((r,i)=><div className="record-refine-input" key={i}><input aria-label="Player" placeholder="Player" value={r.holder} onChange={e=>update(i,'holder',e.target.value)}/><input aria-label="Total" type="number" min="1" placeholder="Total" value={r.value} onChange={e=>update(i,'value',e.target.value)}/><input aria-label="Historical team" placeholder="Team" value={r.teamAbbr} onChange={e=>update(i,'teamAbbr',e.target.value)}/><input aria-label="Season" placeholder="Season" value={r.season} onChange={e=>update(i,'season',e.target.value)}/><select aria-label="Entered record status" value={r.recordStatus||'SET'} onChange={e=>update(i,'recordStatus',e.target.value)}>{['SET','EXPANDED','BROKEN','TIED'].map(v=><option key={v}>{v}</option>)}</select><button type="button" onClick={()=>setDraft(old=>old.filter((_,j)=>j!==i))} aria-label="Remove ranking entry">×</button></div>)}<div className="inline-buttons"><button onClick={()=>setDraft(old=>[...old,blank()])}>Add player</button><button onClick={save}>Save rankings</button></div><p role="status">{message}</p><details><summary>Rank preview</summary>{competitionRows(draft.filter(r=>r.holder.trim()&&Number(r.value)>0)).map((r,i)=><p key={i}>{rankLabel(r)} · {r.holder} · {r.value}</p>)}</details></div>}</section>;
 }

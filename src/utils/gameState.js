@@ -93,6 +93,7 @@ export const defaultLeagueExtras = {
   worldMoments: [], ballparkEvents: [], rivalryNames: {}, gameNightSchedule: {},
   dayEventSchedule: {}, seasonDayIndex: null, seasonPhase: 'regular', postseasonStartedAt: '', gameDayMeta: {}, fanAwards: [], fanSurveyHistory: [], socialArchives: [],
   chronicleSnapshots: [], recordChangeHistory: [], awardRace: [],
+  majorPlayerRecords: [], playerRecordChanges: [], playerRecordSnapshots: [], playerCareerStatuses: {}, ballparkAppearance: {},
   careerRecordWatches: [], museumArtifacts: [], ceremonyCompletions: [], ceremonySession: null,
   simulationHighlights: [], recordCategorySettings: {}, seasonRecordEntries: {}, seasonWatchThresholds: {},
   v6Watchlist: [], v6CommissionerNotes: [], v6SeasonTimeCapsules: [],

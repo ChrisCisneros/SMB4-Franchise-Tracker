@@ -211,8 +211,15 @@ export default function LiveField({
   plannedRunners = {},
   ballparkBackdrop = null,
   homeRunDestination,
+  commissionerLocator=false,
 }) {
   const fieldRef = useRef(null);
+  const cameraRef=useRef(null),focusRef=useRef(null);
+  const [cameraZoom,setCameraZoom]=useState(1),[locateNicky,setLocateNicky]=useState(false),[cameraMessage,setCameraMessage]=useState('');
+  const changeZoom=z=>{const el=cameraRef.current;if(el)focusRef.current={x:(el.scrollLeft+el.clientWidth/2)/el.scrollWidth,y:(el.scrollTop+el.clientHeight/2)/el.scrollHeight};setLocateNicky(false);setCameraZoom(z);};
+  const findNicky=()=>{const cv=cameraRef.current?.querySelector('canvas.nmlb74-crowd');if(!cv?.dataset.nickyX){setCameraMessage('Nicky has not reached his seat, or has already left.');return;}focusRef.current={x:Number(cv.dataset.nickyX),y:Number(cv.dataset.nickyY)};setLocateNicky(true);setCameraMessage('Commissioner Nicky · highlighted at his current seat');setCameraZoom(4);if(cameraZoom===4){const el=cameraRef.current;el.scrollTo({left:focusRef.current.x*el.scrollWidth-el.clientWidth/2,top:focusRef.current.y*el.scrollHeight-el.clientHeight/2});focusRef.current=null;}};
+  useEffect(()=>{const el=cameraRef.current;if(el&&focusRef.current){const p=focusRef.current;el.scrollTo({left:p.x*el.scrollWidth-el.clientWidth/2,top:p.y*el.scrollHeight-el.clientHeight/2});focusRef.current=null;}},[cameraZoom]);
+  useEffect(()=>{setCameraZoom(1);setLocateNicky(false);setCameraMessage('');},[game?.ballparkSessionId,game?.homeTeamId,game?.awayTeamId]);
   const [drag, setDrag] = useState(null);
   const [runnerAnimationId, setRunnerAnimationId] = useState(null);
   const [playPhase, setPlayPhase] = useState("idle");
@@ -468,7 +475,9 @@ export default function LiveField({
         </>
       )}
 
-      <div className={ballparkBackdrop?'connected-park-stage':'field-only-stage'} style={ballparkBackdrop?sceneStyle:undefined}>
+      {ballparkBackdrop&&<div className="park-camera-tools"><b>Ballpark camera</b><button type="button" onClick={()=>changeZoom(Math.max(1,cameraZoom-.5))}>−</button><label><input aria-label="Camera zoom" type="range" min="1" max="4" step=".5" value={cameraZoom} onChange={e=>changeZoom(Number(e.target.value))}/>{cameraZoom.toFixed(1)}×</label><button type="button" onClick={()=>changeZoom(Math.min(4,cameraZoom+.5))}>+</button><button type="button" onClick={()=>{changeZoom(1);setCameraMessage('')}}>Full park</button>{commissionerLocator&&<button type="button" onClick={findNicky}>Find Nicky</button>}<small>{cameraZoom>1?'Scroll horizontally or vertically to explore. ':''}{cameraMessage}</small></div>}
+      <div ref={cameraRef} className={ballparkBackdrop?'park-camera-viewport':''} data-zoom={cameraZoom} data-locate={locateNicky&&commissionerLocator} style={ballparkBackdrop?{aspectRatio:sceneStyle['--park-aspect'],overflow:cameraZoom>1?'auto':'hidden'}:{display:'contents'}}>
+      <div className={ballparkBackdrop?'connected-park-stage':'field-only-stage'} style={ballparkBackdrop?{...sceneStyle,width:`${100*cameraZoom}%`,minWidth:0}:undefined}>
         {ballparkBackdrop&&<div className="connected-park-backdrop">{ballparkBackdrop}</div>}
       <div
         ref={fieldRef}
@@ -618,6 +627,8 @@ export default function LiveField({
       </div>
 
       </div>
+      </div>
+      {ballparkBackdrop&&<div data-fan-inspection="true"/>}
       <div className="live-field-footer">
         {interactive ? (
           <><span>Drag the ball and plan runners, then use Start Play beside the field.</span><span>The ball resets automatically after 7 seconds.</span></>

@@ -1,3 +1,4 @@
+import BallparkAppearance from './BallparkAppearance';
 import React,{useEffect,useMemo,useState} from 'react';
 import { getAvailableLooks,getPostseasonColorsByAbbr,getTeamColorsByAbbr,hasPostseasonPalette } from '../config/teamColors';
 
@@ -10,7 +11,7 @@ function ColorField({label,value,onChange}){
   return <label className={`theme-lab-color-field ${valid?'':'invalid'}`}><span>{label}</span><div><input type="color" value={valid?value:'#000000'} onChange={e=>onChange(e.target.value)}/><input value={value} maxLength={7} spellCheck="false" onChange={e=>onChange(e.target.value.startsWith('#')?e.target.value:`#${e.target.value}`)} /></div></label>
 }
 
-export default function NMLBThemeLab({teams=[],playoffPicture=[]}){
+export default function NMLBThemeLab({teams=[],playoffPicture=[],appearance,saveExtras,controlsUnlocked}){
   const sorted=useMemo(()=>[...teams].sort((a,b)=>String(a.abbr).localeCompare(String(b.abbr))),[teams]);
   const [abbr,setAbbr]=useState(sorted[0]?.abbr||'SF');
   const looks=getAvailableLooks(abbr);
@@ -51,6 +52,7 @@ export default function NMLBThemeLab({teams=[],playoffPicture=[]}){
   const codeLine=`${abbr}: ["${palette.main}", "${palette.alt}", "${palette.border}", "${palette.text}", ${palette.gradient}],`;
   const copyLine=async()=>{try{await navigator.clipboard.writeText(codeLine);setCopied(true);setTimeout(()=>setCopied(false),1600)}catch{setCopied(false)}};
   return <div className="theme-lab">
+    {controlsUnlocked&&<BallparkAppearance teams={teams} config={appearance} saveExtras={saveExtras} controlsUnlocked={controlsUnlocked}/>}
     <section className="card theme-lab-hero"><div><small>NMLB COMMISSIONER TOOLS · PREVIEW ONLY</small><h2>Theme Lab</h2><p>Experiment freely. Nothing here writes to Firebase or changes a live game. When the palette looks right, copy one line into <code>POSTSEASON_PALETTES</code> in <code>src/config/teamColors.js</code>.</p></div><div className="theme-lab-safe">SANDBOX<br/><b>NO LEAGUE DATA WRITES</b></div></section>
     <section className="card theme-lab-controls"><label><span>TEAM</span><select value={abbr} onChange={changeTeam}>{sorted.map(t=><option key={t.id} value={t.abbr}>{t.abbr} · {t.city} {t.name}</option>)}</select></label><label><span>STARTING LOOK</span><select value={lookKey} onChange={e=>setLookKey(e.target.value)}>{looks.map(x=><option key={`${x.mode}:${x.index}`} value={`${x.mode}:${x.index}`}>{x.label}</option>)}</select></label><div><span>SAVED LOOK</span><strong>{savedColors.name||looks.find(x=>`${x.mode}:${x.index}`===lookKey)?.label||'Primary'}</strong><Swatches colors={savedColors}/></div><div><span>SAVED POST</span><strong>{hasDedicatedPost?'Dedicated Post':'Primary fallback'}</strong><Swatches colors={savedPost}/></div></section>
     <section className="card theme-lab-sandbox">

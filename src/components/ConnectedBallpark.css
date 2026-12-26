@@ -127,3 +127,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.park-camera-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px;background:#302048;border-radius:8px;color:#f3e7fc}.park-camera-tools label{display:flex;gap:6px;align-items:center}.park-camera-tools input{max-width:110px}.park-camera-tools small{flex-basis:100%;color:#dec9f0}.park-camera-viewport{width:100%;position:relative;overscroll-behavior:contain;border-radius:12px}.park-camera-viewport .connected-park-stage{max-width:none}.park-camera-viewport[data-zoom="1"]{overflow:hidden!important}
+
+[data-fan-inspection] .v77-inspect{position:relative!important;inset:auto!important;margin:8px 0;max-width:100%;width:auto;display:flex;flex-wrap:wrap;gap:10px;background:#302048;padding:10px;border-radius:8px;color:#f8ecff}

@@ -106,7 +106,7 @@ export const groups=[
  ['studio','Network Studio','office','studio','Authorized league media and presentation tools.','broadcast admin',true],
  ['officeworld','Media & World Controls','office','world','Authorized simulation and branding controls.','media world',true],
  ['officeballpark','Ballpark Controls','office','ballpark','Authorized stadium and ballpark settings.','promotions operations',true],
- ['theme','Theme Lab','v4','theme','Preview and customize visual themes.','appearance colors'],
+ ['theme','Theme Lab','v4','theme','Preview palettes and save ballpark, spectator, jumbotron and uniform night settings.','appearance colors city connect uniform commissioner fireworks'],
  ['cards','Card Studio','v4','cards','Browse and design league card collections.','cards collectibles'],
  ['guide','Explore the NMLB','guide',null,'Feature directory, access guidance and shortcuts.','help manual navigation instructions']]]
 ];

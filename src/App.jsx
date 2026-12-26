@@ -1,3 +1,5 @@
+import {scheduledLook} from './utils/ballparkAppearance';
+import {normalizeSeasonCalendar as uniformCalendar,calendarNumbers as uniformCalendarNumbers,isCalendarAnchorGame as uniformAnchor,anchorRegularFinals as uniformFinals} from './utils/seasonCalendarUtils';
 import FeatureNavigation,{FeatureGuide} from './components/FeatureNavigation';
 import {findDestination} from './utils/navigationCatalog';
 import {IntegrityChecker} from './components/LegacyAudit';
@@ -612,6 +614,14 @@ useEffect(() => {
       return {...prev,currentGame:next};
     });
   }
+  function applyUniformTraditions(state,game){
+    const config=state.leagueExtras?.ballparkAppearance;if(!config||!game.homeTeamId||!game.awayTeamId||game.gameType==='playoff'||game.status==='Final')return game;
+    const n=Number(game.seasonGameNumber)||(uniformAnchor(game,state,state.teams)?uniformFinals(state,state.teams).length+1:0);
+    const slot=Number.isInteger(game.leagueSlot)?game.leagueSlot:n?uniformCalendar(state).findIndex(c=>uniformCalendarNumbers(c).includes(n)):-1;
+    if(slot<0)return game;const next={...game};
+    for(const side of ['home','away']){const key=side+'Look',club=(state.teams||[]).find(t=>t.id===game[side+'TeamId']),existing=game[key],rule=scheduledLook(config,club?.abbr,slot,side==='home',game);if(!game[key+'Manual']&&(!existing||existing.mode==='primary'||game[key+'Automatic'])){if(rule){next[key]=rule;next[key+'Automatic']=true;}else if(game[key+'Automatic']){next[key]={mode:'primary',index:0};next[key+'Automatic']=false;}}}
+    return next;
+  }
   function updateCurrentGame(field, value) {
   clearBanner();
 
@@ -622,12 +632,13 @@ useEffect(() => {
       [field]: value,
     });
 
+    if(field==="homeLook"||field==="awayLook"){nextGame[field+"Manual"]=true;nextGame[field+"Automatic"]=false;}
     if (field === "awayTeamId") {
-      nextGame.awayLook = { mode: "primary", index: 0 };
+      nextGame.awayLook = { mode: "primary", index: 0 };nextGame.awayLookManual=false;nextGame.awayLookAutomatic=false;
     }
 
     if (field === "homeTeamId") {
-      nextGame.homeLook = { mode: "primary", index: 0 };
+      nextGame.homeLook = { mode: "primary", index: 0 };nextGame.homeLookManual=false;nextGame.homeLookAutomatic=false;
     }
 
     if ((field === "awayTeamId" || field === "homeTeamId") && nextGame.awayTeamId && nextGame.homeTeamId && ["Not Started", ""].includes(nextGame.status || "")) {
@@ -641,6 +652,7 @@ useEffect(() => {
       nextGame.dayClock=null; nextGame.dayRaffle=null; nextGame.specialRecognition=null; nextGame.strikeoutWall=[]; nextGame.ballparkSessionId=crypto.randomUUID(); nextGame.ballparkGatesAt=Date.now(); nextGame.ballparkPlan=null; nextGame.ballparkStartedAt=0; nextGame.ballparkFinalAt=0; nextGame.ballparkDeparture=null; nextGame.ballparkPeak=0;
     }
     if (nextGame.status==='Live' && !nextGame.dayClock && nextGame.homeTeamId && nextGame.awayTeamId) { const conditions=buildGameConditions(prev,nextGame,(prev.teams||[]).find(t=>t.id===nextGame.homeTeamId),(prev.teams||[]).find(t=>t.id===nextGame.awayTeamId)); nextGame=initializeClock(nextGame,nextGame.scheduledFirstPitch||conditions?.startTime||(conditions?.firstPitch==='Day game'?'13:05':conditions?.firstPitch==='Late afternoon'?'16:05':'19:05')); }
+    if (['awayTeamId','homeTeamId','seasonGameNumber','leagueSlot','status'].includes(field)&&['Not Started','Warmup'].includes(prev.currentGame.status||'Not Started')) nextGame=applyUniformTraditions(prev,nextGame);
     if (nextGame.homeTeamId && nextGame.awayTeamId && nextGame.status!=='Not Started') nextGame=trackOperations(prev,nextGame);
     syncCurrentGameToFirebase(nextGame);
 
@@ -1400,6 +1412,7 @@ function isWorldSeriesGame(game) {
         if (anchorGame && !Number(nextGame.seasonGameNumber || 0) && scheduled?.gameNumber) nextGame.seasonGameNumber = scheduled.gameNumber;
         if (!anchorGame) nextGame.seasonGameNumber = 0;
       }
+      if(['Not Started','Warmup'].includes(prev.currentGame.status||'Not Started'))nextGame=applyUniformTraditions(prev,nextGame);
       if(!nextGame.dayClock){const conditions=buildGameConditions(prev,nextGame,(prev.teams||[]).find(t=>t.id===nextGame.homeTeamId),(prev.teams||[]).find(t=>t.id===nextGame.awayTeamId));nextGame=initializeClock(nextGame,nextGame.scheduledFirstPitch||conditions?.startTime||(conditions?.firstPitch==='Day game'?'13:05':conditions?.firstPitch==='Late afternoon'?'16:05':'19:05'));}
       nextGame=trackOperations(prev,nextGame);
       syncCurrentGameToFirebase(nextGame);

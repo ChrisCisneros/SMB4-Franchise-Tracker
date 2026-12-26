@@ -341,7 +341,7 @@ export default function DashboardPage({ ctx }) {
                   <div><small>ATTENDANCE</small><strong>{attendanceCount?`${attendanceCount.toLocaleString()} / ${attendanceCapacity.toLocaleString()}`:'Crowd arriving'}</strong><span className={isSellout?'is-sellout':''}>{isSellout?'● SELLOUT':liveOps?`${Math.round(liveOps.inside/liveOps.capacity*100)}% INSIDE · ${liveOps.tickets.toLocaleString()} SOLD`:attendanceForecast?`${attendanceForecast.pctFull}% FULL · ${attendanceForecast.label}`:'Forecast building'}</span></div>
                   <div><small>ATMOSPHERE</small><strong>{atmosphereLabel}</strong><span>{attendanceForecast?.park?.tradition||'The crowd is settling in.'}</span></div>
                 </div>
-                <VisualBoundary label="Ballpark"><BallparkLive data={data} teams={teams} game={currentGame} liveWireAnchor={gameDaySocial.phase!=='idle'?setLiveWireTarget:undefined}
+                <VisualBoundary label="Ballpark"><BallparkLive controlsUnlocked={ctx.controlsUnlocked} data={data} teams={teams} game={currentGame} liveWireAnchor={gameDaySocial.phase!=='idle'?setLiveWireTarget:undefined}
                   fieldProps={{battingColors:battingBaseColors,fieldingColors:currentGame.half==='Top'?homeColors:awayColors,
                     park:attendanceForecast?.park,crowdHeat:gameDaySocial.chatterScore,
                     crowdFull:liveOps?Math.round(liveOps.occupancy*100):attendanceForecast?.pctFull||0}}/></VisualBoundary>
@@ -358,7 +358,7 @@ export default function DashboardPage({ ctx }) {
         </div>
 
         {!hasLiveMatchup&&!ctx.offseason&&offDayWorld.isOff&&offDayWorld.scheduledEvent&&calendarAnchorTeam&&<VisualBoundary label="Off-day park"><OffDayPark key={todaySlot?.slotIndex} data={data} home={calendarAnchorTeam} event={offDayWorld.scheduledEvent} slot={todaySlot?.slotIndex}/></VisualBoundary>}
-        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&(gameDaySocial.phase==='postgame'||(hasPostgameFireworks(lastFinalGame.operations?.plan,lastFinalGame)&&dashboardClock-Number(lastFinalGame.ballparkFinalAt)<FIREWORKS_REVIEW_WINDOW+FIREWORKS_DURATION))&&<VisualBoundary label="Ballpark"><BallparkLive data={data} teams={teams} game={lastFinalGame} liveWireAnchor={gameDaySocial.phase!=='idle'?setLiveWireTarget:undefined}/></VisualBoundary>}
+        {!hasLiveMatchup&&!ctx.offseason&&lastFinalGame?.operations&&(gameDaySocial.phase==='postgame'||(hasPostgameFireworks(lastFinalGame.operations?.plan,lastFinalGame)&&dashboardClock-Number(lastFinalGame.ballparkFinalAt)<FIREWORKS_REVIEW_WINDOW+FIREWORKS_DURATION))&&<VisualBoundary label="Ballpark"><BallparkLive controlsUnlocked={ctx.controlsUnlocked} data={data} teams={teams} game={lastFinalGame} liveWireAnchor={gameDaySocial.phase!=='idle'?setLiveWireTarget:undefined}/></VisualBoundary>}
         {!hasLiveMatchup&&gameDaySocial.phase!=='idle'&&<VisualBoundary label="Game-day social"><GameDaySocial social={gameDaySocial} compact floating={Boolean(liveWireTarget)} overlayTarget={liveWireTarget} onOpenFandom={()=>setPage?.('fandom')}/></VisualBoundary>}
         {dashboardMerch.length>0 && <section className="dashboard-market-row">
           <div className="dashboard-market-label"><span>NMLB MARKET</span><strong>Fresh drops from around NMLB</strong><small>Simulated shop promos rotate while you browse.</small></div>

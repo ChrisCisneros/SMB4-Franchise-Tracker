@@ -1,3 +1,4 @@
+import {eventPalette} from './ballparkAppearance.js';
 import {legacyPresentation,LEGACY_COLORS,isLegacyPromotion} from './legacyDay.js';
 import {GAME_NIGHT_BANK} from './gameNightUtils.js';
 const styles={
@@ -5,7 +6,7 @@ const styles={
 const catalog=new Map(GAME_NIGHT_BANK.map(p=>[p.id,p]));
 const matchName=n=>String(n||'').toLowerCase().replace(/\b(day|night|twilight)\b/g,'').replace(/[^a-z0-9]/g,'');
 export function promotionTheme(plan={},game={}){
- if(legacyPresentation(plan,game))return {kind:'legacy',label:'LEGACY DAY',colors:LEGACY_COLORS,announcement:'ONE LEAGUE · PURPLE & GOLD'};
+ if(legacyPresentation(plan,game))return {kind:'legacy',id:'legacy',label:'LEGACY DAY',colors:eventPalette(game.appearanceConfig,'legacy',LEGACY_COLORS),announcement:'ONE LEAGUE · PURPLE & GOLD'};
  if(game.ceremonyMessage)return {kind:'champion',label:game.ceremonyMessage,colors:styles.champion,announcement:'HONORING OUR CHAMPIONS'};
  const p=game.promotion||{};const rawId=String(plan.promoId??p.id??p.promoId??'').toLowerCase();const name=String(plan.promoName??p.displayName??p.name??'');
  if(isLegacyPromotion({id:rawId,name})||!rawId&&!name)return {kind:'club',label:'',colors:null};
@@ -13,7 +14,7 @@ export function promotionTheme(plan={},game={}){
  const t=`${id} ${name}`.toLowerCase(),type=item?.type||plan.promoType||p.type;
  let kind=/firework/.test(t)?'fireworks':/bark|\bdog\b|\bpet\b/.test(t)?'pets':/pride/.test(t)?'pride':/color.out|purple/.test(t)?'colorout':/retro.scoreboard|throwback|scorecard|radio.night|retro.jersey|history.night|old.timers|broadcaster/.test(t)?'retro':/video.game/.test(t)?'arcade':/80s|90s|neon/.test(t)?'neon':/championship|champ.anniversary|ring.night|mini.trophy/.test(t)?'champion':/hawaiian|tropical/.test(t)?'tropical':/opening.day|all.star/.test(t)?'opening':/fan.appreciation|season.finale|season.ticket/.test(t)?'appreciation':/music/.test(t)?'music':/city.night|local.business|neighborhood/.test(t)?'city':/trivia/.test(t)?'trivia':type==='rivalry'||/rivalry|showdown|pennant.race|section.takeover/.test(t)?'rivalry':type==='food'||/food|bites/.test(t)?'food':type==='family'||/kids|family|mascot|fan.cam|photo.night/.test(t)?'family':type==='heritage'||/heritage|alumni|history/.test(t)?'heritage':type==='giveaway'||/giveaway|bobble|pennant|collector/.test(t)?'giveaway':'community';
  const announcement=kind==='fireworks'?'STAY AFTER THE FINAL OUT FOR FIREWORKS':kind==='pets'?'WELCOME, FOUR-LEGGED FANS!':item?.id==='mystery-giveaway'?'CHECK THE GATE FOR TODAY’S SURPRISE':item?.giveaway||p.giveaway||'ENJOY TODAY’S SPECIAL EVENT';
- return {kind,id,label:name||item?.name||id.replace(/-/g,' '),colors:styles[kind],announcement};
+ return {kind,id,label:name||item?.name||id.replace(/-/g,' '),colors:eventPalette(game.appearanceConfig,id,styles[kind]),announcement};
 }
 const questions={
  pets:[['WHICH SENSE IS A DOG BEST KNOWN FOR?','ANSWER: SMELL'],['WHAT IS A YOUNG DOG CALLED?','ANSWER: A PUPPY'],['HOW MANY PAWS DOES A DOG HAVE?','ANSWER: FOUR']],
